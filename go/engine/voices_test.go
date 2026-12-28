@@ -52,7 +52,18 @@ func TestSuaraTiruan(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	refuse("naskah lama dipakai lagi", "acak", 12)
+	if RemoveVoice(r.dir, 1) != nil {
+		t.Fatal("gagal menghapus")
+	}
+	for _, old := range []string{heardText, firstScript} { // naskah yang sudah direkam tetap berlaku
+		heardText = old
+		if n, err = add("Aku keren", 12); err != nil || n != 1 {
+			t.Fatal(n, err)
+		}
+		if old != firstScript {
+			_ = RemoveVoice(r.dir, 1)
+		}
+	}
 	heardText = Script(r.dir, false)
 	if n, err = add("", 12); err != nil || n != 2 {
 		t.Fatal(n, err)
