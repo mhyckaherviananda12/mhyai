@@ -100,6 +100,23 @@
     missingKeys();
   }
 
+  function showAccess() {
+    var priv = !!parse(A ? A.getConfig() : '{}', {}).private;
+    $('modePublic').classList.toggle('on', !priv);
+    $('modePrivate').classList.toggle('on', priv);
+    $('modePublic').setAttribute('aria-selected', String(!priv));
+    $('modePrivate').setAttribute('aria-selected', String(priv));
+    $('modeNote').textContent = priv ? 'Cuma kamu yang dijawab. Perintah dari orang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab.';
+    $('ownerBox').hidden = !priv;
+  }
+
+  function saveAccess(change, message) {
+    var c = parse(A.getConfig(), {});
+    change(c);
+    Native.toast(A.saveConfig(JSON.stringify(c)) ? message : 'Pilihan gagal disimpan');
+    showAccess();
+  }
+
   function showImage() {
     var src = A ? A.menuImage() : 'menu.jpg';
     if (src) $('menuImg').src = src;
@@ -177,6 +194,18 @@
   };
   $('samsung').onclick = function () { A.openSamsungBattery(); };
   $('save').onclick = saveConfig;
+  $('modePublic').onclick = function () {
+    if (A) saveAccess(function (c) { c.private = false; }, 'Mode publik');
+  };
+  $('modePrivate').onclick = function () {
+    if (A) saveAccess(function (c) { c.private = true; }, 'Mode privat');
+  };
+  $('saveOwner').onclick = function () {
+    if (!A) return;
+    var phone = $('owner').value.trim();
+    if (phone && phone.replace(/\D/g, '').length < 9) { Native.toast('Nomor belum lengkap'); return; }
+    saveAccess(function (c) { c.owner = phone; }, 'Nomor tersimpan');
+  };
   $('showKeys').onchange = function () {
     var type = this.checked ? 'text' : 'password';
     FIELDS.forEach(function (f) { $(f).type = type; });
@@ -185,6 +214,8 @@
   $('resetImg').onclick = function () { A.resetMenuImage(); };
 
   loadConfig();
+  $('owner').value = parse(A ? A.getConfig() : '{}', {}).owner || '';
+  showAccess();
   if (A) missingKeys();
   showImage();
   refresh();

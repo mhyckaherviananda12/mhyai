@@ -65,7 +65,7 @@ func (e *apiError) user() error {
 	case e.status == 401 || e.status == 403 || strings.Contains(low, "api key not valid") || strings.Contains(low, "invalid api key"):
 		return userError("Kunci " + e.service + " ditolak. Cek lagi kuncinya di aplikasi MhyAi.")
 	default:
-		return userError(e.service + " sedang bermasalah, coba lagi sebentar.")
+		return userError(fmt.Sprintf("%s sedang bermasalah (kode %d), coba lagi sebentar.", e.service, e.status))
 	}
 }
 

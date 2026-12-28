@@ -119,6 +119,13 @@ func newClientLocked(ctx context.Context) error {
 		return pn, cli.Store.GetLID()
 	}
 	b.connected = cli.IsConnected
+	b.phoneOf = func(lid types.JID) types.JID {
+		pn, err := cli.Store.LIDs.GetPNForLID(context.Background(), lid)
+		if err != nil {
+			return types.EmptyJID
+		}
+		return pn
+	}
 	st.client, st.bot = cli, b
 	cli.AddEventHandler(func(evt any) { onEvent(cli, b, evt) })
 	return nil

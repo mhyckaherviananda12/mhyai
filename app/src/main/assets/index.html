@@ -104,6 +104,20 @@
       <button class="soft wide danger" id="logout">Putuskan tautan</button>
     </div>
     <div class="group">
+      <h3>Siapa yang boleh pakai</h3>
+      <div class="switch" role="tablist">
+        <button id="modePublic" role="tab" class="on" aria-selected="true">Publik</button>
+        <button id="modePrivate" role="tab" aria-selected="false">Privat</button>
+      </div>
+      <p class="hint" id="modeNote"></p>
+      <div id="ownerBox" hidden>
+        <label for="owner">Nomor WhatsApp kamu</label>
+        <input id="owner" type="tel" inputmode="tel" autocomplete="off" placeholder="0812 3456 7890">
+        <button class="soft wide" id="saveOwner">Simpan nomor</button>
+        <p class="hint">Isi kalau bot memakai nomor lain. Kalau bot tertaut di nomormu sendiri, boleh dikosongkan.</p>
+      </div>
+    </div>
+    <div class="group">
       <h3>Biar aktif terus</h3>
       <div class="check" id="rowBattery"><i></i><span>Penghematan baterai dimatikan untuk MhyAi</span><button class="soft" id="battery">Atur</button></div>
       <div class="check manual" id="rowSamsung"><i></i><span>Masuk daftar Aplikasi yang tidak pernah tidur</span><button class="soft" id="samsung">Buka</button></div>

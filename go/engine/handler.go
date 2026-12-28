@@ -53,6 +53,7 @@ type bot struct {
 	loc       *time.Location
 	ownIDs    func() (types.JID, types.JID)
 	connected func() bool
+	phoneOf   func(types.JID) types.JID // nomor telepon di balik alamat LID
 	now       func() time.Time
 	spawn     func(func())
 	goNow     func(func()) // kerja singkat di luar antrean
@@ -72,6 +73,7 @@ func newBot(dir string, host Host, wa waClient) *bot {
 		dir: dir, host: host, wa: wa, loc: time.Local,
 		ownIDs:    func() (types.JID, types.JID) { return types.EmptyJID, types.EmptyJID },
 		connected: func() bool { return true },
+		phoneOf:   func(types.JID) types.JID { return types.EmptyJID },
 		now:       time.Now,
 		slots:     make(chan struct{}, 3),
 		history:   map[string]*chatHistory{},
@@ -179,6 +181,28 @@ func viewOnce(m *waE2E.Message) bool {
 		m.GetImageMessage().GetViewOnce() || m.GetVideoMessage().GetViewOnce() || m.GetAudioMessage().GetViewOnce()
 }
 
+// allowed memutuskan apakah pengirim dilayani. Di mode privat hanya pemilik, yaitu
+// akun yang ditautkan sendiri atau nomor pemilik yang diisi di aplikasi.
+func (b *bot) allowed(info types.MessageInfo) bool {
+	c := cfg()
+	if !c.Private || info.IsFromMe {
+		return true
+	}
+	owner, err := normalizePhone(c.Owner)
+	if err != nil {
+		return false
+	}
+	for _, j := range []types.JID{info.Sender, info.SenderAlt} {
+		if j.Server == types.HiddenUserServer {
+			j = b.phoneOf(j.ToNonAD())
+		}
+		if j.Server == types.DefaultUserServer && j.User == owner {
+			return true
+		}
+	}
+	return false
+}
+
 // handle memilah satu pesan masuk. Keputusan dibuat berurutan, kerja berat dijalankan terpisah.
 func (b *bot) handle(evt *events.Message) {
 	info := evt.Info
@@ -193,7 +217,7 @@ func (b *bot) handle(evt *events.Message) {
 	b.mu.Lock()
 	mine := b.sent[info.ID]
 	b.mu.Unlock()
-	if mine {
+	if mine || !b.allowed(info) {
 		return
 	}
 	ci := contextOf(msg)

@@ -50,6 +50,9 @@ sleep 3
 periksa "QR bisa ditutup" "String(JSON.parse(Android.status()).qrState === '')" "true"
 js "document.querySelector('#navKey').click(); 'ok'" >/dev/null; sleep 2; layar 10c_kunci
 js "document.querySelector('#navBot').click(); document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
+periksa "mode privat tersimpan" "document.querySelector('#modePrivate').click(); String(JSON.parse(Android.getConfig()).private)" "true"
+sleep 2; layar 10e_privat
+periksa "kembali ke mode publik" "document.querySelector('#modePublic').click(); String(JSON.parse(Android.getConfig()).private)" "false"
 js "document.querySelector('#navBot').click(); 'ok'" >/dev/null; sleep 1
 
 # 4. Proses dimatikan paksa, harus menyala sendiri

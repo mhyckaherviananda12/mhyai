@@ -77,6 +77,13 @@ module.exports = async (page, catat, out) => {
   await tekan('#navBot'); await wait(200);
   await tekan('#navSet'); await wait(300);
   await page.screenshot({ path: `${out}/hp-atur.png`, fullPage: true });
+  cek('mode awal publik', await sembunyi('#ownerBox') && (await text('#modeNote')).startsWith('Semua orang'));
+  await tekan('#modePrivate'); await wait(200);
+  cek('mode privat tersimpan', !(await sembunyi('#ownerBox')) && await page.evaluate(() => JSON.parse(window.Android.getConfig()).private === true));
+  await page.type('#owner', '081234567890');
+  await tekan('#saveOwner'); await wait(200);
+  cek('nomor pemilik tersimpan tanpa menghapus kunci', await page.evaluate(() => { const c = JSON.parse(window.Android.getConfig()); return c.owner === '081234567890' && c.groqKey === 'kunci-groq' && c.private; }));
+  await page.screenshot({ path: `${out}/hp-privat.png`, fullPage: true });
   cek('tombol kembali pulang ke Bot', await page.evaluate(() => window.onAndroidBack()) && !(await sembunyi('#tabBot')));
   cek('kembali di Bot tidak ditahan', !(await page.evaluate(() => window.onAndroidBack())));
   cek('pengingat kunci hilang', await sembunyi('#noKeys'));
@@ -94,6 +101,7 @@ module.exports = async (page, catat, out) => {
   await tekan('#power'); await wait(500);
   cek('stop', await text('#stateText') === 'Mati');
   await page.reload({ waitUntil: 'networkidle0' });
+  cek('mode privat bertahan setelah muat ulang', await page.$eval('#owner', e => e.value) === '081234567890' && await page.$eval('#modePrivate', e => e.classList.contains('on')));
   cek('kunci tersimpan', await page.$eval('#groqKey', e => e.value) === 'kunci-groq');
   const lebar = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   cek('tidak meluber ke samping', lebar);

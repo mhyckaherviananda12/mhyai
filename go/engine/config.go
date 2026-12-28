@@ -13,6 +13,8 @@ type config struct {
 	CFToken   string `json:"cfToken"`
 	VoiceCewe string `json:"voiceCewe"`
 	VoiceCowo string `json:"voiceCowo"`
+	Private   bool   `json:"private"` // hanya pemilik yang dilayani
+	Owner     string `json:"owner"`   // nomor pemilik bila bot memakai nomor lain
 }
 
 var cfgValue atomic.Pointer[config]
@@ -25,7 +27,7 @@ func Configure(jsonText string) error {
 			return err
 		}
 	}
-	for _, p := range []*string{&c.GroqKey, &c.GeminiKey, &c.CFAccount, &c.CFToken, &c.VoiceCewe, &c.VoiceCowo} {
+	for _, p := range []*string{&c.GroqKey, &c.GeminiKey, &c.CFAccount, &c.CFToken, &c.VoiceCewe, &c.VoiceCowo, &c.Owner} {
 		*p = strings.TrimSpace(*p)
 	}
 	cfgValue.Store(c)
