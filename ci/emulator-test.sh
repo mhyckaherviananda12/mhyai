@@ -94,6 +94,17 @@ adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 8
 anr
+# Layanan Google Play di emulator kadang dimulai ulang sesaat setelah boot, dan Android ikut
+# menutup aplikasi yang sedang memakainya. Hanya untuk sebab itu aplikasi dibuka sekali lagi.
+sambung_devtools
+if [ -z "$(adb shell pidof $PKG | tr -d '\r')" ] && adb logcat -d | grep -q "Killing .*:$PKG/.*depends on provider com.google.android.gms"; then
+  catat "INFO  aplikasi ditutup Android karena Layanan Google Play emulator dimulai ulang, dibuka lagi"
+  sleep 60
+  adb logcat -c
+  adb shell am start -n $PKG/.MainActivity
+  sleep 8
+  anr
+fi
 if sambung_devtools; then
   lulus "WebView dapat diperiksa"
 else
