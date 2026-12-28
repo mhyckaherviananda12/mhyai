@@ -94,7 +94,18 @@ adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 8
 anr
-if sambung_devtools; then lulus "WebView dapat diperiksa"; else gagal "WebView dapat diperiksa"; fi
+if sambung_devtools; then
+  lulus "WebView dapat diperiksa"
+else
+  gagal "WebView dapat diperiksa"
+  # Tanpa sambungan semua uji berikutnya hanya menunggu, jadi catat penyebabnya lalu berhenti.
+  layar 00_gagal
+  catat "PID   $(adb shell pidof $PKG | tr -d '\r')"
+  catat "DEPAN $(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r')"
+  adb logcat -d | grep -iE "AndroidRuntime|FATAL|DEBUG|Go |GoLog|chromium|$PKG" | tail -300 > "$OUT/logcat.txt"
+  catat "RINGKASAN lulus=$LULUS gagal=$GAGAL"
+  exit 0
+fi
 tunggu_js "document.readyState === 'complete'" 25 >/dev/null
 periksa "halaman termuat" "document.readyState" "complete"
 periksa "jembatan Android ada" "typeof Android === 'object' && typeof Android.saveFile === 'function'" "true"
