@@ -13,42 +13,38 @@ import (
 	"go.mau.fi/whatsmeow/types"
 )
 
-const menuText = `╭───〔 🤖 MhyAi 〕───╮
-│ Status  ONLINE 🟢
-╰──────────────────╯
-
-╭─〔 🧠 AI 〕
-│ !ai  tanya apa saja,
-│      atau baca foto dan VN
-│ !rangkum  ringkas PDF
-╰──────────
-
-╭─〔 🎙️ SUARA 〕
-│ !vn cewe  VN suara cewek
-│ !vn cowo  VN suara cowok
-╰──────────
-
-╭─〔 🎨 GAMBAR DAN STIKER 〕
-│ !gambar   buat gambar AI
-│ !sgambar  gambar AI jadi stiker
-│ !s        foto jadi stiker
-│ !teks     stiker tulisan
-│ !bulat    stiker bundar
-│ !nobg     hapus latar
-│ !sgif     stiker gerak
-│ !foto     stiker jadi foto
-╰──────────
-
-╭─〔 🧰 ALAT 〕
-│ !ingatkan  pasang pengingat
-│ !qr        buat QR code
-│ !pdf       mulai gabung foto
-│ !selesai   jadikan PDF
-│ !cuaca     cek cuaca
-╰──────────
-
-Contoh  !ingatkan 19.00 belajar
-© MhyAi by Mhycka`
+const menuText = "*MhyAi* 🤖\n" +
+	"_Online dan siap dipanggil_\n" +
+	"\n" +
+	"*🧠 AI*\n" +
+	"> ```!ai``` tanya apa saja, baca foto dan VN\n" +
+	"> ```!rangkum``` ringkas PDF\n" +
+	"\n" +
+	"*🎙️ Suara*\n" +
+	"> ```!vn cewe``` pesan suara cewek\n" +
+	"> ```!vn cowo``` pesan suara cowok\n" +
+	"\n" +
+	"*🎨 Gambar dan stiker*\n" +
+	"> ```!gambar``` buat gambar AI\n" +
+	"> ```!sgambar``` gambar AI jadi stiker\n" +
+	"> ```!s``` foto jadi stiker\n" +
+	"> ```!teks``` stiker tulisan\n" +
+	"> ```!bulat``` stiker bundar\n" +
+	"> ```!nobg``` hapus latar\n" +
+	"> ```!sgif``` stiker gerak\n" +
+	"> ```!foto``` stiker jadi foto\n" +
+	"\n" +
+	"*🧰 Alat*\n" +
+	"> ```!ingatkan``` pasang pengingat\n" +
+	"> ```!qr``` buat QR code\n" +
+	"> ```!pdf``` mulai gabung foto\n" +
+	"> ```!selesai``` jadikan PDF\n" +
+	"> ```!cuaca``` cek cuaca\n" +
+	"\n" +
+	"*Contoh*\n" +
+	"> !ingatkan 19.00 belajar\n" +
+	"\n" +
+	"_MhyAi_"
 
 func (b *bot) command(cmd string) action {
 	switch cmd {
