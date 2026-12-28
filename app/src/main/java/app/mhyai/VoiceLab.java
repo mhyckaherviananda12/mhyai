@@ -221,8 +221,8 @@ final class VoiceLab {
 
             List<String> chunks = words.chunks(plain, 50);
             int tries = plain.length() <= 160 ? 3 : 2;
-            List<float[]> parts = new ArrayList<>();
-            int total = 0;
+            List<VoicePart> parts = new ArrayList<>();
+            double[] pause = new double[chunks.size()];
             Map<String, OnnxTensor> blank = m.fresh(3, 2);
             try (OrtSession.Result heard = step(m, new float[0], prompt, blank)) {
                 Map<String, OnnxTensor> ready = next(blank, heard, 2);
@@ -233,37 +233,32 @@ final class VoiceLab {
                     // Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
                     double least = chunk.length() * SHORTEST;
                     long[] ids = words.encode(WordPieces.closed(chunk));
-                    List<float[]> made = new ArrayList<>();
-                    float[] longest = new float[0];
+                    List<VoicePart> made = new ArrayList<>();
+                    VoicePart longest = null;
                     for (int i = 0; i < tries + 3 && made.size() < tries; i++) {
-                        float[] a = say(m, ready, ids, least, random);
-                        if (a.length > longest.length) longest = a;
-                        if (a.length >= least * RATE) made.add(a);
+                        VoicePart p = say(m, ready, ids, least, random);
+                        if (longest == null || p.spoken > longest.spoken) longest = p;
+                        if (p.spoken >= least * RATE) made.add(p);
                     }
                     if (made.isEmpty()) made.add(longest);
                     double[] lengths = new double[made.size()];
-                    for (int i = 0; i < lengths.length; i++) lengths[i] = made.get(i).length;
+                    for (int i = 0; i < lengths.length; i++) lengths[i] = made.get(i).spoken;
                     Arrays.sort(lengths);
                     double usual = (lengths[(lengths.length - 1) / 2] + lengths[lengths.length / 2]) / 2;
-                    float[] best = made.get(0);
+                    VoicePart best = made.get(0);
                     double score = -9;
-                    for (float[] a : made) {
-                        double s = a.length < RATE / 4 ? -5 : VoiceDsp.cosine(who, person(m, a));
-                        if (a.length < usual * 0.75 || a.length > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
-                        if (s > score) { score = s; best = a; }
+                    for (VoicePart p : made) {
+                        double s = p.spoken < RATE / 4 ? -5 : VoiceDsp.cosine(who, person(m, p.speech()));
+                        if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
+                        if (s > score) { score = s; best = p; }
                     }
-                    int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? 0 : RATE * 15 / 100;
-                    float[] part = Arrays.copyOf(best, best.length + gap);
-                    parts.add(part);
-                    total += part.length;
+                    parts.add(best);
+                    pause[k] = k + 1 == chunks.size() ? 0.3 : chunk.endsWith(",") ? 0.2 : 0.42;
                 }
             } finally {
                 closeAll(blank);
             }
-            float[] out = new float[total];
-            int at = 0;
-            for (float[] p : parts) { System.arraycopy(p, 0, out, at, p.length); at += p.length; }
-            return VoiceDsp.toPcm(out);
+            return VoiceDsp.toPcm(VoicePart.join(parts, pause, RATE));
         }
     }
 
@@ -278,7 +273,7 @@ final class VoiceLab {
         }
     }
 
-    private static float[] say(Models m, Map<String, OnnxTensor> ready, long[] ids, double least, Random random) throws Exception {
+    private static VoicePart say(Models m, Map<String, OnnxTensor> ready, long[] ids, double least, Random random) throws Exception {
         float[] text;
         try (OnnxTensor in = OnnxTensor.createTensor(m.env, new long[][]{ids}); OrtSession.Result r = m.s[1].run(Collections.singletonMap("token_ids", in))) {
             text = output(r, 0);
@@ -316,7 +311,7 @@ final class VoiceLab {
         } finally {
             last.close();
         }
-        return VoiceDsp.trim(decode(m, latents), RATE, Math.max(0, end < 0 ? latents.size() - 1 : end - 1) * FRAME);
+        return VoicePart.find(decode(m, latents), RATE, Math.max(0, end < 0 ? latents.size() - 1 : end - 1) * FRAME);
     }
 
     private static float[] decode(Models m, List<float[]> latents) throws Exception {
