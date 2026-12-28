@@ -108,6 +108,9 @@ var tinyWebP, _ = base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvA
 var requests []string
 var ttsStatus = 200
 
+// ttsGone meniru model suara lama yang sudah dicabut.
+var ttsGone bool
+
 func fakeAPIs(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -118,6 +121,9 @@ func fakeAPIs(t *testing.T) {
 			fmt.Fprint(w, `{"choices":[{"message":{"content":"**Halo** dari Groq"}}]}`)
 		case strings.HasSuffix(p, "/audio/transcriptions"):
 			fmt.Fprint(w, `{"text":"besok kuliah jam berapa"}`)
+		case ttsGone && strings.Contains(p, "tts") && !strings.Contains(p, "gemini-3.8"):
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"error":{"message":"model not found"}}`)
 		case strings.Contains(p, "tts") && ttsStatus != 200:
 			w.WriteHeader(ttsStatus)
 			fmt.Fprint(w, `{"error":{"message":"quota"}}`)
@@ -138,7 +144,7 @@ func fakeAPIs(t *testing.T) {
 	}))
 	t.Cleanup(s.Close)
 	groqBase, geminiBase, cfBase, geoBase, weatherBase = s.URL, s.URL, s.URL, s.URL, s.URL
-	requests, ttsStatus = nil, 200
+	requests, ttsStatus, ttsGone = nil, 200, false
 	_ = Configure(`{"groqKey":"g","geminiKey":"m","cfAccount":"a","cfToken":"t"}`)
 }
 

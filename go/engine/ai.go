@@ -28,7 +28,7 @@ var (
 	groqModels   = []string{"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
 	geminiText   = []string{"gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"}
 	geminiVision = []string{"gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"}
-	geminiTTS    = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"}
+	geminiTTS    = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"}
 
 	httpClient = &http.Client{Timeout: 120 * time.Second}
 )
@@ -355,15 +355,25 @@ func speak(ctx context.Context, text string, male bool, style string) ([]byte, i
 	if style == "" {
 		style = "naturally, like a friend talking"
 	}
-	payload := map[string]any{
-		"contents": []map[string]any{{"parts": []map[string]any{{"text": "Say " + style + ": " + text}}}},
-		"generationConfig": map[string]any{
-			"responseModalities": []string{"AUDIO"},
-			"speechConfig":       map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]string{"voiceName": voice}}},
-		},
+	config := func(voiceConfig any) map[string]any {
+		return map[string]any{"responseModalities": []string{"AUDIO"}, "speechConfig": map[string]any{"voiceConfig": voiceConfig}}
+	}
+	old := map[string]any{
+		"contents":         []map[string]any{{"parts": []map[string]any{{"text": "Say " + style + ": " + text}}}},
+		"generationConfig": config(map[string]any{"prebuiltVoiceConfig": map[string]string{"voiceName": voice}}),
+	}
+	// Model 3.8 membaca isi text apa adanya, jadi gaya bicara ditaruh terpisah.
+	current := map[string]any{
+		"contents": []map[string]any{{"role": "user", "parts": []map[string]any{{
+			"text": text, "speech_metadata": map[string]string{"style": style}}}}},
+		"generationConfig": config(map[string]string{"voice": voice}),
 	}
 	var last error
 	for _, model := range geminiTTS {
+		payload := old
+		if strings.HasPrefix(model, "gemini-3.8") {
+			payload = current
+		}
 		out, err := geminiCall(ctx, model, payload)
 		if err != nil {
 			last = err
