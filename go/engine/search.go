@@ -42,7 +42,8 @@ func searchQuery(q string) string {
 	return clip(s, 120)
 }
 
-var searchHeaders = map[string]string{"User-Agent": "Mozilla/5.0 (Linux; Android 13) MhyAi/1.0"}
+// Jangan mengaku sebagai peramban. Bing memberi halaman HTML, bukan umpan, kepada UA bergaya Mozilla.
+var searchHeaders = map[string]string{"User-Agent": "MhyAi/1.0"}
 
 func searchNews(ctx context.Context, q string) []hit {
 	u := newsBase + "?format=rss&setlang=id&cc=ID&q=" + url.QueryEscape(q)
