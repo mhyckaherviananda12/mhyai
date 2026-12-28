@@ -125,6 +125,8 @@ func TestIngatanDanLupa(t *testing.T) {
 	}
 }
 
+var realNews, realWiki = newsBase, wikiBase
+
 func fakeSearch(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		if strings.HasSuffix(q.URL.Path, "/news") {
@@ -240,6 +242,7 @@ func TestCariNyata(t *testing.T) {
 	if os.Getenv("MHYAI_LIVE") == "" {
 		t.Skip("tanpa internet")
 	}
+	newsBase, wikiBase = realNews, realWiki
 	for name, f := range map[string]func() []hit{
 		"berita":    func() []hit { return searchNews(t.Context(), "teknologi robot") },
 		"wikipedia": func() []hit { return searchWiki(t.Context(), "robot") },
