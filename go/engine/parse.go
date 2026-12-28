@@ -98,7 +98,8 @@ var voiceStyles = map[string]string{
 var composeStarts = []string{
 	"jelaskan", "jelasin", "terangkan", "ceritakan", "ceritain", "jawab", "buatkan", "buatin",
 	"bikinin", "bikinkan", "sebutkan", "sebutin", "kasih tau", "kasih tahu", "terjemahkan",
-	"apa itu", "gimana cara", "bagaimana cara",
+	"apa itu", "gimana cara", "bagaimana cara", "ceramahin", "ceramahi", "nasihatin", "nasehatin", "nasihati",
+	"semangatin", "semangati", "marahin", "marahi", "godain", "hibur", "hiburin", "roasting", "pantunin", "tanggapi", "tanggapin",
 }
 
 func parseVoice(args string) voiceRequest {

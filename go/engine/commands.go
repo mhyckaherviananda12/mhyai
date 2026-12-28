@@ -356,6 +356,7 @@ func (b *bot) summarize(ctx context.Context, r *request) error {
 
 func (b *bot) voice(ctx context.Context, r *request) error {
 	v := parseVoice(r.args)
+	v.compose = v.compose || r.compose
 	return b.speakRequest(ctx, r, v, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi",
 		func(ctx context.Context, text string) ([]byte, int, error) { return speak(ctx, text, v.male, v.style) })
 }
@@ -369,7 +370,7 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	if _, ok := findVoice(b.dir, n); !ok {
 		return b.reply(ctx, r, "Belum ada suara nomor "+strconv.Itoa(n)+". Tambahkan dulu di aplikasi MhyAi.")
 	}
-	v := voiceRequest{text: strings.TrimSpace(r.args), compose: wantsCompose(r.args)}
+	v := voiceRequest{text: strings.TrimSpace(r.args), compose: r.compose || wantsCompose(r.args)}
 	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
 		func(ctx context.Context, text string) ([]byte, int, error) {
 			if v.compose {
@@ -379,6 +380,50 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 			}
 			return speakAs(b.host, b.dir, n, text)
 		})
+}
+
+const speechPrompt = "Kamu menulis ucapan yang langsung diucapkan sebagai pesan suara WhatsApp berbahasa Indonesia santai. " +
+	"Tulis ucapannya saja, tanpa pembuka seperti \"ini naskahnya\". Kalau permintaannya ditujukan untuk orang yang pesannya dibalas, misalnya dia atau orang ini, " +
+	"bicaralah langsung kepada orang itu dan tanggapi isi pesannya. Kalau diminta menyampaikan sesuatu, sampaikan itu. Kalau berupa pertanyaan, jawab. " +
+	"Maksimal 70 kata, kalimat pendek dengan tanda baca lengkap, angka ditulis dengan kata, tanpa format, emoji, daftar, atau tautan. " +
+	"Bercanda dan menegur boleh, tetapi tanpa ancaman, makian, atau hinaan fisik, suku, dan agama."
+
+// composeSpeech menyusun isi pesan suara dari permintaan, obrolan sebelumnya, dan pesan yang dibalas.
+func (b *bot) composeSpeech(ctx context.Context, r *request, ask string) (string, error) {
+	past, _ := b.past(r.key())
+	m, q := r.source(), ask
+	var a string
+	var err error
+	switch {
+	case m.image != nil:
+		data, e := b.download(ctx, m.image, m.image.GetFileLength())
+		if e != nil {
+			return "", e
+		}
+		a, err = gemini(ctx, geminiVision, speechPrompt, past, []part{{mime: m.image.GetMimetype(), data: data}, {text: ask}})
+	case m.audio != nil:
+		data, e := b.download(ctx, m.audio, m.audio.GetFileLength())
+		if e != nil {
+			return "", e
+		}
+		heard, e := transcribe(ctx, data)
+		if e != nil {
+			return "", e
+		}
+		q = "Isi pesan suara yang dibalas, \"" + heard + "\"\n\nPermintaan, " + ask
+		a, err = chatAI(ctx, speechPrompt, past, q)
+	default:
+		if r.quoteText != "" && r.quoteText != ask {
+			q = "Pesan yang dibalas, \"" + clip(r.quoteText, 3000) + "\"\n\nPermintaan, " + ask
+		}
+		a, err = chatAI(ctx, speechPrompt, past, q)
+	}
+	if err != nil {
+		return "", err
+	}
+	a = strings.NewReplacer("*", "", "_", " ", "#", "", "`", "").Replace(a)
+	b.remember(r.key(), r.info.PushName, q, a)
+	return a, nil
 }
 
 func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usage string,
@@ -395,12 +440,11 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	}()
 	text := v.text
 	if v.compose {
-		a, err := chatAI(ctx, "Kamu menyusun naskah pesan suara berbahasa Indonesia santai. Maksimal 70 kata, "+
-			"kalimat lisan yang pendek dan wajar dengan tanda baca lengkap, tanpa format, tanpa emoji, tanpa daftar.", nil, v.text)
+		a, err := b.composeSpeech(ctx, r, v.text)
 		if err != nil {
 			return err
 		}
-		text = strings.NewReplacer("*", "", "_", " ", "#", "").Replace(a)
+		text = a
 	}
 	text = clip(text, 900)
 	pcm, rate, err := say(ctx, text)

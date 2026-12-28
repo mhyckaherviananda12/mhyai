@@ -48,6 +48,62 @@ final class VoicePart {
         return new VoicePart(a, Math.max(0, from - 5) * w, from * w, to * w, stop * w);
     }
 
+    /**
+     * Panjangkan bunyi terakhir selama extra detik, untuk ucapan seperti "imammm" yang tidak bisa ditulis
+     * ke mesin suaranya. Akhiran sengau seperti m dan n (hum) lebih pelan, jadi batas kerasnya lebih rendah. Bagian tengah suku kata terakhir diulur dengan WSOLA, jadi nadanya tetap.
+     */
+    VoicePart stretch(int rate, double extra, boolean hum) {
+        int w = rate / 100, n = (to - from) / w;
+        double top = 0;
+        double[] level = new double[n];
+        for (int i = 0; i < n; i++) {
+            for (int k = from + i * w; k < from + (i + 1) * w; k++) level[i] += a[k] * a[k];
+            top = Math.max(top, level[i]);
+        }
+        // Bunyi pendek di ujung, seperti letupan huruf k atau t, dilewati sampai ketemu bunyi yang bisa diulur.
+        int end = n, begin = n;
+        while (end - begin < 8) {
+            end = begin - 1;
+            while (end > 0 && level[end] < top * (hum ? 0.008 : 0.05)) end--;
+            if (end < 8 || n - end > 80) return this;
+            begin = end;
+            while (begin > 0 && level[begin - 1] >= top * (hum ? 0.005 : 0.03) && end - begin < 20) begin--;
+        }
+        // Sisakan pinggirnya, supaya awal dan akhir bunyinya tetap alami.
+        int s = from + (begin + (end - begin) * (hum ? 50 : 35) / 100) * w, e = from + (end - 2) * w;
+        int frame = rate * 3 / 100 / 2 * 2, hop = frame / 2, reach = rate / 125, add = (int) (extra * rate) / hop * hop;
+        int length = e - s, steps = (length + add) / hop;
+        if (length < frame || e + frame + 2 * reach > a.length) return this;
+        float[] out = new float[(steps + 2) * hop];
+        int last = s;
+        for (int k = 0; k <= steps; k++) {
+            int ideal = s + (int) ((long) length * k / steps), best = ideal;
+            if (k > 0) {
+                double most = -Double.MAX_VALUE;
+                for (int c = ideal - reach; c <= ideal + reach; c++) {
+                    if (c < 0 || c + frame > a.length) continue;
+                    double dot = 0, own = 1e-9;
+                    for (int i = 0; i < hop; i += 2) { dot += a[c + i] * a[last + hop + i]; own += a[c + i] * a[c + i]; }
+                    double fit = dot / Math.sqrt(own);
+                    if (fit > most) { most = fit; best = c; }
+                }
+            }
+            for (int i = 0; i < frame; i++) {
+                double g = i < hop ? (k == 0 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * i / hop)) : (0.5 + 0.5 * Math.cos(Math.PI * (i - hop) / hop));
+                out[k * hop + i] += (float) (a[best + i] * g);
+            }
+            last = best;
+        }
+        // Paruh pertama bingkai terakhir sudah utuh, sesudahnya rekaman asli berlanjut dari titik yang sama.
+        int joined = (steps + 1) * hop, resume = last + hop;
+        float[] all = new float[s + joined + a.length - resume];
+        System.arraycopy(a, 0, all, 0, s);
+        System.arraycopy(out, 0, all, s, joined);
+        System.arraycopy(a, resume, all, s + joined, a.length - resume);
+        int moved = all.length - a.length;
+        return new VoicePart(all, start, from, to + moved, stop + moved);
+    }
+
     float[] speech() { return Arrays.copyOfRange(a, from, to); }
 
     /** Desis latar, diambil dari 0,2 detik paling tenang di semua kalimat. */

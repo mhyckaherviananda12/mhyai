@@ -2,6 +2,7 @@ package engine
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -254,4 +255,39 @@ func stickerKind(rest string, picture bool) (string, string, bool) {
 		return "s", "", true
 	}
 	return "sgambar", rest, true
+}
+
+const voiceNames = `cewek?|wanita|perempuan|cowok?|pria|laki(?:-laki)?`
+
+var (
+	// "pake suara vn1", "pakai vn cowo", di mana saja dalam kalimat
+	reVoiceWith = regexp.MustCompile(`(?i)[\s,]*\b(?:pake|pakai|pke|dengan|dgn|gunakan|lewat|via)\s+(?:(?:suara|vn|voice note|pesan suara)(?:nya)?\s*)+(?:(\d{1,2})|(` + voiceNames + `))\b`)
+	// "suara vn1" atau "vn cowo" di akhir kalimat
+	reVoiceEnd = regexp.MustCompile(`(?i)[\s,]+(?:(?:suara|vn)\s*)+(?:(\d{1,2})|(` + voiceNames + `))(?:\s+(?:dong|donk|deh|ya+|aja|saja))*[\s.!?]*$`)
+	// "pake vn" di akhir kalimat, tanpa menyebut suara siapa
+	reVoiceAny = regexp.MustCompile(`(?i)[\s,]+(?:pake|pakai|pke|dengan|dgn|lewat|via)\s+(?:vn|voice note|pesan suara|suara)(?:nya)?(?:\s+(?:dong|donk|deh|ya+|aja|saja))*[\s.!?]*$`)
+)
+
+// voiceAsk memisahkan pilihan suara dari permintaan ke AI, misalnya "ceramahin dia pake suara vn1".
+// own bernilai 0 bila yang diminta suara cewek atau cowok biasa.
+func voiceAsk(q string) (rest string, own int, male, ok bool) {
+	for _, re := range []*regexp.Regexp{reVoiceWith, reVoiceEnd, reVoiceAny} {
+		m := re.FindStringSubmatchIndex(q)
+		if m == nil {
+			continue
+		}
+		rest = strings.TrimSpace(strings.TrimSpace(q[:m[0]]) + " " + strings.TrimSpace(q[m[1]:]))
+		if rest == "" {
+			return "", 0, false, false
+		}
+		if len(m) > 2 && m[2] >= 0 {
+			own, _ = strconv.Atoi(q[m[2]:m[3]])
+		}
+		if len(m) > 4 && m[4] >= 0 {
+			g := strings.ToLower(q[m[4]:m[5]])
+			male = strings.HasPrefix(g, "cowo") || g == "pria" || strings.HasPrefix(g, "laki")
+		}
+		return rest, own, male, true
+	}
+	return "", 0, false, false
 }

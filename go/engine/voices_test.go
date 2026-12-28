@@ -89,6 +89,23 @@ func TestSuaraTiruan(t *testing.T) {
 		t.Fatal(got)
 	}
 
+	// AI menyusun isinya, lalu dibacakan suara yang diminta.
+	h.calls = nil
+	chatText = "Woi, jangan begadang terus."
+	defer func() { chatText = "**Halo** dari Groq" }()
+	out = r.sayFrom(text("!ai ceramahin dia pake suara vn1"), true)
+	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ciri Woi, jangan begadang terus." {
+		t.Fatal(out, h.calls)
+	}
+	if got := textOfReply(t, r.sayFrom(text("!ai ceramahin dia pake suara vn1"), false)); !strings.Contains(got, "pemilik") {
+		t.Fatal(got)
+	}
+	h.calls = nil
+	out = r.sayFrom(text("!ai ceramahin dia pake vn cowo"), true)
+	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 0 {
+		t.Fatal(out, h.calls)
+	}
+
 	// Menu pemilik memuat suaranya, satu baris pendek. Menu orang lain tidak.
 	mine := r.menuFor(&request{info: r.info(true)})
 	if !strings.Contains(mine, "```!vn1``` Aku keren") || !strings.Contains(mine, "```!vn2``` suara 2") {

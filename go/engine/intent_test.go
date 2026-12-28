@@ -86,3 +86,27 @@ func TestPlainRequests(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestPilihSuara(t *testing.T) {
+	cases := []struct {
+		in, rest string
+		own      int
+		male, ok bool
+	}{
+		{"ceramahin dia pake suara vn1", "ceramahin dia", 1, false, true},
+		{"ceramahin dia pakai vn 2 dong", "ceramahin dia dong", 2, false, true},
+		{"ceramahin dia pake suara vn cowo", "ceramahin dia", 0, true, true},
+		{"jelasin pelangi, suara cewek ya", "jelasin pelangi", 0, false, true},
+		{"pake suara vn1 semangatin dia", "semangatin dia", 1, false, true},
+		{"semangatin dia pake vn", "semangatin dia", 0, false, true},
+		{"jelaskan sensor pakai suara ultrasonik", "", 0, false, false},
+		{"kenapa suara cowok lebih berat", "", 0, false, false},
+		{"cara kirim vn di wa", "", 0, false, false},
+	}
+	for _, c := range cases {
+		rest, own, male, ok := voiceAsk(c.in)
+		if rest != c.rest || own != c.own || male != c.male || ok != c.ok {
+			t.Errorf("%q: %q %d %v %v", c.in, rest, own, male, ok)
+		}
+	}
+}

@@ -252,8 +252,10 @@ final class VoiceLab {
                         if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
                         if (s > score) { score = s; best = p; }
                     }
-                    parts.add(best);
-                    pause[k] = k + 1 == chunks.size() ? 0.3 : chunk.endsWith(",") ? 0.2 : 0.42;
+                    int longer = chunk.length() - chunk.replace("~", "").length();
+                    parts.add(longer == 0 ? best : best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?]?~+")));
+                    boolean whole = chunk.replace("~", "").matches(".*[.?]");
+                    pause[k] = k + 1 == chunks.size() ? 0.3 : longer > 0 ? (whole ? 0.42 : 0.15) : chunk.endsWith(",") ? 0.2 : 0.42;
                 }
             } finally {
                 closeAll(blank);

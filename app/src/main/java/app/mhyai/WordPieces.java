@@ -64,7 +64,7 @@ final class WordPieces {
     static String plain(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKD).toLowerCase(java.util.Locale.ROOT).replaceAll("\\p{M}+", "")
                 .replaceAll("['\u2019]", "").replaceAll("[!;\n]+", ".").replace(':', ',')
-                .replaceAll("[^a-z,.?]+", " ").replaceAll(" +([,.?])", "$1").replaceAll("([,.?])[,.?]+", "$1")
+                .replaceAll("[^a-z,.?~]+", " ").replaceAll(" +([,.?])", "$1").replaceAll("(~+)([,.?]+)", "$2$1").replaceAll("([,.?])[,.?]+", "$1")
                 .replaceAll("([,.?])(?=[a-z])", "$1 ").replaceAll("^[ ,.?]+", "").trim();
     }
 
@@ -95,6 +95,19 @@ final class WordPieces {
      * tanda tanya, karena tanpa itu modelnya suka mengulang kata terakhir.
      */
     List<String> chunks(String plain, int max) {
+        // Tanda ~ berarti bunyi akhir kata itu dipanjangkan, jadi potongannya harus berakhir di situ.
+        List<String> all = new ArrayList<>();
+        for (String piece : plain.split("(?<=~)[ ,.?]+")) {
+            List<String> some = sentences(piece.replace("~", ""), max);
+            if (some.isEmpty()) continue;
+            int last = some.size() - 1;
+            some.set(last, some.get(last) + piece.replaceAll("[^~]", ""));
+            all.addAll(some);
+        }
+        return all;
+    }
+
+    private List<String> sentences(String plain, int max) {
         List<String> out = new ArrayList<>();
         String wait = "";
         for (String sentence : plain.split("(?<=[.?]) ")) {
@@ -113,7 +126,10 @@ final class WordPieces {
     }
 
     /** Teks yang dibacakan untuk satu potongan. */
-    static String closed(String chunk) { return chunk.endsWith("?") ? chunk : chunk.replaceAll("[,.]*$", "."); }
+    static String closed(String marked) {
+        String chunk = marked.replace("~", "");
+        return chunk.endsWith("?") ? chunk : chunk.replaceAll("[,.]*$", ".");
+    }
 
     private List<String> fit(String s, int max) {
         List<String> out = new ArrayList<>();

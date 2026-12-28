@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -120,6 +121,7 @@ type request struct {
 	own       media
 	quoted    media
 	quoteText string
+	compose   bool // isi pesan suaranya disusun AI
 	expiry    uint32
 }
 
@@ -270,7 +272,28 @@ func (b *bot) handle(evt *events.Message) {
 		b.extend(key)
 	}
 	// Kalimat biasa seperti "buat stiker ini" diteruskan ke perintahnya.
+	speech, own, male, spoken := "", 0, false, false
 	if cmd == "ai" {
+		speech, own, male, spoken = voiceAsk(args)
+	}
+	if spoken {
+		c, a, ok := intent(speech, req.source(), b.now())
+		switch {
+		case ok && c == "vn": // "vn halo semua pake suara vn1", isinya dibacakan apa adanya
+			cmd, args = c, parseVoice(a).text
+		case ok:
+			cmd, args, spoken = c, a, false
+		default:
+			cmd, args, req.compose = "vn", speech, true
+		}
+		if spoken && own > 0 {
+			cmd = "vn" + strconv.Itoa(own)
+		} else if spoken && male {
+			args = "cowo " + args
+		} else if spoken {
+			args = "cewe " + args
+		}
+	} else if cmd == "ai" {
 		if c, a, ok := intent(args, req.source(), b.now()); ok {
 			cmd, args = c, a
 		}

@@ -60,7 +60,7 @@ final class SelfTestRunner {
             for (int i = 0; i < n; i++) {
                 byte[] voice = lab.learn(who[i]);
                 long start = System.currentTimeMillis();
-                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini. Tadi macetnya parah. Kalian udah makan belum", voice);
+                byte[] pcm = lab.speak("Halooooo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini. Tadi macetnya parah bang~~. Kalian udah makan belum", voice);
                 took += (System.currentTimeMillis() - start) / 1000.0;
                 length += pcm.length / 48000.0;
                 each += String.format(java.util.Locale.US, " %.1f", pcm.length / 48000.0);

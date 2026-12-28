@@ -39,7 +39,22 @@ func TestRapikanTeksSuara(t *testing.T) {
 			t.Errorf("%q menjadi %q", answer, got)
 		}
 	}
+	chatText = "Halo, Imam. Kamu di mana?"
+	if got := stretchAll(punctuate(context.Background(), "halooo imammm km dmn")); got != "halooooo, imam~~. Kamu di mana?" {
+		t.Error(got)
+	}
 	if got := punctuate(context.Background(), "gmn kabar"); got != "gimana kabar" {
 		t.Error(got)
+	}
+}
+
+func TestKataPanjang(t *testing.T) {
+	for in, want := range map[string]string{
+		"halooo": "halooooo", "Imammmmm": "imam~~~", "capeeek": "capek~~", "bangettt": "banget~~", "yaaampun": "yaaaampun",
+		"maaaaf": "maaf~~", "saat": "saat", "maaf": "maaf", "hmmm": "hem~~", "gillla": "gila", "iyaaaaaaaaaaa": "iyaaaaaaaa", "Budi": "Budi",
+	} {
+		if got := stretchWord(in); got != want {
+			t.Errorf("%q menjadi %q, harusnya %q", in, got, want)
+		}
 	}
 }
