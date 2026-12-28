@@ -61,7 +61,7 @@ func searchNews(ctx context.Context, q string) []hit {
 		} `xml:"channel>item"`
 	}
 	if err := xml.Unmarshal(data, &feed); err != nil {
-		logs.add("Pencarian berita tidak terbaca")
+		logs.add("Pencarian berita tidak terbaca, " + err.Error() + ", " + clip(strings.Join(strings.Fields(string(data)), " "), 300))
 		return nil
 	}
 	var out []hit
