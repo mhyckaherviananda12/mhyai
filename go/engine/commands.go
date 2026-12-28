@@ -43,6 +43,8 @@ const menuText = "*MhyAi* 🤖\n" +
 	"\n" +
 	"*Contoh*\n" +
 	"> !ingatkan 19.00 belajar\n" +
+	"> !ai buat stiker ini\n" +
+	"> !ai tolong vn selamat pagi\n" +
 	"\n" +
 	"_MhyAi_"
 
@@ -172,7 +174,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		q = "Pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"\n\n" + q
 	}
 	if q == "" {
-		return b.reply(ctx, r, "Tulis pertanyaannya, contoh  !ai apa itu sensor ultrasonik")
+		return b.reply(ctx, r, "Halo! 👋 Aku MhyAi. Mau tanya atau dibantu apa?")
 	}
 	a, err := chatAI(ctx, systemPrompt, past, q)
 	if err != nil {

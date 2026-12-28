@@ -224,6 +224,12 @@ func (b *bot) handle(evt *events.Message) {
 	if cmd == "menu" && !req.own.empty() && !strings.HasPrefix(strings.TrimSpace(textOf(msg)), "!") {
 		cmd = "ai"
 	}
+	// Kalimat biasa seperti "buat stiker ini" diteruskan ke perintahnya.
+	if cmd == "ai" {
+		if c, a, ok := intent(args, req.source(), b.now()); ok {
+			cmd, args = c, a
+		}
+	}
 	req.cmd, req.args = cmd, args
 	handled.Add(1)
 	logs.add("Perintah " + cmd)

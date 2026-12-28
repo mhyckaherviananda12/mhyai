@@ -1,0 +1,210 @@
+package engine
+
+import (
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Permintaan memakai kalimat biasa lewat !ai atau MhyAi, misalnya "buat stiker ini",
+// diteruskan ke perintah yang sesuai. Hanya kalimat yang jelas berupa permintaan yang
+// dialihkan. Selebihnya tetap dijawab AI.
+
+func words(list string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)^(?:` + list + `)(?:[\s,.!?]+|$)`)
+}
+
+var (
+	reFiller = words(`tolong(?:in)?|coba(?:in)?|dong|donk|deh|ya+|yah|bisa(?:kah)?|boleh|minta|mohon|please|pls|plis|hai|halo|hei|hey|kak|bang|min|bro|aku|saya|gue|gua|gw|ku|kamu|lu|lo|mau|pengen|pingin|ingin`)
+	reMake   = words(`buat(?:in|kan)?|bikin(?:in|kan)?|jadiin|jadikan|ubah(?:in)?|kirim(?:in|kan)?|kasih`)
+	reObject = words(`dong|donk|deh|ya+|aku|saya|gue|gw|ku|ini|itu|ni|nih|tu|sebuah|satu|jadi|ke|menjadi|sebagai|foto(?:nya)?|video(?:nya)?|gambar(?:nya)?|yang`)
+
+	reSticker     = words(`stiker(?:in|kan|nya|ku)?|sticker(?:nya|ku)?|setiker(?:nya)?`)
+	reStickerWord = regexp.MustCompile(`(?i)\b(?:s?e?tiker|sticker)(?:in|kan|nya|ku)?\b`)
+	reRound       = regexp.MustCompile(`(?i)\b(?:bulat|bundar|lingkaran)\b`)
+	reMoving      = regexp.MustCompile(`(?i)\b(?:gerak|bergerak|gif)\b`)
+	reNoBg        = regexp.MustCompile(`(?i)\b(?:(?:tanpa|hapus|hilangkan|hilangin|buang)\s+(?:background|latar(?:\s+belakang)?|bg)(?:nya)?|no\s?bg)\b`)
+	reCaption     = regexp.MustCompile(`(?i)\b(?:tulisan(?:nya)?|teks(?:nya)?|text|bertuliskan)\b\s*(.*)$`)
+
+	reVoiceFirst = words(`vn(?:in|kan|nya)?`)
+	reVoice      = words(`voice\s+note|voicenote|voice|pesan\s+suara|suara(?:in|kan)?`)
+	reGender     = words(`cewe|cewek|wanita|perempuan|cowo|cowok|pria|laki(?:-laki)?`)
+	reVoiceSkip  = words(`note|nya|dong|donk|deh|ya+|kan|gitu|gini|bilang(?:in)?|ngomong(?:in)?|ucapkan|ucapin|katakan|baca(?:in|kan)?|yang|isinya|aku|ini|itu|pake|pakai|suara`)
+	reQuestion   = words(`itu|adalah|apa(?:an)?|artinya|kepanjangan(?:nya)?`)
+
+	reDraw      = words(`gambar(?:in|kan)|lukis(?:in|kan)`)
+	rePicture   = words(`gambar|foto|ilustrasi|lukisan`)
+	reEndsAsStk = regexp.MustCompile(`(?i)\s+(?:(?:jadi|jadiin|jadikan|bentuk|buat)\s+)?(?:stiker|sticker)(?:nya)?(?:\s+(?:dong|ya+|deh))*\s*[.!?]*$`)
+
+	reErase    = words(`hapus(?:in|kan)?|hilang(?:in|kan)|buang`)
+	reRemind   = words(`ingatkan|ingatin|ingetin|ingetkan`)
+	reWeather  = words(`cek\s+cuaca|info\s+cuaca|cuaca\s+di`)
+	reNow      = regexp.MustCompile(`(?i)\s*\b(?:hari ini|sekarang|saat ini|dong|ya+|gimana|bagaimana)\b[\s?.!]*$`)
+	reQR       = words(`qr\s*code|qrcode|qr|barcode`)
+	reSummary  = words(`rangkum(?:in|kan)?|ringkas(?:in|kan)?`)
+	reAsPhoto  = regexp.MustCompile(`(?i)\b(?:jadi|jadiin|jadikan|ke|ubah)\b.*\b(?:foto|gambar)\b|\b(?:foto|gambar)(?:in|kan)\b`)
+	reNoObject = regexp.MustCompile(`(?i)^(?:(?:dong|donk|deh|ya+|ini|itu|ni|nih|aja|yang|lucu|bagus)[\s,.!?]*)*$`)
+)
+
+// take memotong satu kata di depan s bila cocok dengan re.
+func take(s *string, re *regexp.Regexp) (string, bool) {
+	m := re.FindString(*s)
+	if m == "" {
+		return "", false
+	}
+	*s = (*s)[len(m):]
+	return strings.ToLower(strings.TrimRight(m, " \t\r\n,.!?")), true
+}
+
+func skip(s *string, re *regexp.Regexp) {
+	for {
+		if _, ok := take(s, re); !ok {
+			return
+		}
+	}
+}
+
+// intent membaca permintaan bebas. ok bernilai false bila kalimatnya sebaiknya dijawab AI.
+func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
+	s := strings.TrimSpace(q)
+	skip(&s, reFiller)
+	if s == "" {
+		return "", "", false
+	}
+	picture := m.image != nil || m.video != nil || m.sticker != nil
+
+	if _, yes := take(&s, reRemind); yes {
+		skip(&s, reFiller)
+		if _, text, good := parseReminder(s, now); good && text != "" {
+			return "ingatkan", s, true
+		}
+		return "", "", false
+	}
+	if _, yes := take(&s, reWeather); yes {
+		for reNow.MatchString(s) {
+			s = reNow.ReplaceAllString(s, "")
+		}
+		place := strings.Trim(strings.TrimPrefix(strings.TrimSpace(s), "di "), " ?.!")
+		if place == "" || len(strings.Fields(place)) > 4 {
+			return "", "", false
+		}
+		return "cuaca", place, true
+	}
+	if _, yes := take(&s, reSummary); yes {
+		if m.doc == nil {
+			return "", "", false
+		}
+		skip(&s, reObject)
+		return "rangkum", s, true
+	}
+	if _, yes := take(&s, reErase); yes {
+		if picture && reNoBg.MatchString("hapus "+strings.TrimPrefix(s, "in ")) {
+			return "nobg", "", true
+		}
+		return "", "", false
+	}
+	if _, yes := take(&s, reDraw); yes {
+		return drawing(s, picture)
+	}
+
+	_, asked := take(&s, reMake)
+	if asked {
+		skip(&s, reFiller)
+	}
+
+	// Pesan suara
+	_, voice := take(&s, reVoiceFirst)
+	named := voice
+	if !voice && asked {
+		_, voice = take(&s, reVoice)
+	}
+	if voice {
+		gender := ""
+		for {
+			if g, yes := take(&s, reGender); yes {
+				gender = "cewe"
+				if strings.HasPrefix(g, "cowo") || strings.HasPrefix(g, "pria") || strings.HasPrefix(g, "laki") {
+					gender = "cowo"
+				}
+				continue
+			}
+			if _, yes := take(&s, reVoiceSkip); !yes {
+				break
+			}
+		}
+		if named && !asked && gender == "" && reQuestion.MatchString(s) {
+			return "", "", false // "vn itu apa"
+		}
+		return "vn", strings.TrimSpace(gender + " " + s), true
+	}
+
+	// Stiker
+	before := s
+	skip(&s, reObject)
+	if word, yes := take(&s, reSticker); yes {
+		// Tanpa kata kerja, hanya "stiker ini" atau "stikerin" yang dianggap permintaan.
+		if !asked && !strings.HasSuffix(word, "in") && !strings.HasSuffix(word, "kan") && !(picture && reNoObject.MatchString(s)) {
+			return "", "", false
+		}
+		return stickerKind(s, picture)
+	}
+	if asked && picture && reStickerWord.MatchString(s) {
+		return stickerKind("", picture)
+	}
+
+	if asked && m.sticker != nil && reAsPhoto.MatchString(q) {
+		return "foto", "", true
+	}
+	if asked {
+		s = before
+		skip(&s, words(`dong|donk|deh|ya+|aku|saya|gue|gw|ku|sebuah|satu`))
+		if _, yes := take(&s, rePicture); yes {
+			return drawing(s, picture)
+		}
+		if _, yes := take(&s, reQR); yes {
+			skip(&s, words(`dari|untuk|buat|isinya|isi|ini|itu|nya|dong|ya+`))
+			return "qr", s, true
+		}
+	}
+	return "", "", false
+}
+
+func drawing(s string, attached bool) (string, string, bool) {
+	cmd := "gambar"
+	if loc := reEndsAsStk.FindStringIndex(s); loc != nil {
+		cmd, s = "sgambar", s[:loc[0]]
+	}
+	skip(&s, words(`dong|donk|deh|ya+|aku|saya|gue|gw|ku|tentang|berupa`))
+	s = strings.TrimSpace(s)
+	// Dengan lampiran, yang diminta mengolah gambar itu, bukan menggambar baru.
+	if attached || s == "" || reNoObject.MatchString(s) {
+		return "", "", false
+	}
+	return cmd, s, true
+}
+
+func stickerKind(rest string, picture bool) (string, string, bool) {
+	caption := ""
+	if m := reCaption.FindStringSubmatch(rest); m != nil {
+		caption = strings.TrimSpace(m[1])
+	}
+	switch {
+	case reNoBg.MatchString(rest):
+		return "nobg", "", true
+	case reRound.MatchString(rest):
+		return "bulat", "", true
+	case reMoving.MatchString(rest):
+		return "sgif", "", true
+	case picture:
+		return "s", caption, true
+	case caption != "":
+		return "teks", caption, true
+	case reNoObject.MatchString(rest):
+		return "s", "", true // akan diminta mengirim fotonya
+	}
+	skip(&rest, words(`dong|donk|deh|ya+|gambar|foto|tentang|berupa|dari`))
+	if rest == "" {
+		return "s", "", true
+	}
+	return "sgambar", rest, true
+}
