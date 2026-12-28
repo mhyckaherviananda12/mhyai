@@ -71,6 +71,8 @@ type fakeHost struct {
 	calls  []string
 	frames []byte
 	menu   []byte
+
+	stranger bool
 }
 
 func (h *fakeHost) Event(string, string)                 {}
@@ -95,6 +97,16 @@ func (h *fakeHost) VideoFrames(p string, _ int) ([]byte, error) {
 func (h *fakeHost) StickerToPng([]byte) ([]byte, error) { return []byte("\x89PNG...."), nil }
 func (h *fakeHost) Thumbnail([]byte) ([]byte, error)    { return []byte{0xff, 0xd8}, nil }
 func (h *fakeHost) MenuImage() ([]byte, error)          { return h.menu, nil }
+func (h *fakeHost) VoicePrint(sample, consent []byte) ([]byte, error) {
+	if h.stranger {
+		return nil, errors.New("java.io.IOException: Suara di dua rekaman itu berbeda")
+	}
+	return []byte("ciri"), nil
+}
+func (h *fakeHost) ChangeVoice(pcm []byte, rate int, tone []byte) ([]byte, error) {
+	h.calls = append(h.calls, "ubah "+string(tone))
+	return pcm, nil
+}
 
 func jpg(w, h int) []byte {
 	var b bytes.Buffer
@@ -107,6 +119,7 @@ var tinyWebP, _ = base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvA
 
 var requests []string
 var ttsStatus = 200
+var heardText = "besok kuliah jam berapa"
 
 // ttsGone meniru model suara lama yang sudah dicabut.
 var ttsGone bool
@@ -119,12 +132,8 @@ func fakeAPIs(t *testing.T) {
 		switch {
 		case strings.HasSuffix(p, "/chat/completions"):
 			fmt.Fprint(w, `{"choices":[{"message":{"content":"**Halo** dari Groq"}}]}`)
-		case strings.HasSuffix(p, "/voices"):
-			fmt.Fprint(w, `{"id":"voice_uji","type":"replicated"}`)
-		case strings.Contains(p, "/voices/"):
-			fmt.Fprint(w, `{}`)
 		case strings.HasSuffix(p, "/audio/transcriptions"):
-			fmt.Fprint(w, `{"text":"besok kuliah jam berapa"}`)
+			_ = json.NewEncoder(w).Encode(map[string]string{"text": heardText})
 		case ttsGone && strings.Contains(p, "tts") && !strings.Contains(p, "gemini-3.8"):
 			w.WriteHeader(404)
 			fmt.Fprint(w, `{"error":{"message":"model not found"}}`)

@@ -126,6 +126,14 @@ public class MediaTools implements Host {
         }
     }
 
+    @Override
+    public byte[] voicePrint(byte[] sample, byte[] consent) throws Exception { return new VoiceLab(context).print(sample, consent); }
+
+    @Override
+    public byte[] changeVoice(byte[] pcm, long sampleRate, byte[] tone) throws Exception {
+        return new VoiceLab(context).change(pcm, (int) sampleRate, tone);
+    }
+
     /* ---------------- Stiker ---------------- */
 
     private static Bitmap decode(byte[] data, int maxSide) throws IOException {

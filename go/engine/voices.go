@@ -2,10 +2,8 @@ package engine
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"net/url"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,25 +11,26 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Suara tiruan milik pemilik bot, dipanggil dengan !vn1, !vn2, dan seterusnya. Yang
-// disimpan di HP hanya nomor, nama, dan ID dari Google. Rekamannya tidak disimpan.
-// Google mewajibkan rekaman persetujuan dari orang yang suaranya ditiru.
+// disimpan di HP hanya nomor, nama, dan ciri suaranya. Rekamannya tidak disimpan. Pemilik
+// suara harus membaca naskah persetujuan, dan suaranya dicocokkan dengan rekaman contoh.
 type myVoice struct {
 	N    int    `json:"n"`
-	ID   string `json:"id,omitempty"`
+	Tone []byte `json:"tone,omitempty"`
 	Name string `json:"name"`
+	Male bool   `json:"male"`
 }
 
 const (
-	voiceModel = "gemini-3.8-flash-tts"
-	maxVoices  = 20
+	maxVoices   = 20
+	consentText = "Saya pemilik suara ini dan saya setuju suara saya ditiru di aplikasi MhyAi."
 )
 
 var (
 	voiceMu     sync.Mutex
-	customTTS   = []string{voiceModel, "gemini-3.8-flash-lite-tts"}
 	errNoKeyVN  = userError("Isi dulu kunci Gemini, lalu simpan.")
 	errNoVoice  = userError("Suara itu sudah tidak ada.")
 	errTooShort = userError("Contoh suaranya kurang dari 10 detik.")
@@ -73,13 +72,13 @@ func findVoice(dir string, n int) (myVoice, bool) {
 	return myVoice{}, false
 }
 
-// Voices mengembalikan daftar suara tiruan sebagai JSON, tanpa ID Google.
+// Voices mengembalikan daftar suara tiruan sebagai JSON, tanpa ciri suaranya.
 func Voices(dir string) string {
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
 	list := []myVoice{}
 	for _, v := range loadVoices(dir) {
-		v.ID = ""
+		v.Tone = nil
 		list = append(list, v)
 	}
 	data, _ := json.Marshal(list)
@@ -95,18 +94,98 @@ func wavSeconds(data []byte) float64 {
 	return float64(len(pcm)) / 2 / float64(rate)
 }
 
-// AddVoice mendaftarkan suara baru ke Google dan mengembalikan nomornya. Kedua rekaman
-// berupa WAV 24 kHz mono.
-func AddVoice(dir, name string, sample, consent []byte) (int, error) {
-	if cfg().GeminiKey == "" {
+// Script mengembalikan naskah persetujuan yang sedang berlaku. Kalimat acaknya membuktikan
+// rekaman persetujuan memang dibuat untuk suara ini, bukan potongan dari tempat lain.
+func Script(dir string, fresh bool) string {
+	voiceMu.Lock()
+	defer voiceMu.Unlock()
+	path := filepath.Join(dir, "naskah.txt")
+	if data, err := os.ReadFile(path); err == nil && len(data) > 0 && !fresh {
+		return string(data)
+	}
+	pick := func(list string) string {
+		words := strings.Split(list, "|")
+		return words[rand.IntN(len(words))]
+	}
+	text := consentText
+	for range 2 {
+		text += " " + pick("Kakak|Paman|Tetangga|Guru|Adik|Sepupu") + " saya " + pick("membawa|membeli|menyimpan|mencari|mencuci|menjual") + " " +
+			pick("tiga|empat|lima|tujuh|delapan|sembilan") + " " + pick("payung|sepatu|mangga|kursi|topi|piring|semangka|bantal") + " " +
+			pick("merah|kuning|hijau|putih|hitam|cokelat") + " di " + pick("pasar|sekolah|stasiun|dapur|lapangan|terminal|kebun") + "."
+	}
+	_ = os.MkdirAll(dir, 0o700)
+	_ = os.WriteFile(path, []byte(text), 0o600)
+	return text
+}
+
+var numberWords = strings.NewReplacer("3", "tiga", "4", "empat", "5", "lima", "7", "tujuh", "8", "delapan", "9", "sembilan")
+
+func plainWords(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(numberWords.Replace(s)), func(r rune) bool { return !unicode.IsLetter(r) })
+}
+
+// heardShare menghitung bagian kata naskah yang terdengar berurutan.
+func heardShare(want, heard string) float64 {
+	a, b := plainWords(want), plainWords(heard)
+	row := make([]int, len(b)+1)
+	for _, w := range a {
+		diag := 0
+		for j, h := range b {
+			up := row[j+1]
+			if w == h {
+				row[j+1] = diag + 1
+			} else {
+				row[j+1] = max(up, row[j])
+			}
+			diag = up
+		}
+	}
+	if len(a) == 0 {
+		return 0
+	}
+	return float64(row[len(b)]) / float64(len(a))
+}
+
+// checkScript memastikan persetujuan dan kalimat acaknya sama-sama dibaca.
+func checkScript(script, heard string) error {
+	random := strings.TrimPrefix(script, consentText)
+	if heardShare(consentText, heard) < 0.75 {
+		return userError("Kalimat persetujuannya tidak terdengar lengkap. Yang terdengar, " + clip(heard, 200))
+	}
+	if heardShare(random, heard) < 0.75 {
+		return userError("Kalimat acaknya tidak cocok dengan naskah yang tampil. Yang terdengar, " + clip(heard, 200))
+	}
+	return nil
+}
+
+// AddVoice memeriksa persetujuan lalu menyimpan ciri suaranya di HP. Kedua rekaman berupa WAV
+// 24 kHz mono dan tidak disimpan. Host menolak bila pembicara keduanya berbeda.
+func AddVoice(dir, name string, male bool, sample, consent []byte, host Host) (int, error) {
+	c := cfg()
+	if c.GeminiKey == "" {
 		return 0, errNoKeyVN
 	}
 	if wavSeconds(sample) < 9.5 {
 		return 0, errTooShort
 	}
-	if wavSeconds(consent) < 2 {
-		return 0, userError("Rekaman persetujuannya terlalu pendek. Bacakan kalimatnya sampai habis.")
+	if wavSeconds(consent) < 5 {
+		return 0, userError("Rekaman persetujuannya terlalu pendek. Naskahnya harus dibaca sampai habis.")
 	}
+	script := Script(dir, false)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	heard, err := transcribe(ctx, consent)
+	if err != nil {
+		return 0, err
+	}
+	if err := checkScript(script, heard); err != nil {
+		return 0, err
+	}
+	tone, err := host.VoicePrint(sample, consent)
+	if err != nil {
+		return 0, hostError(err)
+	}
+
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
 	list := loadVoices(dir)
@@ -126,94 +205,45 @@ func AddVoice(dir, name string, sample, consent []byte) (int, error) {
 		name = "suara " + strconv.Itoa(n)
 	}
 	name = strings.TrimSpace(clip(name, 30))
-
-	audio := func(data []byte) map[string]string {
-		return map[string]string{"mime_type": "audio/wav", "data": base64.StdEncoding.EncodeToString(data)}
+	if err := saveVoices(dir, append(list, myVoice{N: n, Tone: tone, Name: name, Male: male})); err != nil {
+		return 0, userError("Suaranya gagal disimpan di HP.")
 	}
-	body, err := json.Marshal(map[string]any{"store": true, "voice": map[string]any{
-		"model": voiceModel, "type": "replicated", "display_name": "MhyAi " + name,
-		"replicated": map[string]any{"source_audio": audio(sample), "consent_audio": audio(consent)},
-	}})
-	if err != nil {
-		return 0, err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	data, err := doRequest(ctx, "Gemini", "POST", geminiBase+"/voices",
-		map[string]string{"x-goog-api-key": cfg().GeminiKey, "Content-Type": "application/json"}, body)
-	if err != nil {
-		return 0, voiceError(err)
-	}
-	var out struct {
-		ID    string `json:"id"`
-		Voice struct {
-			ID string `json:"id"`
-		} `json:"voice"`
-	}
-	_ = json.Unmarshal(data, &out)
-	id := out.ID
-	if id == "" {
-		id = out.Voice.ID
-	}
-	if id == "" {
-		return 0, userError("Google tidak mengembalikan ID suara, coba lagi.")
-	}
-	if err := saveVoices(dir, append(list, myVoice{N: n, ID: id, Name: name})); err != nil {
-		return 0, userError("Suara jadi di Google tetapi gagal disimpan di HP.")
-	}
+	_ = os.Remove(filepath.Join(dir, "naskah.txt")) // satu naskah untuk satu suara
 	logs.add("Suara tiruan " + strconv.Itoa(n) + " ditambahkan")
 	return n, nil
 }
 
-// voiceError menerjemahkan penolakan Google, dan menyertakan alasan aslinya.
-func voiceError(err error) error {
-	var api *apiError
-	if !errors.As(err, &api) {
-		return err
-	}
-	var out struct {
-		Error struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	_ = json.Unmarshal([]byte(api.body), &out)
-	why := clip(strings.TrimSpace(out.Error.Message), 300)
-	msg := "Google menolak (" + strconv.Itoa(api.status) + ")."
-	switch api.status {
-	case 403:
-		msg = "Google menolak kunci ini. Tiru suara kemungkinan butuh billing aktif di akun Google-mu."
-	case 429:
-		msg = "Jatah Gemini untuk tiru suara habis atau belum ada di akun ini."
-	case 400:
-		msg = "Google menolak rekamannya. Pastikan dua rekaman dari orang yang sama dan kalimat persetujuannya lengkap."
-	}
-	if why != "" {
-		msg += " Kata Google, " + why
+// hostError membuang nama kelas Java dari pesan galat.
+func hostError(err error) error {
+	msg := err.Error()
+	if i := strings.LastIndex(msg, "Exception: "); i >= 0 {
+		msg = msg[i+len("Exception: "):]
 	}
 	return userError(msg)
 }
 
-// RemoveVoice menghapus suara di Google lalu di HP.
+// speakAs membuat suara biasa lalu mengubah warna suaranya di HP.
+func speakAs(ctx context.Context, host Host, text string, v myVoice, male bool, style string) ([]byte, int, error) {
+	pcm, rate, err := speak(ctx, text, male, style)
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := host.ChangeVoice(pcm, rate, v.Tone)
+	if err != nil {
+		return nil, 0, hostError(err)
+	}
+	return out, 22050, nil
+}
+
+// RemoveVoice menghapus suara dari HP.
 func RemoveVoice(dir string, n int) error {
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
 	list := loadVoices(dir)
 	for i, v := range list {
-		if v.N != n {
-			continue
+		if v.N == n {
+			return saveVoices(dir, append(list[:i], list[i+1:]...))
 		}
-		if cfg().GeminiKey == "" {
-			return errNoKeyVN
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		_, err := doRequest(ctx, "Gemini", "DELETE", geminiBase+"/voices/"+url.PathEscape(v.ID),
-			map[string]string{"x-goog-api-key": cfg().GeminiKey}, nil)
-		var api *apiError
-		if err != nil && !(errors.As(err, &api) && api.status == 404) {
-			return userError("Belum terhapus di Google, coba lagi. " + voiceError(err).Error())
-		}
-		return saveVoices(dir, append(list[:i], list[i+1:]...))
 	}
 	return errNoVoice
 }

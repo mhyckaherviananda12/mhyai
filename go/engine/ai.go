@@ -290,7 +290,11 @@ func transcribe(ctx context.Context, audio []byte) (string, error) {
 	if c.GroqKey != "" {
 		var buf bytes.Buffer
 		w := multipart.NewWriter(&buf)
-		f, _ := w.CreateFormFile("file", "vn.ogg")
+		name := "vn.ogg"
+		if bytes.HasPrefix(audio, []byte("RIFF")) {
+			name = "vn.wav"
+		}
+		f, _ := w.CreateFormFile("file", name)
 		_, _ = f.Write(audio)
 		_ = w.WriteField("model", "whisper-large-v3-turbo")
 		_ = w.Close()
@@ -307,8 +311,12 @@ func transcribe(ctx context.Context, audio []byte) (string, error) {
 			return "", err
 		}
 	}
+	mime := "audio/ogg"
+	if bytes.HasPrefix(audio, []byte("RIFF")) {
+		mime = "audio/wav"
+	}
 	return gemini(ctx, geminiVision, "Tulis ulang ucapan di rekaman ini apa adanya. Keluarkan teksnya saja.", nil,
-		[]part{{mime: "audio/ogg", data: audio}})
+		[]part{{mime: mime, data: audio}})
 }
 
 var reRate = regexp.MustCompile(`rate=(\d+)`)
@@ -374,20 +382,6 @@ func speak(ctx context.Context, text string, male bool, style string) ([]byte, i
 		}
 		return old
 	})
-}
-
-// speakCustom membacakan teks dengan suara tiruan. Gaya kosong berarti apa adanya suara aslinya.
-func speakCustom(ctx context.Context, text, voiceID, style string) ([]byte, int, error) {
-	part := map[string]any{"text": text}
-	if style != "" {
-		part["speech_metadata"] = map[string]string{"style": style}
-	}
-	payload := map[string]any{
-		"contents": []map[string]any{{"role": "user", "parts": []map[string]any{part}}},
-		"generationConfig": map[string]any{"responseModalities": []string{"AUDIO"},
-			"speechConfig": map[string]any{"voiceConfig": map[string]string{"voice": voiceID}}},
-	}
-	return ttsRun(ctx, customTTS, func(string) any { return payload })
 }
 
 // ttsRun mencoba tiap model sampai ada yang mengembalikan suara.

@@ -82,15 +82,23 @@
       <h3>Tambah suara</h3>
       <label for="voiceName">Nama suara</label>
       <input id="voiceName" type="text" maxlength="30" autocomplete="off" placeholder="Misalnya suaraku">
-      <p class="step">1. Contoh bicara biasa, 10 sampai 30 detik. Audio atau video. Ini suara yang ditiru.</p>
-      <button class="soft wide" id="pickSample">Pilih contoh suara</button>
-      <p class="step">2. Orang yang sama merekam dirinya membaca kalimat ini, di tempat yang sama.</p>
-      <blockquote>Saya pemilik suara ini dan saya menyetujui Google menggunakan suara ini untuk membuat model suara sintetis.</blockquote>
-      <button class="soft wide" id="pickConsent">Pilih rekaman persetujuan</button>
+      <div class="switch" role="tablist" id="voiceSex">
+        <button id="sexMale" role="tab" class="on" aria-selected="true">Suara cowok</button>
+        <button id="sexFemale" role="tab" aria-selected="false">Suara cewek</button>
+      </div>
+      <p class="step">1. Rekaman suara yang mau ditiru, bebas ngomong apa saja. Minimal 10 detik, dipakai 30 detik pertama. Pilih yang tanpa musik.</p>
+      <button class="soft wide" id="pickSample">Pilih file suara</button>
+      <p class="step">2. Orang yang sama membaca naskah ini. Boleh VN, audio, atau video.</p>
+      <blockquote id="script"></blockquote>
+      <div class="row">
+        <button class="soft" id="sendScript">Kirim naskah</button>
+        <button class="soft" id="newScript">Ganti naskah</button>
+      </div>
+      <button class="soft wide" id="pickConsent">Pilih file persetujuan</button>
       <button class="primary wide" id="addVoice" disabled>Tambah suara</button>
       <p class="hint" id="voiceMsg" role="status"></p>
     </div>
-    <p class="note">Rekamannya dikirim ke Google. Suaranya cuma bisa dipakai dari akun WhatsApp bot. Google bisa meminta billing aktif untuk fitur ini.</p>
+    <p class="note">Suaranya dibuat dan disimpan di HP ini, rekamannya tidak disimpan. File persetujuan dikirim sekali ke Groq atau Gemini untuk mengecek kata-katanya. Perintah !vn1 cuma bisa dipakai dari akun WhatsApp bot.</p>
   </section>
 
   <section id="tabKey" class="tab page" hidden>

@@ -18,33 +18,54 @@ func wavOf(seconds int) []byte {
 
 func TestSuaraTiruan(t *testing.T) {
 	r := newRig(t)
-	if _, err := AddVoice(r.dir, "Aku", wavOf(5), wavOf(5)); err == nil || !strings.Contains(err.Error(), "10 detik") {
-		t.Fatal("contoh pendek harus ditolak", err)
+	h := r.host
+	old := heardText
+	defer func() { heardText = old }()
+	add := func(name string, seconds int) (int, error) {
+		return AddVoice(r.dir, name, true, wavOf(seconds), wavOf(9), h)
 	}
-	n, err := AddVoice(r.dir, "  Aku  *keren* sekali banget ", wavOf(12), wavOf(5))
+	refuse := func(why, want string, seconds int) {
+		t.Helper()
+		if _, err := add("Aku", seconds); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatal(why, err)
+		}
+	}
+	refuse("contoh pendek", "10 detik", 5)
+	script := Script(r.dir, false)
+	if script != Script(r.dir, false) || script == Script(r.dir, true) {
+		t.Fatal("naskah harus tetap sampai diganti")
+	}
+	script = Script(r.dir, false)
+	refuse("rekaman lain", "persetujuan", 12)
+	heardText = consentText
+	refuse("tanpa kalimat acak", "acak", 12)
+	heardText = consentText + " Kakek dia melihat dua burung biru di langit."
+	refuse("kalimat acak lain", "acak", 12)
+	heardText = strings.NewReplacer("tiga", "3", "empat", "4", "lima", "5", "tujuh", "7", "delapan", "8", "sembilan", "9", ".", "").Replace(script)
+	h.stranger = true
+	refuse("orang berbeda", "Suara di dua rekaman itu berbeda", 12)
+	if _, err := add("Aku", 12); strings.Contains(err.Error(), "java") {
+		t.Fatal(err)
+	}
+	h.stranger = false
+	n, err := add("  Aku  *keren* sekali banget ", 12)
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	sent := requests[len(requests)-1]
-	for _, want := range []string{"/voices ", `"type":"replicated"`, `"source_audio"`, `"consent_audio"`, `"store":true`} {
-		if !strings.Contains(sent, want) {
-			t.Error("permintaan tambah suara tanpa", want)
-		}
-	}
-	if n, err = AddVoice(r.dir, "", wavOf(12), wavOf(5)); err != nil || n != 2 {
+	refuse("naskah lama dipakai lagi", "acak", 12)
+	heardText = Script(r.dir, false)
+	if n, err = add("", 12); err != nil || n != 2 {
 		t.Fatal(n, err)
 	}
-	if list := Voices(r.dir); strings.Contains(list, "voice_") || !strings.Contains(list, `"name":"suara 2"`) {
+	if list := Voices(r.dir); strings.Contains(list, "tone") || !strings.Contains(list, `"name":"suara 2"`) {
 		t.Fatal(list)
 	}
 
 	// Pemilik bisa memakai, orang lain tidak.
+	h.calls = nil
 	out := r.sayFrom(text("!vn1 halo teman"), true)
-	if len(out) != 1 || out[0].AudioMessage == nil {
-		t.Fatal(out)
-	}
-	if last := requests[len(requests)-1]; !strings.Contains(last, `"voice":"voice_uji"`) || !strings.Contains(last, "gemini-3.8-flash-tts") {
-		t.Fatal(clip(last, 600))
+	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ubah ciri" {
+		t.Fatal(out, h.calls)
 	}
 	requests = nil
 	if got := textOfReply(t, r.sayFrom(text("!vn1 halo"), false)); !strings.Contains(got, "pemilik") || len(requests) != 0 {
@@ -71,10 +92,8 @@ func TestSuaraTiruan(t *testing.T) {
 	if err := RemoveVoice(r.dir, 1); err != nil {
 		t.Fatal(err)
 	}
-	if last := requests[len(requests)-1]; !strings.Contains(last, "/voices/voice_uji") {
-		t.Fatal(last)
-	}
-	if n, err = AddVoice(r.dir, "Baru", wavOf(12), wavOf(5)); err != nil || n != 1 {
+	heardText = Script(r.dir, false)
+	if n, err = add("Baru", 12); err != nil || n != 1 {
 		t.Fatal("nomor kosong dipakai lagi", n, err)
 	}
 }

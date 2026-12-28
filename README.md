@@ -11,7 +11,9 @@ Kemampuan lain
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
 
-Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan (Gemini). Setiap suara perlu dua rekaman audio atau video dari orang dewasa yang sama, yaitu contoh bicara 10 sampai 30 detik dan rekaman membaca kalimat persetujuan yang diperiksa Google. Perintah itu hanya bisa dipakai dari nomor bot sendiri, dan akun Google mungkin perlu mengaktifkan pembayaran.
+Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara perlu dua berkas dari orang yang sama, yaitu contoh suara bebas dan rekaman membaca naskah persetujuan yang berisi kalimat acak. Kata-katanya dicek, lalu pembicara kedua berkas dicocokkan. Perintahnya hanya bisa dipakai dari nomor bot sendiri.
+
+Model suaranya diunduh aplikasi saat pertama dipakai, yaitu OpenVoice V2 dari MyShell.ai (MIT) lewat moonbox-dev, dan WeSpeaker ResNet34-LM (CC BY 4.0).
 
 Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab akun yang ditautkan dan nomor yang didaftarkan, jumlahnya bebas.
 

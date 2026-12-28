@@ -3,7 +3,6 @@ package engine
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"image"
 	"path"
@@ -374,12 +373,7 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	v := parseVoice(r.args)
 	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
 		func(ctx context.Context, text string) ([]byte, int, error) {
-			pcm, rate, err := speakCustom(ctx, text, mine.ID, v.style)
-			var api *apiError
-			if errors.As(err, &api) && (api.status == 403 || api.status == 404) {
-				err = voiceError(err)
-			}
-			return pcm, rate, err
+			return speakAs(ctx, b.host, text, mine, mine.Male, v.style)
 		})
 }
 

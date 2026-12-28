@@ -641,14 +641,19 @@ public class MainActivity extends Activity {
         /** Pilih rekaman contoh atau rekaman persetujuan, boleh audio atau video. */
         @JavascriptInterface public void pickVoice(boolean sample) { pickClip(sample ? REQ_SAMPLE : REQ_CONSENT); }
 
-        @JavascriptInterface public void addVoice(String name) {
+        /** Naskah persetujuan yang harus dibaca pemilik suara. */
+        @JavascriptInterface public String voiceScript(boolean fresh) { return Engine.script(engineDir(), fresh); }
+
+        @JavascriptInterface public boolean voiceReady() { return new VoiceLab(MainActivity.this).ready(); }
+
+        @JavascriptInterface public void addVoice(String name, boolean male) {
             work.execute(() -> {
                 String err = "";
                 long n = 0;
                 try {
                     if (voiceSample == null || voiceConsent == null) throw new IOException("Pilih dulu dua rekamannya");
                     Engine.configure(Prefs.config(MainActivity.this));
-                    n = Engine.addVoice(engineDir(), name, voiceSample, voiceConsent);
+                    n = Engine.addVoice(engineDir(), name, male, voiceSample, voiceConsent, new MediaTools(MainActivity.this, null));
                     voiceSample = null;
                     voiceConsent = null;
                 } catch (Exception e) {
@@ -663,7 +668,6 @@ public class MainActivity extends Activity {
             work.execute(() -> {
                 String err = "";
                 try {
-                    Engine.configure(Prefs.config(MainActivity.this));
                     Engine.removeVoice(engineDir(), n);
                 } catch (Exception e) {
                     err = String.valueOf(e.getMessage());

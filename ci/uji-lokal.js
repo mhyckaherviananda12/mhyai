@@ -25,7 +25,9 @@ const mock = () => {
     hideQr: () => { s.qrState = ''; s.qr = ''; },
     voices: () => localStorage.getItem('suara') || '[]',
     pickVoice: sample => setTimeout(() => window.onVoiceFile(sample, true, sample ? 'contoh.m4a' : 'setuju.ogg', sample ? 14 : 6), 100),
-    addVoice: name => { window.__calls.push('suara ' + name); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
+    voiceReady: () => false,
+    voiceScript: fresh => fresh ? 'Naskah kedua' : 'Saya pemilik suara ini dan saya setuju suara saya ditiru di aplikasi MhyAi. Paman saya membeli lima payung merah di pasar. Guru saya mencari tujuh topi putih di stasiun.',
+    addVoice: (name, male) => { window.__calls.push('suara ' + name + ' ' + male); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
     removeVoice: n => { window.__calls.push('hapus suara ' + n); localStorage.setItem('suara', '[]'); window.onVoiceRemoved(''); },
     askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
@@ -76,16 +78,22 @@ module.exports = async (page, catat, out) => {
   await tekan('#navVoice'); await wait(300);
   cek('halaman suara terbuka, daftar masih kosong', !(await sembunyi('#tabVoice')) && await sembunyi('#voiceGroup'));
   const mati = () => page.$eval('#addVoice', e => e.disabled);
+  cek('naskah tampil', (await text('#script')).includes('saya setuju'));
+  await page.screenshot({ path: `${out}/hp-suara-awal.png`, fullPage: true });
   cek('tambah suara terkunci sebelum ada rekaman', await mati());
   await tekan('#pickSample'); await wait(300);
   cek('satu rekaman belum cukup', await mati());
   await tekan('#pickConsent'); await wait(300);
   cek('dua rekaman membuka tombol tambah', !(await mati()) && (await text('#pickSample')).includes('14 detik'));
+  await tekan('#newScript'); await wait(100);
+  cek('naskah bisa diganti', await text('#script') === 'Naskah kedua');
+  await tekan('#sexFemale');
   await page.type('#voiceName', 'Aku');
   await page.screenshot({ path: `${out}/hp-suara.png`, fullPage: true });
   await tekan('#addVoice'); await wait(500);
+  cek('jenis suara ikut terkirim', await page.evaluate(() => window.__calls.includes('suara Aku false')));
   cek('suara masuk daftar', (await text('#voiceList')).includes('!vn1  Aku') && !(await sembunyi('#voiceGroup')));
-  cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih contoh suara');
+  cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih file suara');
   await page.screenshot({ path: `${out}/hp-suara-jadi.png`, fullPage: true });
   await tekan('#voiceList button'); await wait(100);
   cek('hapus suara perlu dua ketukan', !(await page.evaluate(() => window.__calls.includes('hapus suara 1'))));

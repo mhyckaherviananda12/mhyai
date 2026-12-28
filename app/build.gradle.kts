@@ -43,4 +43,6 @@ dependencies {
     // Hapus latar foto di perangkat
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-base:18.5.0")
+    // Menjalankan model suara tiruan di HP
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 }
