@@ -42,7 +42,7 @@ const menuText = "*MhyAi* 🤖\n" +
 	"> ```!cuaca``` cek cuaca\n" +
 	"\n" +
 	"*Contoh*\n" +
-	"> !ingatkan 19.00 belajar\n" +
+	"> !ingatkan 19.00 makan malam\n" +
 	"> !ai buat stiker ini\n" +
 	"> !ai tolong vn selamat pagi\n" +
 	"\n" +
@@ -244,7 +244,7 @@ func (b *bot) voice(ctx context.Context, r *request) error {
 		v.text = r.quoteText
 	}
 	if v.text == "" {
-		return b.reply(ctx, r, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu sensor")
+		return b.reply(ctx, r, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi")
 	}
 	_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaAudio)
 	defer func() {
@@ -402,7 +402,7 @@ func (b *bot) qr(ctx context.Context, r *request) error {
 		text = r.quoteText
 	}
 	if text == "" {
-		return b.reply(ctx, r, "Tulis isinya, contoh  !qr https://uny.ac.id")
+		return b.reply(ctx, r, "Tulis isinya, contoh  !qr https://google.com")
 	}
 	png, err := qrcode.Encode(text, qrcode.Medium, 768)
 	if err != nil {
@@ -413,7 +413,7 @@ func (b *bot) qr(ctx context.Context, r *request) error {
 
 func (b *bot) forecast(ctx context.Context, r *request) error {
 	if r.args == "" {
-		return b.reply(ctx, r, "Tulis tempatnya, contoh  !cuaca Sleman")
+		return b.reply(ctx, r, "Tulis tempatnya, contoh  !cuaca Jakarta")
 	}
 	out, err := weather(ctx, clip(r.args, 80))
 	if err != nil {

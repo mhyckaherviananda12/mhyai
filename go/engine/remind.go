@@ -58,7 +58,7 @@ func (b *bot) addReminder(ctx context.Context, r *request) error {
 	chat, sender := r.info.Chat.String(), r.info.Sender.ToNonAD().String()
 	at, text, ok := parseReminder(r.args, b.now().In(b.loc))
 	if !ok {
-		out := "Contoh\n!ingatkan 19.00 kerjakan laporan\n!ingatkan besok 07.00 kuliah\n!ingatkan 10 menit angkat jemuran\n!ingatkan 25/12 08.00 rapat"
+		out := "Contoh\n!ingatkan 19.00 makan malam\n!ingatkan besok 07.00 olahraga\n!ingatkan 10 menit angkat jemuran\n!ingatkan 25/12 08.00 rapat"
 		b.remind.mu.Lock()
 		var mine []string
 		for _, m := range b.remind.list {
