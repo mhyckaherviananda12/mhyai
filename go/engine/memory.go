@@ -72,7 +72,12 @@ func (b *bot) past(key string) ([]turn, string) {
 	}
 	var out []turn
 	for _, t := range list {
-		out = append(out, turn{t.R, clip(t.T, contextClip)})
+		text := t.T
+		if t.R == "assistant" {
+			// Balasan lama yang berawalan perintah jangan sampai ditiru lagi.
+			text = dropCommand("", text)
+		}
+		out = append(out, turn{t.R, clip(text, contextClip)})
 	}
 	return out, m.Summary
 }

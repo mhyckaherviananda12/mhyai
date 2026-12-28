@@ -39,7 +39,37 @@ const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang d
 	"Kamu bisa mengingat obrolan, mencari di internet, membaca foto, VN, PDF, Word, Excel, dan PowerPoint, serta membuat PDF. " +
 	"Perintahnya !menu, !ai, !cari, !rangkum, !berkas untuk membuat dokumen, !stop, !lupa untuk menghapus ingatan, " +
 	"!vn cewe atau !vn cowo untuk pesan suara, !gambar, !sgambar, !s untuk stiker, !teks, !bulat, !nobg, !sgif, !foto, " +
-	"!ingatkan, !qr, !pdf lalu !selesai, dan !cuaca. Jangan bilang fitur itu tidak ada. Kalau diminta, beri tahu perintah yang dipakai."
+	"!ingatkan, !qr, !pdf lalu !selesai, dan !cuaca. Jangan bilang fitur itu tidak ada. " +
+	"Balasanmu langsung berisi jawaban. Jangan pernah mengawali balasan dengan perintah seperti !vn cowo atau !ai. " +
+	"Sebut perintah hanya kalau ditanya cara memakai fiturnya."
+
+var (
+	reLead         = regexp.MustCompile("(?i)^[\\s*_~`]*!\\s*(?:vn\\b(?:[ \\t]+(?:cewek|cowok|cewe|cowo)\\b)?|ai\\b)[*_~`]*")
+	reAsksCommands = regexp.MustCompile(`(?i)\b(?:cara|gimana|bagaimana|perintah|menu)\b|!`)
+)
+
+// dropCommand membuang perintah yang kadang ditulis AI di awal balasannya, misalnya
+// "*!vn cowo*". Perintah sebaris dengan teks dibiarkan bila yang ditanya cara pakainya.
+func dropCommand(question, answer string) string {
+	for {
+		loc := reLead.FindStringIndex(answer)
+		if loc == nil {
+			return answer
+		}
+		rest := answer[loc[1]:]
+		cut := " \t\r\n:,-"
+		if strings.HasPrefix(strings.TrimLeft(rest, " \t\r:,-"), "\n") {
+			cut = " \t\r\n"
+		} else if reAsksCommands.MatchString(question) {
+			return answer
+		}
+		body := strings.TrimLeft(rest, cut)
+		if body == "" {
+			return answer
+		}
+		answer = body
+	}
+}
 
 // userError adalah galat yang pesannya boleh langsung dikirim ke pengguna.
 type userError string
@@ -229,7 +259,7 @@ func gemini(ctx context.Context, models []string, system string, history []turn,
 			last = userError("AI tidak bisa menjawab yang itu.")
 			continue
 		}
-		return sb.String(), nil
+		return dropCommand(parts[len(parts)-1].text, sb.String()), nil
 	}
 	return "", last
 }
@@ -241,7 +271,7 @@ func chatAI(ctx context.Context, system string, history []turn, question string)
 	if c.GroqKey != "" || c.GeminiKey == "" {
 		answer, err := groqChat(ctx, system, append(append([]turn{}, history...), turn{"user", question}))
 		if err == nil {
-			return answer, nil
+			return dropCommand(question, answer), nil
 		}
 		groqErr = err
 		if c.GeminiKey == "" {
