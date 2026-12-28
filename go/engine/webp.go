@@ -70,7 +70,7 @@ func vp8x(flags byte) []byte {
 
 func stickerExif() []byte {
 	js, _ := json.Marshal(map[string]any{
-		"sticker-pack-id": "app.mhyai", "sticker-pack-name": "MhyAi", "sticker-pack-publisher": "Mhycka", "emojis": []string{"🤖"},
+		"sticker-pack-id": "app.mhyai", "sticker-pack-name": "MhyAi", "sticker-pack-publisher": "", "emojis": []string{"🤖"},
 	})
 	head := []byte{0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0, 0, 0, 0, 0x16, 0x00, 0x00, 0x00}
 	binary.LittleEndian.PutUint32(head[14:], uint32(len(js)))
