@@ -40,6 +40,8 @@ final class VoiceLab {
     static final int RATE = AudioClip.RATE;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
     private static final float TEMPERATURE = 0.3f, END = -6f;
+    /** Detik per huruf paling cepat yang masih wajar. */
+    private static final double SHORTEST = 0.04;
     private static final String HUB = "https://huggingface.co/";
     private static final String POCKET = "anak10thn/pocket-tts-indonesian/resolve/382fe85ca848546efb04bf1b7fdba78c6396e2ce/onnx/";
     private static final String[][] MODELS = {
@@ -226,20 +228,26 @@ final class VoiceLab {
                 for (int k = 0; k < chunks.size(); k++) {
                     String chunk = chunks.get(k);
                     // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang paling mirip.
-                    float[][] made = new float[tries][];
-                    double least = chunk.length() * 0.05;
-                    double[] lengths = new double[tries];
-                    for (int i = 0; i < tries; i++) {
-                        made[i] = VoiceDsp.trim(say(m, ready, words.encode(WordPieces.closed(chunk)), random), RATE);
-                        lengths[i] = made[i].length / (double) RATE;
+                    // Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
+                    double least = chunk.length() * SHORTEST;
+                    long[] ids = words.encode(WordPieces.closed(chunk));
+                    List<float[]> made = new ArrayList<>();
+                    float[] longest = new float[0];
+                    for (int i = 0; i < tries + 3 && made.size() < tries; i++) {
+                        float[] a = VoiceDsp.trim(say(m, ready, ids, least, random), RATE);
+                        if (a.length > longest.length) longest = a;
+                        if (a.length >= least * RATE) made.add(a);
                     }
+                    if (made.isEmpty()) made.add(longest);
+                    double[] lengths = new double[made.size()];
+                    for (int i = 0; i < lengths.length; i++) lengths[i] = made.get(i).length;
                     Arrays.sort(lengths);
-                    double usual = (lengths[(tries - 1) / 2] + lengths[tries / 2]) / 2;
-                    float[] best = made[0];
+                    double usual = (lengths[(lengths.length - 1) / 2] + lengths[lengths.length / 2]) / 2;
+                    float[] best = made.get(0);
                     double score = -9;
                     for (float[] a : made) {
-                        double length = a.length / (double) RATE, s = length < 0.25 ? -5 : VoiceDsp.cosine(who, person(m, a));
-                        if (length < least || length < usual * 0.75 || length > usual * 1.3) s -= 1; // terpotong, atau ada kata yang terulang
+                        double s = a.length < RATE / 4 ? -5 : VoiceDsp.cosine(who, person(m, a));
+                        if (a.length < usual * 0.75 || a.length > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
                         if (s > score) { score = s; best = a; }
                     }
                     int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? RATE * 15 / 100 : RATE * 35 / 100;
@@ -268,7 +276,7 @@ final class VoiceLab {
         }
     }
 
-    private static float[] say(Models m, Map<String, OnnxTensor> ready, long[] ids, Random random) throws Exception {
+    private static float[] say(Models m, Map<String, OnnxTensor> ready, long[] ids, double least, Random random) throws Exception {
         float[] text;
         try (OnnxTensor in = OnnxTensor.createTensor(m.env, new long[][]{ids}); OrtSession.Result r = m.s[1].run(Collections.singletonMap("token_ids", in))) {
             text = output(r, 0);
@@ -283,7 +291,7 @@ final class VoiceLab {
                 OrtSession.Result r = step(m, now, new float[0], next(ready, last, 2));
                 last.close();
                 last = r;
-                if (end < 0 && output(r, 1)[0] > END) end = k;
+                if (end < 0 && k >= least * 12.5 && output(r, 1)[0] > END) end = k;
                 if (end >= 0 && k >= end + 3) break;
                 float[] x = new float[LATENT];
                 for (int i = 0; i < LATENT; i++) x[i] = (float) (random.nextGaussian() * Math.sqrt(TEMPERATURE));

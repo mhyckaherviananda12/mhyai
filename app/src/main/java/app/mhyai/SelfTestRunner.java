@@ -54,6 +54,7 @@ final class SelfTestRunner {
             float[][] who = new float[n][];
             for (int i = 0; i < n; i++) who[i] = VoiceDsp.fromPcm(read(c, "uji-orang" + i + ".mp3"), 44);
             double same = lab.similarity(java.util.Arrays.copyOf(who[0], who[0].length / 2), java.util.Arrays.copyOfRange(who[0], who[0].length / 2, who[0].length));
+            String each = "";
             double differ = -1, own = 0, other = 0, took = 0, length = 0;
             for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) differ = Math.max(differ, lab.similarity(who[i], who[j]));
             for (int i = 0; i < n; i++) {
@@ -62,14 +63,15 @@ final class SelfTestRunner {
                 byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini", voice);
                 took += (System.currentTimeMillis() - start) / 1000.0;
                 length += pcm.length / 48000.0;
+                each += String.format(java.util.Locale.US, " %.1f", pcm.length / 48000.0);
                 try (OutputStream o = new FileOutputStream(new File(out, "tiru" + i + ".pcm"))) { o.write(pcm); }
                 float[] made = VoiceDsp.fromPcm(pcm, 0);
                 own += lab.similarity(made, who[i]) / n;
                 other += lab.similarity(made, who[(i + 1) % n]) / n;
             }
-            String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik",
-                    same, differ, own, other, length, took);
-            return (differ < VoiceLab.SAME && own > other + 0.15 ? "ok " : "salah ") + text;
+            String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik, panjang%s",
+                    same, differ, own, other, length, took, each);
+            return (differ < VoiceLab.SAME && own > other + 0.15 && length > 11 ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }
