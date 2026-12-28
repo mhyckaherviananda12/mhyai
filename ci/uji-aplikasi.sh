@@ -40,7 +40,9 @@ layar 10_menyala
 # 4. Proses dimatikan paksa, harus menyala sendiri
 LAMA=$(adb shell pidof $PKG | tr -d '\r')
 adb shell input keyevent KEYCODE_HOME
-adb shell run-as $PKG kill -9 $LAMA
+# Perlu akses root emulator. Lewat run-as, proses aplikasi tidak bisa ditemukan.
+adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+adb shell kill -9 $LAMA
 BARU=""
 for i in $(seq 1 60); do
   sleep 2

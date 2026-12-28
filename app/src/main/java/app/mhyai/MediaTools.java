@@ -68,7 +68,7 @@ public class MediaTools implements Host {
     public byte[] pcmToOgg(byte[] pcm, long sampleRate) throws Exception {
         if (Build.VERSION.SDK_INT < 29) throw new IOException("Android di bawah 10");
         int rate = (int) sampleRate;
-        File out = File.createTempFile("vn", ".ogg", context.getCacheDir());
+        File out = File.createTempFile("suara", ".ogg", context.getCacheDir());
         MediaCodec codec = null;
         MediaMuxer muxer = null;
         boolean started = false;

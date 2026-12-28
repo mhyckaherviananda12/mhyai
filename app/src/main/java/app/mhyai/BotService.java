@@ -129,8 +129,10 @@ public class BotService extends Service {
 
     private Notification note(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_note)
+        Notification.Builder b = new Notification.Builder(this, CHANNEL);
+        // Tanpa ini Android 12 ke atas menunda notifikasi layanan sekitar sepuluh detik.
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.setSmallIcon(R.drawable.ic_note)
                 .setContentTitle("MhyAi")
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
