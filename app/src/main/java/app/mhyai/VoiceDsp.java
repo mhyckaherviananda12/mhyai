@@ -108,9 +108,13 @@ final class VoiceDsp {
         return ab / Math.sqrt(aa * bb + 1e-12);
     }
 
-    /** Buang sunyi di awal dan akhir, disisakan sedikit. */
-    static float[] trim(float[] a, int rate) {
-        int w = rate / 50, n = a.length / w, from = 0, to = n - 1;
+    /**
+     * Rapikan ujung ucapan. Sejak perkiraan akhir ucapan (spoken, dalam sampel), suara dipotong di sunyi
+     * pertama selama 0,1 detik. Ekornya disisakan lalu dikecilkan perlahan, supaya kata terakhir tidak
+     * terdengar terputus.
+     */
+    static float[] trim(float[] a, int rate, int spoken) {
+        int w = rate / 50, n = a.length / w, from = 0, to = n;
         double top = 0;
         double[] level = new double[n];
         for (int i = 0; i < n; i++) {
@@ -118,9 +122,19 @@ final class VoiceDsp {
             top = Math.max(top, level[i]);
         }
         if (top < 1e-3 * w * 1e-3) return new float[0];
-        while (level[from] < top * 4e-4) from++;
-        while (level[to] < top * 4e-4) to--;
-        return java.util.Arrays.copyOfRange(a, Math.max(0, from - 2) * w, Math.min(a.length, (to + 4) * w));
+        double quiet = top * 4e-4;
+        while (level[from] < quiet) from++;
+        int run = 0;
+        for (int i = Math.max(from, spoken / w); i < n && run < 5; i++) {
+            run = level[i] < quiet ? run + 1 : 0;
+            if (run == 5) to = i - 4;
+        }
+        while (to > from + 1 && level[to - 1] < quiet) to--;
+        float[] out = java.util.Arrays.copyOfRange(a, Math.max(0, from - 6) * w, Math.min(a.length, (to + 9) * w));
+        int fade = Math.min(out.length, rate * 8 / 100), rise = Math.min(out.length, rate / 100);
+        for (int i = 0; i < fade; i++) out[out.length - fade + i] *= (float) (0.5 + 0.5 * Math.cos(Math.PI * i / fade));
+        for (int i = 0; i < rise; i++) out[i] *= (float) i / rise;
+        return out;
     }
 
     /** Buang sunyi di awal dan akhir, lalu samakan kerasnya. */

@@ -60,7 +60,7 @@ final class SelfTestRunner {
             for (int i = 0; i < n; i++) {
                 byte[] voice = lab.learn(who[i]);
                 long start = System.currentTimeMillis();
-                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini", voice);
+                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini. Tadi macetnya parah. Kalian udah makan belum", voice);
                 took += (System.currentTimeMillis() - start) / 1000.0;
                 length += pcm.length / 48000.0;
                 each += String.format(java.util.Locale.US, " %.1f", pcm.length / 48000.0);
@@ -71,7 +71,7 @@ final class SelfTestRunner {
             }
             String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik, panjang%s",
                     same, differ, own, other, length, took, each);
-            return (differ < VoiceLab.SAME && own > other + 0.15 && length > 11 ? "ok " : "salah ") + text;
+            return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }

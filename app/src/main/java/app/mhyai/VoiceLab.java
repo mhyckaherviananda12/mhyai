@@ -40,6 +40,8 @@ final class VoiceLab {
     static final int RATE = AudioClip.RATE;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
     private static final float TEMPERATURE = 0.3f, END = -6f;
+    /** Langkah tambahan sesudah tanda selesai, karena ekor kata terakhir masih berbunyi. */
+    private static final int TAIL = 10;
     /** Detik per huruf paling cepat yang masih wajar. */
     private static final double SHORTEST = 0.04;
     private static final String HUB = "https://huggingface.co/";
@@ -234,7 +236,7 @@ final class VoiceLab {
                     List<float[]> made = new ArrayList<>();
                     float[] longest = new float[0];
                     for (int i = 0; i < tries + 3 && made.size() < tries; i++) {
-                        float[] a = VoiceDsp.trim(say(m, ready, ids, least, random), RATE);
+                        float[] a = say(m, ready, ids, least, random);
                         if (a.length > longest.length) longest = a;
                         if (a.length >= least * RATE) made.add(a);
                     }
@@ -250,7 +252,7 @@ final class VoiceLab {
                         if (a.length < usual * 0.75 || a.length > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
                         if (s > score) { score = s; best = a; }
                     }
-                    int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? RATE * 15 / 100 : RATE * 35 / 100;
+                    int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? 0 : RATE * 15 / 100;
                     float[] part = Arrays.copyOf(best, best.length + gap);
                     parts.add(part);
                     total += part.length;
@@ -282,17 +284,18 @@ final class VoiceLab {
             text = output(r, 0);
         }
         List<float[]> latents = new ArrayList<>();
+        int end = -1;
         OrtSession.Result last = step(m, new float[0], text, ready);
         try {
             float[] now = new float[LATENT];
             Arrays.fill(now, Float.NaN);
-            int limit = (int) ((ids.length / 3.0 + 2) * 12.5), end = -1;
+            int limit = (int) ((ids.length / 3.0 + 2) * 12.5) + TAIL;
             for (int k = 0; k < limit; k++) {
                 OrtSession.Result r = step(m, now, new float[0], next(ready, last, 2));
                 last.close();
                 last = r;
                 if (end < 0 && k >= least * 12.5 && output(r, 1)[0] > END) end = k;
-                if (end >= 0 && k >= end + 3) break;
+                if (end >= 0 && k >= end + TAIL) break;
                 float[] x = new float[LATENT];
                 for (int i = 0; i < LATENT; i++) x[i] = (float) (random.nextGaussian() * Math.sqrt(TEMPERATURE));
                 try (OnnxTensor c = m.floats(output(r, 0), WIDTH); OnnxTensor s = m.floats(new float[]{0}, 1, 1);
@@ -313,7 +316,7 @@ final class VoiceLab {
         } finally {
             last.close();
         }
-        return decode(m, latents);
+        return VoiceDsp.trim(decode(m, latents), RATE, Math.max(0, end < 0 ? latents.size() - 1 : end - 1) * FRAME);
     }
 
     private static float[] decode(Models m, List<float[]> latents) throws Exception {
