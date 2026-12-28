@@ -14,7 +14,7 @@ type config struct {
 	VoiceCewe string `json:"voiceCewe"`
 	VoiceCowo string `json:"voiceCowo"`
 	Private   bool   `json:"private"` // hanya pemilik yang dilayani
-	Owner     string `json:"owner"`   // nomor pemilik bila bot memakai nomor lain
+	Owner     string `json:"owner"`   // nomor lain yang boleh pakai, dipisah koma
 }
 
 var cfgValue atomic.Pointer[config]

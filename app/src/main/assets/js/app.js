@@ -100,13 +100,47 @@
     missingKeys();
   }
 
+  function owners(c) {
+    return String(c.owner || '').split(/[,;\n]+/).map(function (n) { return n.trim(); }).filter(Boolean);
+  }
+
+  // 0812 dan 62812 dianggap nomor yang sama
+  function phoneKey(n) {
+    var d = n.replace(/\D/g, '');
+    return d.charAt(0) === '0' ? '62' + d.slice(1) : d;
+  }
+
+  function showOwners(list) {
+    var box = $('ownerList');
+    box.textContent = '';
+    list.forEach(function (n) {
+      var item = document.createElement('li');
+      var label = document.createElement('span');
+      var remove = document.createElement('button');
+      label.textContent = n;
+      remove.className = 'soft';
+      remove.textContent = 'Hapus';
+      remove.onclick = function () {
+        if (!A) return;
+        saveAccess(function (c) {
+          c.owner = owners(c).filter(function (o) { return phoneKey(o) !== phoneKey(n); }).join(',');
+        }, 'Nomor dihapus');
+      };
+      item.appendChild(label);
+      item.appendChild(remove);
+      box.appendChild(item);
+    });
+  }
+
   function showAccess() {
-    var priv = !!parse(A ? A.getConfig() : '{}', {}).private;
+    var config = parse(A ? A.getConfig() : '{}', {});
+    var priv = !!config.private;
+    showOwners(owners(config));
     $('modePublic').classList.toggle('on', !priv);
     $('modePrivate').classList.toggle('on', priv);
     $('modePublic').setAttribute('aria-selected', String(!priv));
     $('modePrivate').setAttribute('aria-selected', String(priv));
-    $('modeNote').textContent = priv ? 'Cuma kamu yang dijawab. Perintah dari orang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab.';
+    $('modeNote').textContent = priv ? 'Cuma kamu dan nomor di daftar yang dijawab. Yang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab.';
     $('ownerBox').hidden = !priv;
   }
 
@@ -202,9 +236,19 @@
   };
   $('saveOwner').onclick = function () {
     if (!A) return;
-    var phone = $('owner').value.trim();
-    if (phone && phone.replace(/\D/g, '').length < 9) { Native.toast('Nomor belum lengkap'); return; }
-    saveAccess(function (c) { c.owner = phone; }, 'Nomor tersimpan');
+    var added = owners({ owner: $('owner').value });
+    if (!added.length || added.some(function (n) { return phoneKey(n).length < 9; })) {
+      Native.toast('Nomor belum lengkap');
+      return;
+    }
+    saveAccess(function (c) {
+      var list = owners(c);
+      added.forEach(function (n) {
+        if (!list.some(function (o) { return phoneKey(o) === phoneKey(n); })) list.push(n);
+      });
+      c.owner = list.join(',');
+    }, 'Nomor ditambahkan');
+    $('owner').value = '';
   };
   $('showKeys').onchange = function () {
     var type = this.checked ? 'text' : 'password';
@@ -214,7 +258,6 @@
   $('resetImg').onclick = function () { A.resetMenuImage(); };
 
   loadConfig();
-  $('owner').value = parse(A ? A.getConfig() : '{}', {}).owner || '';
   showAccess();
   if (A) missingKeys();
   showImage();

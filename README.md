@@ -2,7 +2,7 @@
 
 Aplikasi Android yang menjalankan bot WhatsApp pribadi berisi AI. Bot hanya menjawab saat dipanggil, yaitu lewat perintah berawalan tanda seru, atau pesan berawalan MhyAi. Tag ke nomornya saja tidak dianggap memanggil.
 
-Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab pemiliknya, yaitu akun yang ditautkan atau nomor pemilik yang diisi.
+Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab akun yang ditautkan dan nomor yang didaftarkan, jumlahnya bebas.
 
 Susunan folder
 

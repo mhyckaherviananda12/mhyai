@@ -181,22 +181,27 @@ func viewOnce(m *waE2E.Message) bool {
 		m.GetImageMessage().GetViewOnce() || m.GetVideoMessage().GetViewOnce() || m.GetAudioMessage().GetViewOnce()
 }
 
-// allowed memutuskan apakah pengirim dilayani. Di mode privat hanya pemilik, yaitu
-// akun yang ditautkan sendiri atau nomor pemilik yang diisi di aplikasi.
+// allowed memutuskan apakah pengirim dilayani. Di mode privat hanya akun yang ditautkan
+// sendiri dan nomor yang didaftarkan di aplikasi, berapa pun jumlahnya.
 func (b *bot) allowed(info types.MessageInfo) bool {
 	c := cfg()
 	if !c.Private || info.IsFromMe {
 		return true
 	}
-	owner, err := normalizePhone(c.Owner)
-	if err != nil {
+	listed := map[string]bool{}
+	for _, s := range strings.FieldsFunc(c.Owner, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+		if n, err := normalizePhone(s); err == nil {
+			listed[n] = true
+		}
+	}
+	if len(listed) == 0 {
 		return false
 	}
 	for _, j := range []types.JID{info.Sender, info.SenderAlt} {
 		if j.Server == types.HiddenUserServer {
 			j = b.phoneOf(j.ToNonAD())
 		}
-		if j.Server == types.DefaultUserServer && j.User == owner {
+		if j.Server == types.DefaultUserServer && listed[j.User] {
 			return true
 		}
 	}

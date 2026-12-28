@@ -80,9 +80,19 @@ module.exports = async (page, catat, out) => {
   cek('mode awal publik', await sembunyi('#ownerBox') && (await text('#modeNote')).startsWith('Semua orang'));
   await tekan('#modePrivate'); await wait(200);
   cek('mode privat tersimpan', !(await sembunyi('#ownerBox')) && await page.evaluate(() => JSON.parse(window.Android.getConfig()).private === true));
-  await page.type('#owner', '081234567890');
-  await tekan('#saveOwner'); await wait(200);
-  cek('nomor pemilik tersimpan tanpa menghapus kunci', await page.evaluate(() => { const c = JSON.parse(window.Android.getConfig()); return c.owner === '081234567890' && c.groqKey === 'kunci-groq' && c.private; }));
+  const owner = () => page.evaluate(() => JSON.parse(window.Android.getConfig()).owner || '');
+  for (const n of ['081234567890', '0813 1111 2222', '0857 3333 4444', '62812 3456 7890', '0821 5555 6666', '0878 7777 8888']) {
+    await page.type('#owner', n);
+    await tekan('#saveOwner'); await wait(120);
+  }
+  cek('lima nomor tersimpan tanpa ganda', (await owner()).split(',').length === 5 && await page.$$eval('#ownerList li', l => l.length) === 5);
+  await tekan('#ownerList li:nth-child(2) button'); await wait(150);
+  cek('hapus satu nomor', !(await owner()).includes('1111') && await page.$$eval('#ownerList li', l => l.length) === 4);
+  await page.type('#owner', '123');
+  await tekan('#saveOwner'); await wait(120);
+  cek('nomor pendek ditolak', (await owner()).split(',').length === 4);
+  cek('kunci tidak ikut terhapus', await page.evaluate(() => JSON.parse(window.Android.getConfig()).groqKey === 'kunci-groq'));
+  await page.$eval('#owner', e => { e.value = ''; });
   await page.screenshot({ path: `${out}/hp-privat.png`, fullPage: true });
   cek('tombol kembali pulang ke Bot', await page.evaluate(() => window.onAndroidBack()) && !(await sembunyi('#tabBot')));
   cek('kembali di Bot tidak ditahan', !(await page.evaluate(() => window.onAndroidBack())));
@@ -101,7 +111,7 @@ module.exports = async (page, catat, out) => {
   await tekan('#power'); await wait(500);
   cek('stop', await text('#stateText') === 'Mati');
   await page.reload({ waitUntil: 'networkidle0' });
-  cek('mode privat bertahan setelah muat ulang', await page.$eval('#owner', e => e.value) === '081234567890' && await page.$eval('#modePrivate', e => e.classList.contains('on')));
+  cek('mode privat bertahan setelah muat ulang', await page.$$eval('#ownerList li', l => l.length) === 4 && await page.$eval('#modePrivate', e => e.classList.contains('on')));
   cek('kunci tersimpan', await page.$eval('#groqKey', e => e.value) === 'kunci-groq');
   const lebar = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   cek('tidak meluber ke samping', lebar);
