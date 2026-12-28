@@ -262,7 +262,7 @@ func speakAs(host Host, dir string, n int, text string) ([]byte, int, error) {
 	if err != nil {
 		return nil, 0, userError("Suara ini dari versi lama. Hapus di aplikasi MhyAi lalu tambahkan lagi.")
 	}
-	pcm, err := host.SpeakAs(spellOut(text), tone)
+	pcm, err := host.SpeakAs(text, tone)
 	if err != nil {
 		return nil, 0, hostError(err)
 	}

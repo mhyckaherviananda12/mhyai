@@ -108,6 +108,21 @@ final class VoiceDsp {
         return ab / Math.sqrt(aa * bb + 1e-12);
     }
 
+    /** Buang sunyi di awal dan akhir, disisakan sedikit. */
+    static float[] trim(float[] a, int rate) {
+        int w = rate / 50, n = a.length / w, from = 0, to = n - 1;
+        double top = 0;
+        double[] level = new double[n];
+        for (int i = 0; i < n; i++) {
+            for (int k = i * w; k < (i + 1) * w; k++) level[i] += a[k] * a[k];
+            top = Math.max(top, level[i]);
+        }
+        if (top < 1e-3 * w * 1e-3) return new float[0];
+        while (level[from] < top * 4e-4) from++;
+        while (level[to] < top * 4e-4) to--;
+        return java.util.Arrays.copyOfRange(a, Math.max(0, from - 2) * w, Math.min(a.length, (to + 4) * w));
+    }
+
     /** Buang sunyi di awal dan akhir, lalu samakan kerasnya. */
     static float[] tidy(float[] a, int rate) {
         int w = rate / 50, n = a.length / w;

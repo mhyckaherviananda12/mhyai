@@ -371,7 +371,14 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	}
 	v := voiceRequest{text: strings.TrimSpace(r.args), compose: wantsCompose(r.args)}
 	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
-		func(_ context.Context, text string) ([]byte, int, error) { return speakAs(b.host, b.dir, n, text) })
+		func(ctx context.Context, text string) ([]byte, int, error) {
+			if v.compose {
+				text = sayable(text)
+			} else {
+				text = punctuate(ctx, text)
+			}
+			return speakAs(b.host, b.dir, n, text)
+		})
 }
 
 func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usage string,
@@ -389,7 +396,7 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	text := v.text
 	if v.compose {
 		a, err := chatAI(ctx, "Kamu menyusun naskah pesan suara berbahasa Indonesia santai. Maksimal 70 kata, "+
-			"kalimat lisan yang wajar, tanpa format, tanpa emoji, tanpa daftar.", nil, v.text)
+			"kalimat lisan yang pendek dan wajar dengan tanda baca lengkap, tanpa format, tanpa emoji, tanpa daftar.", nil, v.text)
 		if err != nil {
 			return err
 		}

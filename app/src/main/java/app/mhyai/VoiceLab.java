@@ -216,31 +216,41 @@ final class VoiceLab {
             System.arraycopy(all, PRINT, prompt, WIDTH, all.length - PRINT);
 
             List<String> chunks = words.chunks(plain, 50);
-            int tries = chunks.size() <= 2 ? 3 : 2;
+            int tries = plain.length() <= 160 ? 3 : 2;
             List<float[]> parts = new ArrayList<>();
             int total = 0;
             Map<String, OnnxTensor> blank = m.fresh(3, 2);
             try (OrtSession.Result heard = step(m, new float[0], prompt, blank)) {
                 Map<String, OnnxTensor> ready = next(blank, heard, 2);
                 Random random = new Random();
-                for (String chunk : chunks) {
-                    float[] best = null;
-                    double score = -2;
+                for (int k = 0; k < chunks.size(); k++) {
+                    String chunk = chunks.get(k);
                     // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang paling mirip.
+                    float[][] made = new float[tries][];
+                    double usual = chunk.length() * 0.05, shortest = Double.MAX_VALUE;
                     for (int i = 0; i < tries; i++) {
-                        float[] a = say(m, ready, words.encode(chunk), random);
-                        double s = a.length < RATE / 4 ? -1 : VoiceDsp.cosine(who, person(m, a));
+                        made[i] = VoiceDsp.trim(say(m, ready, words.encode(WordPieces.closed(chunk)), random), RATE);
+                        double length = made[i].length / (double) RATE;
+                        if (length >= usual) shortest = Math.min(shortest, length);
+                    }
+                    float[] best = made[0];
+                    double score = -9;
+                    for (float[] a : made) {
+                        double length = a.length / (double) RATE, s = length < 0.25 ? -5 : VoiceDsp.cosine(who, person(m, a));
+                        if (length < usual || length > shortest * 1.3) s -= 1; // terpotong, atau ada kata yang terulang
                         if (s > score) { score = s; best = a; }
                     }
-                    parts.add(best);
-                    total += best.length + RATE / 8;
+                    int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? RATE * 15 / 100 : RATE * 35 / 100;
+                    float[] part = Arrays.copyOf(best, best.length + gap);
+                    parts.add(part);
+                    total += part.length;
                 }
             } finally {
                 closeAll(blank);
             }
             float[] out = new float[total];
             int at = 0;
-            for (float[] p : parts) { System.arraycopy(p, 0, out, at, p.length); at += p.length + RATE / 8; }
+            for (float[] p : parts) { System.arraycopy(p, 0, out, at, p.length); at += p.length; }
             return VoiceDsp.toPcm(out);
         }
     }

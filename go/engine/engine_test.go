@@ -119,6 +119,7 @@ var tinyWebP, _ = base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvA
 
 var requests []string
 var ttsStatus = 200
+var chatText = "**Halo** dari Groq"
 var heardText = "besok kuliah jam berapa"
 
 // ttsGone meniru model suara lama yang sudah dicabut.
@@ -131,7 +132,7 @@ func fakeAPIs(t *testing.T) {
 		p := r.URL.Path
 		switch {
 		case strings.HasSuffix(p, "/chat/completions"):
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"**Halo** dari Groq"}}]}`)
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": chatText}}}})
 		case strings.HasSuffix(p, "/audio/transcriptions"):
 			_ = json.NewEncoder(w).Encode(map[string]string{"text": heardText})
 		case ttsGone && strings.Contains(p, "tts") && !strings.Contains(p, "gemini-3.8"):

@@ -59,7 +59,7 @@ final class SelfTestRunner {
             for (int i = 0; i < n; i++) {
                 byte[] voice = lab.learn(who[i]);
                 long start = System.currentTimeMillis();
-                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini!", voice);
+                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini", voice);
                 took += (System.currentTimeMillis() - start) / 1000.0;
                 length += pcm.length / 48000.0;
                 try (OutputStream o = new FileOutputStream(new File(out, "tiru" + i + ".pcm"))) { o.write(pcm); }

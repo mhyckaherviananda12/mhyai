@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestSebutAngka(t *testing.T) {
 	for in, want := range map[string]string{
@@ -17,5 +20,26 @@ func TestSebutAngka(t *testing.T) {
 		if got := spellOut(in); got != want {
 			t.Errorf("%q menjadi %q, harusnya %q", in, got, want)
 		}
+	}
+}
+
+func TestRapikanTeksSuara(t *testing.T) {
+	newRig(t)
+	old := chatText
+	defer func() { chatText = old }()
+	const in = "halo yg lain udh makan blm aku punya 2 roti nih"
+	const plain = "halo yang lain udah makan belum aku punya dua roti nih"
+	for answer, want := range map[string]string{
+		"\"Halo, yang lain udah makan belum? Aku punya 2 roti nih.\"": "Halo, yang lain udah makan belum? Aku punya dua roti nih.",
+		"Belum, aku belum makan. Boleh minta rotinya?":                plain,
+		"Halo.": plain,
+	} {
+		chatText = answer
+		if got := punctuate(context.Background(), in); got != want {
+			t.Errorf("%q menjadi %q", answer, got)
+		}
+	}
+	if got := punctuate(context.Background(), "gmn kabar"); got != "gimana kabar" {
+		t.Error(got)
 	}
 }

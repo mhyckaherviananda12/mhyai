@@ -89,20 +89,31 @@ final class WordPieces {
         return out;
     }
 
-    /** Potong per kalimat, lalu per koma, lalu per kata, supaya tiap potongan tidak lebih dari batas. */
+    /**
+     * Potong per kalimat supaya nada dan jedanya wajar. Kalimat yang terlalu panjang dipotong di koma,
+     * dan sapaan satu dua kata digabung ke kalimat berikutnya. Tiap potongan selalu berakhir titik atau
+     * tanda tanya, karena tanpa itu modelnya suka mengulang kata terakhir.
+     */
     List<String> chunks(String plain, int max) {
         List<String> out = new ArrayList<>();
-        String now = "";
+        String wait = "";
         for (String sentence : plain.split("(?<=[.?]) ")) {
-            for (String part : fit(sentence, max)) {
-                String joined = now.isEmpty() ? part : now + " " + part;
-                if (now.isEmpty() || encode(joined).length <= max) now = joined;
-                else { out.add(now); now = part; }
-            }
+            String now = wait.isEmpty() ? sentence : wait.replaceAll("[.]$", ",") + " " + sentence;
+            wait = "";
+            if (now.split(" ").length < 3) { wait = now; continue; }
+            List<String> parts = fit(now, max);
+            // Akhiran koma menandai potongan di tengah kalimat, dipakai untuk jeda yang lebih pendek.
+            for (int i = 0; i < parts.size(); i++) out.add(i + 1 < parts.size() ? parts.get(i).replaceAll("[,.?]*$", ",") : parts.get(i));
         }
-        if (!now.isEmpty()) out.add(now);
+        if (!wait.isEmpty()) {
+            if (out.isEmpty()) out.add(wait);
+            else out.set(out.size() - 1, out.get(out.size() - 1) + " " + wait);
+        }
         return out;
     }
+
+    /** Teks yang dibacakan untuk satu potongan. */
+    static String closed(String chunk) { return chunk.endsWith("?") ? chunk : chunk.replaceAll("[,.]*$", "."); }
 
     private List<String> fit(String s, int max) {
         List<String> out = new ArrayList<>();
