@@ -171,12 +171,14 @@ func (b *bot) sendSticker(ctx context.Context, r *request, webp []byte) error {
 	}})
 }
 
-func (b *bot) sendPDF(ctx context.Context, r *request, data []byte, pages int) error {
+func (b *bot) sendPDF(ctx context.Context, r *request, data []byte, pages int, name string) error {
 	up, err := b.upload(ctx, data, whatsmeow.MediaDocument)
 	if err != nil {
 		return err
 	}
-	name := "MhyAi " + b.now().In(b.loc).Format("02-01 15.04") + ".pdf"
+	if name == "" {
+		name = "MhyAi " + b.now().In(b.loc).Format("02-01 15.04") + ".pdf"
+	}
 	return b.send(ctx, r.info.Chat, &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
 		URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
 		FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(uint64(len(data))),

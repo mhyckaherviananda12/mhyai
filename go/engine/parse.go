@@ -13,6 +13,7 @@ var known = map[string]string{
 	"gambar": "gambar", "sgambar": "sgambar", "s": "s", "sticker": "s", "stiker": "s",
 	"teks": "teks", "bulat": "bulat", "nobg": "nobg", "sgif": "sgif", "foto": "foto", "toimg": "foto",
 	"ingatkan": "ingatkan", "qr": "qr", "pdf": "pdf", "selesai": "selesai", "batal": "batal", "cuaca": "cuaca",
+	"stop": "stop", "lupa": "lupa", "cari": "cari", "berkas": "berkas", "dokumen": "berkas", "surat": "surat",
 }
 
 func splitWord(s string) (string, string) {
@@ -24,7 +25,7 @@ func splitWord(s string) (string, string) {
 }
 
 func bang(t string) (string, string, bool) {
-	word, rest := splitWord(t[1:])
+	word, rest := splitWord(strings.TrimSpace(t[1:]))
 	cmd, ok := known[strings.ToLower(word)]
 	return cmd, rest, ok
 }

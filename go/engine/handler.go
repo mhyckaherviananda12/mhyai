@@ -25,20 +25,13 @@ type waClient interface {
 }
 
 const (
-	maxDownload  = 25 << 20
-	historyLimit = 10
-	historyTTL   = 30 * time.Minute
-	pdfTTL       = 15 * time.Minute
-	pdfMaxPages  = 40
-	maxAge       = 2 * time.Minute
+	maxDownload = 25 << 20
+	pdfTTL      = 15 * time.Minute
+	pdfMaxPages = 40
+	maxAge      = 2 * time.Minute
 )
 
 var handled atomic.Int64
-
-type chatHistory struct {
-	turns []turn
-	at    time.Time
-}
 
 type pdfSession struct {
 	pages [][]byte
@@ -60,8 +53,13 @@ type bot struct {
 	slots     chan struct{}
 	queued    atomic.Int32
 
-	mu      sync.Mutex
-	history map[string]*chatHistory
+	mu       sync.Mutex
+	sessions map[string]time.Time
+
+	memMu     sync.Mutex
+	folding   map[string]bool
+	forgotten map[string]int
+
 	pdfs    map[string]*pdfSession
 	sent    map[types.MessageID]bool
 	sentLog []types.MessageID
@@ -76,7 +74,9 @@ func newBot(dir string, host Host, wa waClient) *bot {
 		phoneOf:   func(types.JID) types.JID { return types.EmptyJID },
 		now:       time.Now,
 		slots:     make(chan struct{}, 3),
-		history:   map[string]*chatHistory{},
+		sessions:  map[string]time.Time{},
+		folding:   map[string]bool{},
+		forgotten: map[string]int{},
 		pdfs:      map[string]*pdfSession{},
 		sent:      map[types.MessageID]bool{},
 	}
@@ -121,6 +121,11 @@ type request struct {
 	quoted    media
 	quoteText string
 	expiry    uint32
+}
+
+// key menandai satu orang di satu obrolan.
+func (r *request) key() string {
+	return r.info.Chat.String() + "|" + r.info.Sender.ToNonAD().String()
 }
 
 // source memilih lampiran sendiri, kalau tidak ada lampiran pesan yang dibalas.
@@ -240,18 +245,29 @@ func (b *bot) handle(evt *events.Message) {
 		req.quoteText = textOf(q)
 	}
 	cmd, args, called := parseCall(textOf(msg), mentioned, []string{pn.User, lid.User})
-	key := info.Chat.String() + "|" + info.Sender.ToNonAD().String()
+	key := req.key()
 
-	// Foto yang dikirim selama sesi !pdf milik pengirimnya dikumpulkan.
 	if !called {
-		if req.own.image != nil {
+		// Foto yang dikirim selama sesi !pdf milik pengirimnya dikumpulkan.
+		if req.own.image != nil && b.collecting(key) {
 			b.collect(key, req)
+			return
 		}
-		return
+		text := strings.TrimSpace(textOf(msg))
+		if strings.HasPrefix(text, "!") || !b.talking(key) || !followUp(info, msg, text, req.own, pn, lid) {
+			return
+		}
+		cmd, args = "ai", text
 	}
 	// Disebut namanya sambil mengirim lampiran tanpa pertanyaan berarti minta dibacakan AI.
 	if cmd == "menu" && !req.own.empty() && !strings.HasPrefix(strings.TrimSpace(textOf(msg)), "!") {
 		cmd = "ai"
+	}
+	// !ai membuka sesi, pesan lain dari orang yang sama memperpanjangnya.
+	if cmd == "ai" {
+		b.touch(key)
+	} else {
+		b.extend(key)
 	}
 	// Kalimat biasa seperti "buat stiker ini" diteruskan ke perintahnya.
 	if cmd == "ai" {
@@ -264,6 +280,13 @@ func (b *bot) handle(evt *events.Message) {
 	logs.add("Perintah " + cmd)
 
 	switch cmd {
+	case "stop":
+		b.hangUp(key)
+		b.spawn(func() { b.run(req, b.say("Oke, obrolannya kututup. Panggil lagi pakai !ai.")) })
+	case "lupa":
+		b.hangUp(key)
+		b.forget(key)
+		b.spawn(func() { b.run(req, b.say("Sudah. Ingatanku tentang obrolan kita di sini sudah kuhapus.")) })
 	case "pdf":
 		b.startPDF(key, req)
 	case "batal":
@@ -303,11 +326,12 @@ func (b *bot) run(r *request, f action) {
 			_ = b.reply(ctx, r, "Gagal diproses, coba lagi ya.")
 		}
 	}()
-	slow := r.cmd != "menu"
+	slow := r.cmd != "menu" && r.cmd != "stop" && r.cmd != "lupa"
 	if slow {
 		b.react(ctx, r, "⏳")
 	}
 	err := f(ctx, r)
+	b.extend(r.key()) // tiga menit dihitung sejak balasan terkirim
 	if err != nil {
 		logs.add("Perintah " + r.cmd + " gagal, " + err.Error())
 		if e := b.reply(ctx, r, explain(err)); e != nil {

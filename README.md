@@ -2,6 +2,15 @@
 
 Aplikasi Android yang menjalankan bot WhatsApp pribadi berisi AI. Bot hanya menjawab saat dipanggil, yaitu lewat perintah berawalan tanda seru, atau pesan berawalan MhyAi. Tag ke nomornya saja tidak dianggap memanggil.
 
+Sesudah `!ai`, orang yang sama di obrolan yang sama bisa lanjut tanpa `!ai`, termasuk dengan VN yang dibalas VN. Sesinya tutup sendiri setelah 3 menit diam, atau lewat `!stop`. Di grup, pesan yang membalas atau menandai orang lain tidak ikut dijawab.
+
+Kemampuan lain
+
+- `!cari` dan pertanyaan tentang hal terbaru dijawab memakai umpan berita Bing dan Wikipedia, lengkap dengan tautan sumber
+- Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
+- Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
+- `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
+
 Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab akun yang ditautkan dan nomor yang didaftarkan, jumlahnya bebas.
 
 Susunan folder

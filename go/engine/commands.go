@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,8 +19,14 @@ const menuText = "*MhyAi* 🤖\n" +
 	"_Online dan siap dipanggil_\n" +
 	"\n" +
 	"*🧠 AI*\n" +
-	"> ```!ai``` tanya apa saja, baca foto dan VN\n" +
-	"> ```!rangkum``` ringkas PDF\n" +
+	"> ```!ai``` mulai ngobrol, baca foto, VN, dan berkas\n" +
+	"> ```!cari``` cari di internet\n" +
+	"> ```!rangkum``` ringkas PDF, Word, Excel, PPT\n" +
+	"> ```!berkas``` buatkan dokumen PDF\n" +
+	"> ```!stop``` akhiri obrolan\n" +
+	"> ```!lupa``` hapus ingatanku\n" +
+	"\n" +
+	"_Sesudah !ai, lanjut saja tanpa !ai. Tutup sendiri setelah 3 menit diam._\n" +
 	"\n" +
 	"*🎙️ Suara*\n" +
 	"> ```!vn cewe``` pesan suara cewek\n" +
@@ -42,9 +50,9 @@ const menuText = "*MhyAi* 🤖\n" +
 	"> ```!cuaca``` cek cuaca\n" +
 	"\n" +
 	"*Contoh*\n" +
+	"> !ai buatkan surat izin sakit\n" +
+	"> !ai berita teknologi terbaru\n" +
 	"> !ingatkan 19.00 makan malam\n" +
-	"> !ai buat stiker ini\n" +
-	"> !ai tolong vn selamat pagi\n" +
 	"\n" +
 	"_MhyAi_"
 
@@ -72,6 +80,12 @@ func (b *bot) command(cmd string) action {
 		return b.qr
 	case "cuaca":
 		return b.forecast
+	case "cari":
+		return b.searchFor
+	case "berkas":
+		return b.makeDocument
+	case "surat":
+		return b.makeLetter
 	}
 	return nil
 }
@@ -87,41 +101,92 @@ func (b *bot) menu(ctx context.Context, r *request) error {
 	return nil
 }
 
-func (b *bot) past(key string) []turn {
+func (b *bot) collecting(key string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	h := b.history[key]
-	if h == nil || b.now().Sub(h.at) > historyTTL {
-		return nil
-	}
-	return append([]turn{}, h.turns...)
-}
-
-func (b *bot) remember(key, q, a string) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	h := b.history[key]
-	if h == nil || b.now().Sub(h.at) > historyTTL {
-		h = &chatHistory{}
-		b.history[key] = h
-	}
-	h.turns = append(h.turns, turn{"user", clip(q, 1500)}, turn{"assistant", clip(a, 2000)})
-	if len(h.turns) > historyLimit {
-		h.turns = h.turns[len(h.turns)-historyLimit:]
-	}
-	h.at = b.now()
+	s := b.pdfs[key]
+	return s != nil && b.now().Sub(s.at) <= pdfTTL
 }
 
 func (b *bot) answer(ctx context.Context, r *request, question, answer string) error {
-	// Ingatan dipisah per orang di tiap obrolan, supaya obrolan orang lain tidak ikut terbawa.
-	b.remember(r.info.Chat.String()+"|"+r.info.Sender.ToNonAD().String(), question, answer)
+	b.remember(r.key(), r.info.PushName, question, answer)
 	return b.reply(ctx, r, waText(answer))
+}
+
+// think menjawab pertanyaan teks, dengan pencarian internet bila perlu.
+func (b *bot) think(ctx context.Context, system string, past []turn, question, search string) (string, string, error) {
+	var hits []hit
+	if search != "" {
+		hits = searchWeb(ctx, searchQuery(search))
+	}
+	prompt := question
+	if len(hits) > 0 {
+		prompt = searchPrompt(question, hits)
+	}
+	a, err := chatAI(ctx, system, past, prompt)
+	if err != nil {
+		return "", "", err
+	}
+	sources := ""
+	if len(hits) > 0 {
+		a, sources = splitSources(a, hits)
+	}
+	return a, sources, nil
+}
+
+const spokenPrompt = " Jawabanmu akan dibacakan sebagai pesan suara. Jawab singkat seperti orang ngobrol, maksimal 60 kata, tanpa format, emoji, daftar, atau tautan."
+
+var (
+	reWantsText = regexp.MustCompile(`(?i)\b(?:balas|jawab)\s+(?:pakai\s+|pake\s+|dengan\s+)?(?:teks|ketik|tulisan)\b`)
+	reMaleVoice = regexp.MustCompile(`(?i)\bsuara\s+(?:cowo|cowok|pria|laki)`)
+)
+
+// sayBack membalas dengan pesan suara, atau teks bila suara tidak bisa dibuat.
+func (b *bot) sayBack(ctx context.Context, r *request, question, answer, sources string, male bool) error {
+	spoken := strings.NewReplacer("*", "", "_", " ", "#", "", "`", "").Replace(answer)
+	if len([]rune(spoken)) <= 700 {
+		_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaAudio)
+		pcm, rate, err := speak(ctx, spoken, male, "")
+		if err == nil {
+			err = b.sendVoice(ctx, r, pcm, rate)
+		}
+		_ = b.wa.SendChatPresence(context.Background(), r.info.Chat, types.ChatPresencePaused, types.ChatPresenceMediaAudio)
+		if err == nil {
+			b.remember(r.key(), r.info.PushName, question, answer)
+			if sources != "" {
+				return b.reply(ctx, r, sources)
+			}
+			return nil
+		}
+		logs.add("Balasan suara gagal, " + err.Error())
+	}
+	b.remember(r.key(), r.info.PushName, question, answer)
+	return b.reply(ctx, r, strings.TrimSpace(waText(answer)+"\n\n"+sources))
+}
+
+// searchFor menjalankan !cari, yang selalu mencari di internet.
+func (b *bot) searchFor(ctx context.Context, r *request) error {
+	q := r.args
+	if q == "" {
+		q = r.quoteText
+	}
+	if q == "" {
+		return b.reply(ctx, r, "Tulis yang dicari, contoh  !cari berita robot terbaru")
+	}
+	past, summary := b.past(r.key())
+	a, sources, err := b.think(ctx, b.persona(r, summary), past, clip(q, 2000), q)
+	if err != nil {
+		return err
+	}
+	b.remember(r.key(), r.info.PushName, q, a)
+	return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
 }
 
 func (b *bot) ask(ctx context.Context, r *request) error {
 	m := r.source()
 	q := r.args
-	past := b.past(r.info.Chat.String() + "|" + r.info.Sender.ToNonAD().String())
+	past, summary := b.past(r.key())
+	system := b.persona(r, summary)
 	switch {
 	case m.image != nil || m.sticker != nil:
 		var data []byte
@@ -139,7 +204,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		if q == "" {
 			q = "Jelaskan isi gambar ini."
 		}
-		a, err := gemini(ctx, geminiVision, systemPrompt, past, []part{{mime: mime, data: data}, {text: q}})
+		a, err := gemini(ctx, geminiVision, system, past, []part{{mime: mime, data: data}, {text: q}})
 		if err != nil {
 			return err
 		}
@@ -159,11 +224,24 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		} else {
 			prompt += "\n\nTanggapi isi pesan suara itu."
 		}
-		a, err := chatAI(ctx, systemPrompt, past, prompt)
+		// VN dibalas VN, kecuali diminta teks atau sedang merangkum.
+		voice := r.cmd == "ai" && !reWantsText.MatchString(q+" "+heard) && cfg().GeminiKey != ""
+		if voice {
+			system += spokenPrompt
+		}
+		search := ""
+		if reNeedsSearch.MatchString(heard + " " + q) {
+			search = heard
+		}
+		a, sources, err := b.think(ctx, system, past, prompt, search)
 		if err != nil {
 			return err
 		}
-		return b.answer(ctx, r, prompt, a)
+		if voice {
+			return b.sayBack(ctx, r, prompt, a, sources, reMaleVoice.MatchString(q+" "+heard))
+		}
+		b.remember(r.key(), r.info.PushName, prompt, a)
+		return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
 	case m.doc != nil:
 		return b.readDocument(ctx, r, m, q)
 	}
@@ -176,38 +254,60 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if q == "" {
 		return b.reply(ctx, r, "Halo! 👋 Aku MhyAi. Mau tanya atau dibantu apa?")
 	}
-	a, err := chatAI(ctx, systemPrompt, past, q)
+	search := ""
+	if r.quoteText == "" && reNeedsSearch.MatchString(q) {
+		search = q
+	}
+	a, sources, err := b.think(ctx, system, past, q, search)
 	if err != nil {
 		return err
 	}
-	return b.answer(ctx, r, q, a)
+	b.remember(r.key(), r.info.PushName, q, a)
+	return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
 }
 
 func (b *bot) readDocument(ctx context.Context, r *request, m media, q string) error {
 	mime := m.doc.GetMimetype()
+	name := m.doc.GetFileName()
+	if name == "" {
+		name = m.doc.GetTitle()
+	}
 	isPDF := strings.HasPrefix(mime, "application/pdf")
-	if !isPDF && !strings.HasPrefix(mime, "text/") {
-		return b.reply(ctx, r, "Baru bisa baca PDF dan berkas teks. Kalau Word, simpan jadi PDF dulu ya.")
+	office := officeKind(name, mime)
+	isText := strings.HasPrefix(mime, "text/") || textExts[strings.ToLower(path.Ext(name))]
+	if office == "lama" {
+		return b.reply(ctx, r, "Format lama belum bisa dibaca. Simpan jadi docx, xlsx, pptx, atau PDF ya.")
+	}
+	if !isPDF && office == "" && !isText {
+		return b.reply(ctx, r, "Yang bisa kubaca PDF, Word, Excel, PowerPoint, dan berkas teks.")
 	}
 	data, err := b.download(ctx, m.doc, m.doc.GetFileLength())
 	if err != nil {
 		return err
 	}
 	if len(data) > 14<<20 {
-		return b.reply(ctx, r, "PDF-nya terlalu besar, batasnya 14 MB.")
+		return b.reply(ctx, r, "Berkasnya terlalu besar, batasnya 14 MB.")
 	}
 	if q == "" {
 		q = "Ringkas dokumen ini. Mulai dengan inti dalam dua kalimat, lalu poin penting."
 	}
 	p := part{mime: "application/pdf", data: data}
-	if !isPDF {
+	switch {
+	case office != "":
+		content, err := officeContent(office, data)
+		if err != nil {
+			return err
+		}
+		p = part{text: "Isi berkas " + name + "\n\n" + content}
+	case !isPDF:
 		p = part{text: clip(string(data), 100000)}
 	}
-	a, err := gemini(ctx, geminiVision, systemPrompt, nil, []part{p, {text: q}})
+	_, summary := b.past(r.key())
+	a, err := gemini(ctx, geminiVision, b.persona(r, summary), nil, []part{p, {text: q}})
 	if err != nil {
 		return err
 	}
-	return b.answer(ctx, r, "(mengirim dokumen) "+q, a)
+	return b.answer(ctx, r, "(mengirim dokumen "+name+") "+q, a)
 }
 
 func (b *bot) summarize(ctx context.Context, r *request) error {
@@ -229,7 +329,7 @@ func (b *bot) summarize(ctx context.Context, r *request) error {
 		text = r.args
 	}
 	if len([]rune(text)) < 80 {
-		return b.reply(ctx, r, "Balas PDF atau pesan panjang dengan !rangkum, atau kirim PDF dengan keterangan !rangkum.")
+		return b.reply(ctx, r, "Balas berkas atau pesan panjang dengan !rangkum, atau kirim berkas dengan keterangan !rangkum.")
 	}
 	a, err := chatAI(ctx, systemPrompt, nil, ask+"\n\n"+clip(text, 20000))
 	if err != nil {
@@ -521,7 +621,7 @@ func (b *bot) finishPDF(ctx context.Context, r *request, s *pdfSession) error {
 	if err != nil {
 		return err
 	}
-	if err := b.sendPDF(ctx, r, data, n); err != nil {
+	if err := b.sendPDF(ctx, r, data, n, ""); err != nil {
 		return err
 	}
 	if n < len(pages) {

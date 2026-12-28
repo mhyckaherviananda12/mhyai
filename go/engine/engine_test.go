@@ -173,7 +173,7 @@ func (r *rig) say(m *waE2E.Message, group bool) []*waE2E.Message {
 	}
 	r.handle(&events.Message{Message: m, Info: types.MessageInfo{
 		MessageSource: types.MessageSource{Chat: chat, Sender: sender, IsGroup: group},
-		ID:            fmt.Sprintf("IN%d", r.seq), Timestamp: time.Now(),
+		ID:            fmt.Sprintf("IN%d", r.seq), Timestamp: r.now(),
 	}})
 	return r.wa.sent
 }
@@ -352,8 +352,10 @@ func TestAI(t *testing.T) {
 		t.Fatal(got)
 	}
 	r.wa.files["/a"] = []byte("OggS")
-	textOfReply(t, r.say(replying("!ai", &waE2E.Message{AudioMessage: &waE2E.AudioMessage{DirectPath: proto.String("/a")}}), false))
-	if !strings.Contains(requests[len(requests)-1], "besok kuliah jam berapa") {
+	if out := r.say(replying("!ai", &waE2E.Message{AudioMessage: &waE2E.AudioMessage{DirectPath: proto.String("/a")}}), false); len(out) != 1 || out[0].AudioMessage == nil {
+		t.Fatalf("VN harus dibalas VN, %v", out)
+	}
+	if !strings.Contains(strings.Join(requests, " "), "besok kuliah jam berapa") {
 		t.Fatal(requests)
 	}
 	r.wa.files["/d"] = []byte("%PDF-1.4")

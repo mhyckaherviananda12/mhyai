@@ -43,6 +43,10 @@ var (
 	reQR       = words(`qr\s*code|qrcode|qr|barcode`)
 	reSummary  = words(`rangkum(?:in|kan)?|ringkas(?:in|kan)?`)
 	reAsPhoto  = regexp.MustCompile(`(?i)\b(?:jadi|jadiin|jadikan|ke|ubah)\b.*\b(?:foto|gambar)\b|\b(?:foto|gambar)(?:in|kan)\b`)
+	reSearch   = words(`cari(?:in|kan)?\s+(?:di\s+)?(?:internet|google|web)|googling(?:in)?`)
+	reWrite    = words(`buat(?:in|kan)?|bikin(?:in|kan)?|susun(?:in|kan)?`)
+	reDocument = words(`(?:surat|dokumen|makalah|proposal|laporan|artikel|cv|daftar riwayat hidup|berkas|file|pdf)(?:nya)?`)
+	reAsPDF    = regexp.MustCompile(`(?i)\b(?:(?:jadi|jadikan|jadiin|dalam bentuk|bentuk|format|berupa)\s+)?(?:file\s+)?pdf\b`)
 	reNoObject = regexp.MustCompile(`(?i)^(?:(?:dong|donk|deh|ya+|ini|itu|ni|nih|aja|yang|lucu|bagus)[\s,.!?]*)*$`)
 )
 
@@ -107,6 +111,18 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 		return drawing(s, picture)
 	}
 
+	// Dengan lampiran, permintaannya tentang lampiran itu, jadi dibiarkan ke AI.
+	if kind, ok := documentRequest(s); ok && !picture && m.doc == nil {
+		return "berkas", kind, true
+	}
+	if _, yes := take(&s, reSearch); yes {
+		skip(&s, reFiller)
+		if s == "" {
+			return "", "", false
+		}
+		return "cari", s, true
+	}
+
 	_, asked := take(&s, reMake)
 	if asked {
 		skip(&s, reFiller)
@@ -167,6 +183,30 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// documentRequest mengenali permintaan membuat berkas, misalnya "buatkan surat izin".
+func documentRequest(s string) (string, bool) {
+	if _, yes := take(&s, reWrite); !yes {
+		return "", false
+	}
+	skip(&s, words(`dong|donk|deh|ya+|aku|saya|gue|gw|ku|sebuah|satu|contoh`))
+	if _, yes := take(&s, words(`stiker|sticker|gambar|foto|vn|voice|suara|qr|barcode`)); yes {
+		return "", false
+	}
+	rest := s
+	if word, yes := take(&rest, reDocument); yes {
+		if word == "pdf" || word == "file" || word == "berkas" || word == "dokumen" {
+			s = strings.TrimSpace(rest)
+		}
+		s = strings.TrimSpace(s)
+		return s, s != "" && !strings.HasPrefix(strings.ToLower(s), "dari ")
+	}
+	if reAsPDF.MatchString(s) {
+		s = strings.TrimSpace(strings.Join(strings.Fields(reAsPDF.ReplaceAllString(s, " ")), " "))
+		return s, s != ""
+	}
+	return "", false
 }
 
 func drawing(s string, attached bool) (string, string, bool) {
