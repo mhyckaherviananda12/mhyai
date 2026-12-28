@@ -12,19 +12,15 @@
   }
 
   function setState(cls, title, sub) {
-    $('sticker').className = cls ? 'sticker ' + cls : 'sticker';
+    $('status').className = cls ? 'status ' + cls : 'status';
     $('stateText').textContent = title;
     $('stateSub').textContent = sub;
   }
 
   function showTab(name) {
     tab = name;
-    ['Bot', 'Key', 'Set'].forEach(function (n) {
-      $('tab' + n).hidden = n !== name;
-      $('nav' + n).classList.toggle('on', n === name);
-      if (n === name) $('nav' + n).setAttribute('aria-current', 'page');
-      else $('nav' + n).removeAttribute('aria-current');
-    });
+    ['Bot', 'Link', 'Key', 'Set'].forEach(function (n) { $('tab' + n).hidden = n !== name; });
+    $('navBot').hidden = name === 'Bot';
     window.scrollTo(0, 0);
   }
 
@@ -60,15 +56,16 @@
     last = s;
     enabled = !!info.enabled;
 
-    if (!enabled) setState('', 'Mati', 'Tekan Mulai untuk menyalakan bot.');
+    if (!enabled) setState('', 'Mati', 'Nyalakan sakelar untuk mulai.');
     else if (s.problem) setState('bad', 'Perlu dicek', s.problem);
     else if (!s.running) setState('wait', 'Menyalakan', 'Tunggu sebentar.');
-    else if (!s.paired) setState('wait', 'Belum tertaut', 'Tautkan WhatsApp di bawah.');
+    else if (!s.paired) setState('wait', 'Belum tertaut', 'Tautkan WhatsApp supaya bot bisa dipakai.');
     else if (!s.connected) setState('wait', 'Menyambung', 'Menunggu internet dan WhatsApp.');
-    else setState('on', 'Online', 'Bot siap dipanggil dengan !menu.');
+    else setState('on', 'Online', 'Aktif di +' + s.number + '. Panggil dengan !menu.');
 
-    $('power').textContent = enabled ? 'Stop' : 'Mulai';
-    $('power').classList.toggle('stop', enabled);
+    $('power').setAttribute('aria-checked', String(enabled));
+    $('goLink').hidden = !enabled || !s.running || !!s.paired;
+    if (s.paired && tab === 'Link') { showTab('Bot'); Native.toast('WhatsApp tertaut'); }
     showQr(s.qrState || '', s.qr || '');
     $('unlinked').hidden = !!s.paired;
     $('linked').hidden = !s.paired;
@@ -153,7 +150,8 @@
   };
   $('battery').onclick = function () { A.askBattery(); };
   ['Bot', 'Key', 'Set'].forEach(function (n) { $('nav' + n).onclick = function () { showTab(n); }; });
-  $('goKeys').onclick = function () { showTab('Key'); };
+  $('noKeys').onclick = function () { showTab('Key'); };
+  $('goLink').onclick = function () { showTab('Link'); };
   $('modeQr').onclick = function () { showMode(true); };
   $('modeCode').onclick = function () {
     showMode(false);
@@ -171,7 +169,7 @@
     if (err) Native.toast(err);
     setTimeout(refresh, 200);
   };
-  // Tombol kembali Android pulang ke tab Bot dulu.
+  // Tombol kembali Android pulang ke beranda dulu.
   window.onAndroidBack = function () {
     if (tab === 'Bot') return false;
     showTab('Bot');

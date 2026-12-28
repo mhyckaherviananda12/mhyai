@@ -11,27 +11,25 @@
 <body>
 <main id="app">
 
-  <section id="tabBot" class="tab">
-    <div class="hero">
-      <img src="logo.jpg" alt="">
-      <div class="hero-foot">
-        <h1>MhyAi</h1>
-        <div class="sticker" id="sticker"><span id="dot"></span><strong id="stateText">Mati</strong></div>
-      </div>
+  <button id="navBot" class="back" aria-label="Kembali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+
+  <section id="tabBot" class="tab home">
+    <img class="art" src="logo.jpg" alt="">
+    <div class="bottom">
+      <h1>MhyAi</h1>
+      <p class="status" id="status"><span id="dot"></span><strong id="stateText">Mati</strong></p>
+      <p id="stateSub">Nyalakan sakelar untuk mulai.</p>
+      <button class="line" id="goLink" hidden><span>Tautkan WhatsApp</span><em>Buka</em></button>
+      <button class="line" id="noKeys" hidden><span>Kunci AI belum diisi</span><em id="goKeys">Isi</em></button>
+      <button class="line power" id="power" role="switch" aria-checked="false"><span>Bot aktif</span><i class="sw"></i></button>
+      <nav><button id="navKey">Kunci AI</button><button id="navSet">Pengaturan</button></nav>
     </div>
+  </section>
 
-    <div class="stack">
-      <p id="stateSub">Tekan Mulai untuk menyalakan bot.</p>
-      <button id="power" class="primary big">Mulai</button>
-
-      <div class="notice" id="noKeys" hidden>
-        <span>Kunci AI belum diisi, jadi perintah AI belum bisa dipakai.</span>
-        <button class="soft" id="goKeys">Isi kunci</button>
-      </div>
-
-      <section class="panel" id="linkCard">
-        <div id="unlinked">
-          <h2>Tautkan WhatsApp</h2>
+  <section id="tabLink" class="tab page" hidden>
+    <h2 class="title">Tautkan</h2>
+    <div class="group" id="linkCard">
+      <div id="unlinked">
           <div class="switch" role="tablist">
             <button id="modeQr" role="tab" class="on" aria-selected="true">QR</button>
             <button id="modeCode" role="tab" aria-selected="false">Kode</button>
@@ -68,56 +66,53 @@
               <p class="hint">Kode hanya berlaku sekitar dua menit.</p>
             </div>
           </div>
-          <p class="hint">Sebaiknya pakai nomor cadangan. Ini sambungan tidak resmi, jadi nomor bisa diblokir WhatsApp.</p>
-        </div>
-
-        <div id="linked" hidden>
-          <h2>WhatsApp tertaut</h2>
-          <p class="number" id="number"></p>
-          <p class="hint"><strong id="handled">0</strong> perintah sudah dilayani. Panggil bot dengan <strong>!menu</strong>.</p>
-          <button class="soft wide danger" id="logout">Putuskan tautan</button>
-        </div>
-      </section>
+      </div>
     </div>
+    <p class="note">Sebaiknya pakai nomor cadangan. Ini sambungan tidak resmi, jadi nomor bisa diblokir WhatsApp.</p>
   </section>
 
-  <section id="tabKey" class="tab stack" hidden>
-    <header><h2 class="title">Kunci AI</h2><p class="hint">Disimpan di HP ini saja. Jangan kirim ke siapa pun.</p></header>
-
-    <div class="panel key">
+  <section id="tabKey" class="tab page" hidden>
+    <h2 class="title">Kunci AI</h2>
+    <div class="group key">
       <label for="groqKey"><strong>Groq</strong><span>Tanya jawab dan baca VN</span></label>
       <input id="groqKey" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci Groq">
       <a href="https://console.groq.com/keys">Ambil kunci Groq</a>
     </div>
-    <div class="panel key">
+    <div class="group key">
       <label for="geminiKey"><strong>Gemini</strong><span>Suara, baca foto, dan PDF</span></label>
       <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci Gemini">
       <a href="https://aistudio.google.com/apikey">Ambil kunci Gemini</a>
     </div>
-    <div class="panel key">
+    <div class="group key">
       <label for="cfAccount"><strong>Cloudflare</strong><span>Membuat gambar</span></label>
       <input id="cfAccount" type="password" autocomplete="off" spellcheck="false" placeholder="Account ID">
       <input id="cfToken" type="password" autocomplete="off" spellcheck="false" placeholder="API Token Workers AI" aria-label="API Token Workers AI">
       <a href="https://dash.cloudflare.com/profile/api-tokens">Ambil token Cloudflare</a>
     </div>
 
-    <label class="inline"><input id="showKeys" type="checkbox"> Tampilkan kunci</label>
+    <label class="group inline"><input id="showKeys" type="checkbox"> Tampilkan kunci</label>
     <button id="save" class="primary big">Simpan kunci</button>
+    <p class="note">Disimpan di HP ini saja. Jangan kirim ke siapa pun.</p>
   </section>
 
-  <section id="tabSet" class="tab stack" hidden>
-    <header><h2 class="title">Atur</h2></header>
-
-    <div class="panel">
-      <h2>Biar aktif terus</h2>
+  <section id="tabSet" class="tab page" hidden>
+    <h2 class="title">Pengaturan</h2>
+    <div class="group" id="linked" hidden>
+      <h3>WhatsApp tertaut</h3>
+      <p class="number" id="number"></p>
+      <p class="hint"><strong id="handled">0</strong> perintah sudah dilayani. Panggil bot dengan <strong>!menu</strong>.</p>
+      <button class="soft wide danger" id="logout">Putuskan tautan</button>
+    </div>
+    <div class="group">
+      <h3>Biar aktif terus</h3>
       <div class="check" id="rowBattery"><i></i><span>Penghematan baterai dimatikan untuk MhyAi</span><button class="soft" id="battery">Atur</button></div>
       <div class="check manual" id="rowSamsung"><i></i><span>Masuk daftar Aplikasi yang tidak pernah tidur</span><button class="soft" id="samsung">Buka</button></div>
       <p class="hint">Di Samsung, buka Pengaturan lalu Baterai lalu Batas penggunaan latar belakang lalu Aplikasi yang tidak pernah tidur, kemudian tambahkan MhyAi. HP sebaiknya tetap dicas dan tersambung internet.</p>
       <p class="hint">Notifikasi bot sengaja dimatikan. Di panel cepat Android mungkin tetap tertulis ada satu aplikasi aktif, jangan dihentikan dari situ.</p>
     </div>
 
-    <div class="panel">
-      <h2>Gambar menu</h2>
+    <div class="group">
+      <h3>Gambar menu</h3>
       <img id="menuImg" alt="Gambar yang dikirim bersama menu">
       <div class="row">
         <button class="soft" id="pickImg">Ganti gambar</button>
@@ -125,18 +120,13 @@
       </div>
     </div>
 
-    <div class="panel">
-      <h2>Catatan</h2>
+    <div class="group">
+      <h3>Catatan</h3>
       <pre id="log">Belum ada catatan.</pre>
       <p class="hint">Isi pesan orang tidak pernah dicatat.</p>
     </div>
   </section>
 
-  <nav>
-    <button id="navBot" class="on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8.5 10.5v1M15.5 10.5v1"/></svg>Bot</button>
-    <button id="navKey"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 11l8-7M16 7l2.5 2.5"/></svg>Kunci</button>
-    <button id="navSet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Atur</button>
-  </nav>
 </main>
 <script src="js/diag.js"></script>
 <script src="js/bridge.js"></script>

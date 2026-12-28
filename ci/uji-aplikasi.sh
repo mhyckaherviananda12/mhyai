@@ -38,18 +38,18 @@ adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*$PKG" >
 layar 10_menyala
 
 # 3b. QR tautan sungguhan dari server WhatsApp (tidak dipindai, jadi tidak menautkan apa pun)
-js "document.querySelector('#showQr').click(); 'ok'" >/dev/null
+js "document.querySelector('#goLink').click(); document.querySelector('#showQr').click(); 'ok'" >/dev/null
 tunggu_js "JSON.parse(Android.status()).qrState === 'show'" 45 >/dev/null
 sleep 3
 periksa "QR dari WhatsApp tampil" "String(document.querySelector('#qrImg').naturalWidth)" "^640$"
 js "document.querySelector('#linkCard').scrollIntoView(); 'ok'" >/dev/null
 sleep 2
 layar 10b_qr
-js "document.querySelector('#hideQr').click(); window.scrollTo(0,0); 'ok'" >/dev/null
+js "document.querySelector('#hideQr').click(); document.querySelector('#navBot').click(); 'ok'" >/dev/null
 sleep 3
 periksa "QR bisa ditutup" "String(JSON.parse(Android.status()).qrState === '')" "true"
 js "document.querySelector('#navKey').click(); 'ok'" >/dev/null; sleep 2; layar 10c_kunci
-js "document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
+js "document.querySelector('#navBot').click(); document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
 js "document.querySelector('#navBot').click(); 'ok'" >/dev/null; sleep 1
 
 # 4. Proses dimatikan paksa, harus menyala sendiri
