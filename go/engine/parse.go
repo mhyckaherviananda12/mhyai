@@ -30,7 +30,8 @@ func bang(t string) (string, string, bool) {
 }
 
 // parseCall menentukan apakah bot dipanggil. Bot hanya dipanggil lewat perintah
-// berawalan tanda seru, pesan berawalan MhyAi, atau tag ke nomor bot.
+// berawalan tanda seru atau pesan berawalan MhyAi. Tag ke nomor bot saja tidak
+// memanggil, karena bot bisa berjalan di nomor pribadi pemiliknya.
 func parseCall(text string, mentioned bool, own []string) (cmd, args string, called bool) {
 	t := strings.TrimSpace(text)
 	if mentioned {
@@ -56,7 +57,7 @@ func parseCall(text string, mentioned bool, own []string) (cmd, args string, cal
 			}
 		}
 	}
-	if !byName && !mentioned {
+	if !byName {
 		return "", "", false
 	}
 	low := strings.ToLower(strings.Trim(t, " ?.!"))

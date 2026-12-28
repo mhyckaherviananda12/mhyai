@@ -216,9 +216,10 @@ func TestParseCall(t *testing.T) {
 		{"MhyAi menu", false, "menu", "", true},
 		{"mhyai, apa itu sensor?", false, "ai", "apa itu sensor?", true},
 		{"MhyAi !cuaca Sleman", false, "cuaca", "Sleman", true},
-		{"@990011223344 jam berapa", true, "ai", "jam berapa", true},
-		{"@628111000111", true, "menu", "", true},
-		{"tolong @628111000111 jelaskan", true, "ai", "tolong  jelaskan", true},
+		{"@990011223344 jam berapa", true, "", "", false},
+		{"@628111000111", true, "", "", false},
+		{"posisimu dimana @628111000111 ?", true, "", "", false},
+		{"@628111000111 MhyAi halo", true, "ai", "halo", true},
 		{"@628111000111 !qr abc", true, "qr", "abc", true},
 		{"!vn cowo halo\nbaris dua", false, "vn", "cowo halo\nbaris dua", true},
 	}
@@ -321,7 +322,7 @@ func TestMenuAndMention(t *testing.T) {
 	if len(out) != 1 || out[0].ImageMessage == nil || !strings.Contains(out[0].ImageMessage.GetCaption(), "!sgambar") || out[0].ImageMessage.GetWidth() != 736 {
 		t.Fatal(out)
 	}
-	if out = r.say(replying("@990011223344", nil, myLID.String()), true); len(out) != 1 || out[0].ImageMessage == nil {
+	if out = r.say(replying("posisimu dimana @990011223344 ?", nil, myLID.String()), true); len(out) != 0 {
 		t.Fatal(out)
 	}
 	r.host.menu = nil
