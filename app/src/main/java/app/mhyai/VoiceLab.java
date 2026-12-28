@@ -29,7 +29,7 @@ import ai.onnxruntime.OrtSession;
  */
 final class VoiceLab {
     /** Kemiripan paling rendah agar dua rekaman dianggap orang yang sama. */
-    static final double SAME = 0.5;
+    static final double SAME = 0.55;
     private static final int RATE = 22050;
     private static final String HUB = "https://huggingface.co/";
     private static final String[][] MODELS = {

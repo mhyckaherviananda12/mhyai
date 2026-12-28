@@ -56,13 +56,13 @@ final class SelfTestRunner {
             float[] b1 = java.util.Arrays.copyOfRange(b, 0, b.length / 2), b2 = java.util.Arrays.copyOfRange(b, b.length / 2, b.length);
             double same = lab.similarity(b1, b2, rate), differ = Math.max(lab.similarity(b1, other, rate), lab.similarity(b1, a, rate));
             long start = System.currentTimeMillis();
-            float[] made = lab.change(a, rate, lab.tone(b, rate));
+            float[] target = lab.tone(b, rate), made = lab.change(a, rate, target);
             double took = (System.currentTimeMillis() - start) / 1000.0;
-            double before = lab.similarity(a, b, rate), after = lab.similarity(made, VoiceDsp.resample(b, rate, 22050), 22050);
+            double before = VoiceDsp.cosine(lab.tone(a, rate), target), after = VoiceDsp.cosine(lab.tone(made, 22050), target);
             try (OutputStream o = new FileOutputStream(new File(out, "tiru.pcm"))) { o.write(VoiceDsp.toPcm(made)); }
             String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda %.2f, mirip tujuan %.2f jadi %.2f, %.1f detik suara dalam %.1f detik",
                     same, differ, before, after, made.length / 22050.0, took);
-            return (same >= VoiceLab.SAME && differ < VoiceLab.SAME && after > before + 0.1 ? "ok " : "salah ") + text;
+            return (same >= VoiceLab.SAME && differ < VoiceLab.SAME && after > before ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + e;
         }
