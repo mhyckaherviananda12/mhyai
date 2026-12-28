@@ -103,9 +103,9 @@ func (h *fakeHost) VoicePrint(sample, consent []byte) ([]byte, error) {
 	}
 	return []byte("ciri"), nil
 }
-func (h *fakeHost) ChangeVoice(pcm []byte, rate int, tone []byte) ([]byte, error) {
-	h.calls = append(h.calls, "ubah "+string(tone))
-	return pcm, nil
+func (h *fakeHost) SpeakAs(text string, tone []byte) ([]byte, error) {
+	h.calls = append(h.calls, string(tone)+" "+text)
+	return make([]byte, 48000), nil
 }
 
 func jpg(w, h int) []byte {

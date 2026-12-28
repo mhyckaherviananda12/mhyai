@@ -115,14 +115,19 @@ func parseVoice(args string) voiceRequest {
 	if s, ok := voiceStyles[strings.ToLower(w)]; ok && r != "" {
 		v.style, rest = s, r
 	}
-	v.text = rest
-	low := strings.ToLower(rest)
+	v.text, v.compose = rest, wantsCompose(rest)
+	return v
+}
+
+// wantsCompose bernilai benar bila isinya permintaan menyusun naskah, bukan teks untuk dibaca.
+func wantsCompose(text string) bool {
+	low := strings.ToLower(strings.TrimSpace(text))
 	for _, p := range composeStarts {
 		if strings.HasPrefix(low, p+" ") {
-			v.compose = true
+			return true
 		}
 	}
-	return v
+	return false
 }
 
 var (

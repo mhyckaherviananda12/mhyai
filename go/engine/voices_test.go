@@ -22,7 +22,7 @@ func TestSuaraTiruan(t *testing.T) {
 	old := heardText
 	defer func() { heardText = old }()
 	add := func(name string, seconds int) (int, error) {
-		return AddVoice(r.dir, name, true, wavOf(seconds), wavOf(9), h)
+		return AddVoice(r.dir, name, wavOf(seconds), wavOf(9), h)
 	}
 	refuse := func(why, want string, seconds int) {
 		t.Helper()
@@ -52,7 +52,18 @@ func TestSuaraTiruan(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	refuse("naskah lama dipakai lagi", "acak", 12)
+	if RemoveVoice(r.dir, 1) != nil {
+		t.Fatal("gagal menghapus")
+	}
+	for _, old := range []string{heardText, firstScript} { // naskah yang sudah direkam tetap berlaku
+		heardText = old
+		if n, err = add("Aku keren", 12); err != nil || n != 1 {
+			t.Fatal(n, err)
+		}
+		if old != firstScript {
+			_ = RemoveVoice(r.dir, 1)
+		}
+	}
 	heardText = Script(r.dir, false)
 	if n, err = add("", 12); err != nil || n != 2 {
 		t.Fatal(n, err)
@@ -63,9 +74,12 @@ func TestSuaraTiruan(t *testing.T) {
 
 	// Pemilik bisa memakai, orang lain tidak.
 	h.calls = nil
-	out := r.sayFrom(text("!vn1 halo teman"), true)
-	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ubah ciri" {
+	out := r.sayFrom(text("!vn1 sedih, sisa 2 hari"), true)
+	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ciri sedih, sisa dua hari" {
 		t.Fatal(out, h.calls)
+	}
+	if len(requests) > 0 && strings.Contains(requests[len(requests)-1], "tts") {
+		t.Fatal("suara tiruan tidak boleh memakai jatah Gemini")
 	}
 	requests = nil
 	if got := textOfReply(t, r.sayFrom(text("!vn1 halo"), false)); !strings.Contains(got, "pemilik") || len(requests) != 0 {
