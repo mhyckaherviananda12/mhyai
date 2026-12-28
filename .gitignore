@@ -1,0 +1,8 @@
+app/build/
+build/
+.gradle/
+app/libs/
+node_modules/
+test-out/
+*.jks
+*.keystore

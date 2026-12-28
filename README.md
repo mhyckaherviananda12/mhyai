@@ -1,0 +1,13 @@
+# MhyAi
+
+Aplikasi Android yang menjalankan bot WhatsApp pribadi berisi AI. Bot hanya menjawab saat dipanggil, yaitu lewat perintah berawalan tanda seru, pesan berawalan MhyAi, atau tag ke nomornya.
+
+Susunan folder
+
+- `go/engine` berisi mesin bot (pustaka whatsmeow) beserta ujinya
+- `app` berisi aplikasi Android
+- `ci` berisi uji layar dan uji emulator
+
+Kunci Groq, Gemini, dan Cloudflare diisi di dalam aplikasi. Jangan pernah menaruhnya di repo ini.
+
+Sambungan ke WhatsApp memakai jalur tidak resmi, jadi nomor yang dipakai bisa diblokir.

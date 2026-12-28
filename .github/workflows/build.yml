@@ -1,0 +1,106 @@
+name: Bangun APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bangun
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Uji mesin bot
+        run: |
+          set -o pipefail
+          {
+            cd go
+            go get go.mau.fi/whatsmeow@64f7de68a738bd9960b30bad8072fb460454f478
+            go mod tidy
+            go vet ./engine
+            go test -count=1 -v ./engine
+          } 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Bangun mesin untuk Android
+        run: |
+          set -o pipefail
+          {
+            cd go
+            go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+            go get golang.org/x/mobile/bind@latest
+            export PATH="$PATH:$(go env GOPATH)/bin"
+            export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+            gomobile init
+            mkdir -p ../app/libs
+            gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 \
+              -javapkg=app.mhyai.core -trimpath \
+              -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" \
+              -o ../app/libs/engine.aar ./engine
+          } 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
+
+      - name: Bangun APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee -a build.log
+
+      - name: Simpan APK
+        run: |
+          mkdir -p /tmp/apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/apk/MhyAi-unsigned.apk
+          cp go/go.mod go/go.sum /tmp/apk/
+          cd /tmp/apk
+          git init -q -b apk-output
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK dari ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" apk-output
+
+      - name: Uji di emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          npm install --no-save --no-audit --no-fund ws@8
+          bash ci/run-emulator.sh
+
+      - name: Simpan hasil uji
+        if: always()
+        run: |
+          [ -d test-out ] || exit 0
+          cp -r test-out /tmp/uji
+          cd /tmp/uji
+          git init -q -b test-output
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Uji ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" test-output
+
+      - name: Simpan log bila gagal
+        if: failure()
+        run: |
+          mkdir -p /tmp/log
+          cp build.log /tmp/log/ 2>/dev/null || echo "tidak ada log" > /tmp/log/build.log
+          echo "${GITHUB_SHA}" > /tmp/log/SUMBER.txt
+          cd /tmp/log
+          git init -q -b build-log
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Log ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" build-log

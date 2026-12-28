@@ -1,0 +1,310 @@
+package engine
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+)
+
+// waClient adalah bagian klien WhatsApp yang dipakai bot (diganti tiruan saat diuji).
+type waClient interface {
+	SendMessage(ctx context.Context, to types.JID, message *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
+	Upload(ctx context.Context, plaintext []byte, appInfo whatsmeow.MediaType) (whatsmeow.UploadResponse, error)
+	Download(ctx context.Context, msg whatsmeow.DownloadableMessage) ([]byte, error)
+	BuildReaction(chat, sender types.JID, id types.MessageID, reaction string) *waE2E.Message
+	SendChatPresence(ctx context.Context, jid types.JID, state types.ChatPresence, media types.ChatPresenceMedia) error
+}
+
+const (
+	maxDownload  = 25 << 20
+	historyLimit = 10
+	historyTTL   = 30 * time.Minute
+	pdfTTL       = 15 * time.Minute
+	pdfMaxPages  = 40
+	maxAge       = 2 * time.Minute
+)
+
+var handled atomic.Int64
+
+type chatHistory struct {
+	turns []turn
+	at    time.Time
+}
+
+type pdfSession struct {
+	pages [][]byte
+	wg    sync.WaitGroup
+	at    time.Time
+}
+
+type bot struct {
+	dir       string
+	host      Host
+	wa        waClient
+	loc       *time.Location
+	ownIDs    func() (types.JID, types.JID)
+	connected func() bool
+	now       func() time.Time
+	spawn     func(func())
+	goNow     func(func()) // kerja singkat di luar antrean
+	slots     chan struct{}
+	queued    atomic.Int32
+
+	mu      sync.Mutex
+	history map[string]*chatHistory
+	pdfs    map[string]*pdfSession
+	sent    map[types.MessageID]bool
+	sentLog []types.MessageID
+	remind  reminderStore
+}
+
+func newBot(dir string, host Host, wa waClient) *bot {
+	b := &bot{
+		dir: dir, host: host, wa: wa, loc: time.Local,
+		ownIDs:    func() (types.JID, types.JID) { return types.EmptyJID, types.EmptyJID },
+		connected: func() bool { return true },
+		now:       time.Now,
+		slots:     make(chan struct{}, 3),
+		history:   map[string]*chatHistory{},
+		pdfs:      map[string]*pdfSession{},
+		sent:      map[types.MessageID]bool{},
+	}
+	b.spawn = func(f func()) {
+		if b.queued.Add(1) > 40 {
+			b.queued.Add(-1)
+			logs.add("Antrean penuh, satu permintaan dilewati")
+			return
+		}
+		go func() {
+			defer b.queued.Add(-1)
+			b.slots <- struct{}{}
+			defer func() { <-b.slots }()
+			f()
+		}()
+	}
+	b.goNow = func(f func()) { go f() }
+	b.remind.path = filepath.Join(dir, "reminders.json")
+	b.remind.load()
+	return b
+}
+
+// media adalah lampiran dari pesan itu sendiri atau dari pesan yang dibalas.
+type media struct {
+	image   *waE2E.ImageMessage
+	audio   *waE2E.AudioMessage
+	video   *waE2E.VideoMessage
+	doc     *waE2E.DocumentMessage
+	sticker *waE2E.StickerMessage
+}
+
+func (m media) empty() bool {
+	return m.image == nil && m.audio == nil && m.video == nil && m.doc == nil && m.sticker == nil
+}
+
+type request struct {
+	info      types.MessageInfo
+	msg       *waE2E.Message
+	cmd       string
+	args      string
+	own       media
+	quoted    media
+	quoteText string
+	expiry    uint32
+}
+
+// source memilih lampiran sendiri, kalau tidak ada lampiran pesan yang dibalas.
+func (r *request) source() media {
+	if !r.own.empty() {
+		return r.own
+	}
+	return r.quoted
+}
+
+func mediaOf(m *waE2E.Message) media {
+	return media{m.GetImageMessage(), m.GetAudioMessage(), m.GetVideoMessage(), m.GetDocumentMessage(), m.GetStickerMessage()}
+}
+
+func textOf(m *waE2E.Message) string {
+	for _, s := range []string{
+		m.GetConversation(), m.GetExtendedTextMessage().GetText(), m.GetImageMessage().GetCaption(),
+		m.GetVideoMessage().GetCaption(), m.GetDocumentMessage().GetCaption(),
+	} {
+		if s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func contextOf(m *waE2E.Message) *waE2E.ContextInfo {
+	for _, c := range []*waE2E.ContextInfo{
+		m.GetExtendedTextMessage().GetContextInfo(), m.GetImageMessage().GetContextInfo(),
+		m.GetVideoMessage().GetContextInfo(), m.GetDocumentMessage().GetContextInfo(),
+		m.GetAudioMessage().GetContextInfo(), m.GetStickerMessage().GetContextInfo(),
+	} {
+		if c != nil {
+			return c
+		}
+	}
+	return nil
+}
+
+// unwrap membuka bungkus pesan sementara dan dokumen berketerangan.
+// Media sekali lihat sengaja tidak dibuka.
+func unwrap(m *waE2E.Message) *waE2E.Message {
+	for i := 0; i < 4 && m != nil; i++ {
+		switch {
+		case m.GetEphemeralMessage().GetMessage() != nil:
+			m = m.GetEphemeralMessage().GetMessage()
+		case m.GetDocumentWithCaptionMessage().GetMessage() != nil:
+			m = m.GetDocumentWithCaptionMessage().GetMessage()
+		default:
+			return m
+		}
+	}
+	return m
+}
+
+func viewOnce(m *waE2E.Message) bool {
+	return m.GetViewOnceMessage() != nil || m.GetViewOnceMessageV2() != nil || m.GetViewOnceMessageV2Extension() != nil ||
+		m.GetImageMessage().GetViewOnce() || m.GetVideoMessage().GetViewOnce() || m.GetAudioMessage().GetViewOnce()
+}
+
+// handle memilah satu pesan masuk. Keputusan dibuat berurutan, kerja berat dijalankan terpisah.
+func (b *bot) handle(evt *events.Message) {
+	info := evt.Info
+	msg := evt.Message
+	if msg == nil || info.Chat == types.StatusBroadcastJID || info.Chat.Server == types.NewsletterServer ||
+		info.Chat.Server == types.BroadcastServer || info.Edit != "" || evt.IsViewOnce || viewOnce(msg) {
+		return
+	}
+	if !info.Timestamp.IsZero() && b.now().Sub(info.Timestamp) > maxAge {
+		return
+	}
+	b.mu.Lock()
+	mine := b.sent[info.ID]
+	b.mu.Unlock()
+	if mine {
+		return
+	}
+	ci := contextOf(msg)
+	pn, lid := b.ownIDs()
+	mentioned := false
+	for _, s := range ci.GetMentionedJID() {
+		j, err := types.ParseJID(s)
+		if err == nil && j.User != "" && (j.User == pn.User || j.User == lid.User) {
+			mentioned = true
+		}
+	}
+	req := &request{info: info, msg: msg, own: mediaOf(msg), expiry: ci.GetExpiration()}
+	if q := unwrap(ci.GetQuotedMessage()); q != nil && !viewOnce(q) {
+		req.quoted = mediaOf(q)
+		req.quoteText = textOf(q)
+	}
+	cmd, args, called := parseCall(textOf(msg), mentioned, []string{pn.User, lid.User})
+	key := info.Chat.String() + "|" + info.Sender.ToNonAD().String()
+
+	// Foto yang dikirim selama sesi !pdf milik pengirimnya dikumpulkan.
+	if !called {
+		if req.own.image != nil {
+			b.collect(key, req)
+		}
+		return
+	}
+	// Disebut namanya sambil mengirim lampiran tanpa pertanyaan berarti minta dibacakan AI.
+	if cmd == "menu" && !req.own.empty() && !strings.HasPrefix(strings.TrimSpace(textOf(msg)), "!") {
+		cmd = "ai"
+	}
+	req.cmd, req.args = cmd, args
+	handled.Add(1)
+	logs.add("Perintah " + cmd)
+
+	switch cmd {
+	case "pdf":
+		b.startPDF(key, req)
+	case "batal":
+		b.mu.Lock()
+		_, ok := b.pdfs[key]
+		delete(b.pdfs, key)
+		b.mu.Unlock()
+		if ok {
+			b.spawn(func() { b.run(req, b.say("Kumpulan foto PDF dibatalkan.")) })
+		}
+	case "selesai":
+		b.mu.Lock()
+		s := b.pdfs[key]
+		delete(b.pdfs, key)
+		b.mu.Unlock()
+		b.spawn(func() { b.run(req, func(ctx context.Context, r *request) error { return b.finishPDF(ctx, r, s) }) })
+	default:
+		if f := b.command(cmd); f != nil {
+			b.spawn(func() { b.run(req, f) })
+		}
+	}
+}
+
+type action func(context.Context, *request) error
+
+func (b *bot) say(text string) action {
+	return func(ctx context.Context, r *request) error { return b.reply(ctx, r, text) }
+}
+
+// run menjalankan satu perintah dengan batas waktu dan menangkap semua kegagalan.
+func (b *bot) run(r *request, f action) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	defer func() {
+		if p := recover(); p != nil {
+			logs.add("Perintah " + r.cmd + " berhenti mendadak")
+			_ = b.reply(ctx, r, "Gagal diproses, coba lagi ya.")
+		}
+	}()
+	slow := r.cmd != "menu"
+	if slow {
+		b.react(ctx, r, "⏳")
+	}
+	err := f(ctx, r)
+	if err != nil {
+		logs.add("Perintah " + r.cmd + " gagal, " + err.Error())
+		if e := b.reply(ctx, r, explain(err)); e != nil {
+			logs.add("Balasan tidak terkirim, " + e.Error())
+		}
+	}
+	if slow {
+		b.react(ctx, r, "")
+	}
+}
+
+func (b *bot) download(ctx context.Context, m whatsmeow.DownloadableMessage, size uint64) ([]byte, error) {
+	if size > maxDownload {
+		return nil, userError("Berkasnya terlalu besar, batasnya 25 MB.")
+	}
+	data, err := b.wa.Download(ctx, m)
+	if err != nil {
+		logs.add("Unduhan gagal, " + err.Error())
+		return nil, userError("Lampirannya tidak bisa diunduh. Kirim ulang ya.")
+	}
+	return data, nil
+}
+
+func (b *bot) tempFile(data []byte, ext string) (string, error) {
+	f, err := os.CreateTemp(filepath.Join(b.dir, "tmp"), "m*"+ext)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if _, err := f.Write(data); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}

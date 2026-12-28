@@ -1,0 +1,456 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var (
+	groqBase    = "https://api.groq.com/openai/v1"
+	geminiBase  = "https://generativelanguage.googleapis.com/v1beta"
+	cfBase      = "https://api.cloudflare.com/client/v4"
+	geoBase     = "https://geocoding-api.open-meteo.com/v1"
+	weatherBase = "https://api.open-meteo.com/v1"
+
+	groqModels   = []string{"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
+	geminiText   = []string{"gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"}
+	geminiVision = []string{"gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"}
+	geminiTTS    = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"}
+
+	httpClient = &http.Client{Timeout: 120 * time.Second}
+)
+
+const systemPrompt = "Kamu MhyAi, asisten di WhatsApp buatan Mhycka. Jawab dalam bahasa yang dipakai penanya, " +
+	"biasanya bahasa Indonesia santai dan sopan. Jawab ringkas dan jelas. Pakai format WhatsApp, " +
+	"yaitu *tebal* dan _miring_, tanpa tabel dan tanpa judul Markdown. Kalau tidak tahu, katakan terus terang."
+
+// userError adalah galat yang pesannya boleh langsung dikirim ke pengguna.
+type userError string
+
+func (e userError) Error() string { return string(e) }
+
+var errQuota = userError("Kuota gratisnya lagi habis. Coba lagi beberapa saat ya.")
+
+type apiError struct {
+	service string
+	status  int
+	body    string
+}
+
+func (e *apiError) Error() string {
+	return fmt.Sprintf("%s menjawab %d, %s", e.service, e.status, clip(e.body, 200))
+}
+
+func (e *apiError) user() error {
+	low := strings.ToLower(e.body)
+	switch {
+	case e.status == 429:
+		return errQuota
+	case e.status == 401 || e.status == 403 || strings.Contains(low, "api key not valid") || strings.Contains(low, "invalid api key"):
+		return userError("Kunci " + e.service + " ditolak. Cek lagi kuncinya di aplikasi MhyAi.")
+	default:
+		return userError(e.service + " sedang bermasalah, coba lagi sebentar.")
+	}
+}
+
+func explain(err error) string {
+	var u userError
+	if errors.As(err, &u) {
+		return string(u)
+	}
+	var a *apiError
+	if errors.As(err, &a) {
+		return a.user().Error()
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "Kelamaan menunggu, coba lagi ya."
+	}
+	return "Gagal diproses, coba lagi ya."
+}
+
+func doRequest(ctx context.Context, service, method, address string, headers map[string]string, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	res, err := httpClient.Do(req)
+	if err != nil {
+		return nil, userError("Tidak bisa menghubungi " + service + ", cek internet HP bot.")
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, 40<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode >= 300 {
+		return nil, &apiError{service, res.StatusCode, string(data)}
+	}
+	return data, nil
+}
+
+type turn struct {
+	role string // user atau assistant
+	text string
+}
+
+func groqChat(ctx context.Context, system string, turns []turn) (string, error) {
+	key := cfg().GroqKey
+	if key == "" {
+		return "", userError("Kunci Groq belum diisi di aplikasi MhyAi.")
+	}
+	msgs := []map[string]string{{"role": "system", "content": system}}
+	for _, t := range turns {
+		msgs = append(msgs, map[string]string{"role": t.role, "content": t.text})
+	}
+	var last error
+	for _, model := range groqModels {
+		body, _ := json.Marshal(map[string]any{"model": model, "messages": msgs, "max_completion_tokens": 2048, "reasoning_effort": "low"})
+		data, err := doRequest(ctx, "Groq", "POST", groqBase+"/chat/completions",
+			map[string]string{"Authorization": "Bearer " + key, "Content-Type": "application/json"}, body)
+		if err != nil {
+			last = err
+			continue
+		}
+		var out struct {
+			Choices []struct {
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+		}
+		if err := json.Unmarshal(data, &out); err != nil || len(out.Choices) == 0 || strings.TrimSpace(out.Choices[0].Message.Content) == "" {
+			last = userError("Jawaban AI kosong, coba tanya ulang.")
+			continue
+		}
+		return out.Choices[0].Message.Content, nil
+	}
+	return "", last
+}
+
+type part struct {
+	text string
+	mime string
+	data []byte
+}
+
+type geminiResponse struct {
+	Candidates []struct {
+		Content struct {
+			Parts []struct {
+				Text       string `json:"text"`
+				Thought    bool   `json:"thought"`
+				InlineData struct {
+					MimeType string `json:"mimeType"`
+					Data     string `json:"data"`
+				} `json:"inlineData"`
+			} `json:"parts"`
+		} `json:"content"`
+	} `json:"candidates"`
+}
+
+func geminiCall(ctx context.Context, model string, payload any) (*geminiResponse, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	data, err := doRequest(ctx, "Gemini", "POST", geminiBase+"/models/"+model+":generateContent",
+		map[string]string{"x-goog-api-key": cfg().GeminiKey, "Content-Type": "application/json"}, body)
+	if err != nil {
+		return nil, err
+	}
+	out := &geminiResponse{}
+	if err := json.Unmarshal(data, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func gemini(ctx context.Context, models []string, system string, history []turn, parts []part) (string, error) {
+	if cfg().GeminiKey == "" {
+		return "", userError("Kunci Gemini belum diisi di aplikasi MhyAi.")
+	}
+	contents := []map[string]any{}
+	for _, t := range history {
+		role := "user"
+		if t.role == "assistant" {
+			role = "model"
+		}
+		contents = append(contents, map[string]any{"role": role, "parts": []map[string]any{{"text": t.text}}})
+	}
+	var ps []map[string]any
+	for _, p := range parts {
+		if p.data != nil {
+			ps = append(ps, map[string]any{"inlineData": map[string]string{"mimeType": p.mime, "data": base64.StdEncoding.EncodeToString(p.data)}})
+		} else {
+			ps = append(ps, map[string]any{"text": p.text})
+		}
+	}
+	contents = append(contents, map[string]any{"role": "user", "parts": ps})
+	payload := map[string]any{
+		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
+		"contents":          contents,
+	}
+	var last error
+	for _, model := range models {
+		out, err := geminiCall(ctx, model, payload)
+		if err != nil {
+			last = err
+			continue
+		}
+		var sb strings.Builder
+		if len(out.Candidates) > 0 {
+			for _, p := range out.Candidates[0].Content.Parts {
+				if !p.Thought {
+					sb.WriteString(p.Text)
+				}
+			}
+		}
+		if strings.TrimSpace(sb.String()) == "" {
+			last = userError("AI tidak bisa menjawab yang itu.")
+			continue
+		}
+		return sb.String(), nil
+	}
+	return "", last
+}
+
+// chatAI memakai Groq, lalu Gemini bila Groq gagal atau kuncinya kosong.
+func chatAI(ctx context.Context, system string, history []turn, question string) (string, error) {
+	c := cfg()
+	var groqErr error
+	if c.GroqKey != "" || c.GeminiKey == "" {
+		answer, err := groqChat(ctx, system, append(append([]turn{}, history...), turn{"user", question}))
+		if err == nil {
+			return answer, nil
+		}
+		groqErr = err
+		if c.GeminiKey == "" {
+			return "", err
+		}
+	}
+	answer, err := gemini(ctx, geminiText, system, history, []part{{text: question}})
+	if err != nil && groqErr != nil {
+		return "", groqErr
+	}
+	return answer, err
+}
+
+func transcribe(ctx context.Context, audio []byte) (string, error) {
+	c := cfg()
+	if c.GroqKey != "" {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		f, _ := w.CreateFormFile("file", "vn.ogg")
+		_, _ = f.Write(audio)
+		_ = w.WriteField("model", "whisper-large-v3-turbo")
+		_ = w.Close()
+		data, err := doRequest(ctx, "Groq", "POST", groqBase+"/audio/transcriptions",
+			map[string]string{"Authorization": "Bearer " + c.GroqKey, "Content-Type": w.FormDataContentType()}, buf.Bytes())
+		if err == nil {
+			var out struct {
+				Text string `json:"text"`
+			}
+			if json.Unmarshal(data, &out) == nil && strings.TrimSpace(out.Text) != "" {
+				return strings.TrimSpace(out.Text), nil
+			}
+		} else if c.GeminiKey == "" {
+			return "", err
+		}
+	}
+	return gemini(ctx, geminiVision, "Tulis ulang ucapan di rekaman ini apa adanya. Keluarkan teksnya saja.", nil,
+		[]part{{mime: "audio/ogg", data: audio}})
+}
+
+var reRate = regexp.MustCompile(`rate=(\d+)`)
+
+// parseAudio menerima WAV atau PCM mentah dan mengembalikan PCM 16 bit mono.
+func parseAudio(mime string, data []byte) ([]byte, int, error) {
+	rate := 24000
+	if m := reRate.FindStringSubmatch(mime); m != nil {
+		rate, _ = strconv.Atoi(m[1])
+	}
+	if len(data) > 44 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WAVE" {
+		for i := 12; i+8 <= len(data); {
+			id := string(data[i : i+4])
+			n := int(binary.LittleEndian.Uint32(data[i+4 : i+8]))
+			if id == "fmt " && i+16 <= len(data) {
+				rate = int(binary.LittleEndian.Uint32(data[i+12 : i+16]))
+			}
+			if id == "data" {
+				end := i + 8 + n
+				if end > len(data) || n <= 0 {
+					end = len(data)
+				}
+				return data[i+8 : end], rate, nil
+			}
+			i += 8 + n + n%2
+		}
+		return nil, 0, errors.New("WAV tanpa data")
+	}
+	if len(data) < 2 {
+		return nil, 0, errors.New("audio kosong")
+	}
+	return data, rate, nil
+}
+
+func speak(ctx context.Context, text string, male bool, style string) ([]byte, int, error) {
+	c := cfg()
+	if c.GeminiKey == "" {
+		return nil, 0, userError("Kunci Gemini belum diisi, jadi belum bisa VN.")
+	}
+	voice := c.VoiceCewe
+	if male {
+		voice = c.VoiceCowo
+	}
+	if style == "" {
+		style = "naturally, like a friend talking"
+	}
+	payload := map[string]any{
+		"contents": []map[string]any{{"parts": []map[string]any{{"text": "Say " + style + ": " + text}}}},
+		"generationConfig": map[string]any{
+			"responseModalities": []string{"AUDIO"},
+			"speechConfig":       map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]string{"voiceName": voice}}},
+		},
+	}
+	var last error
+	for _, model := range geminiTTS {
+		out, err := geminiCall(ctx, model, payload)
+		if err != nil {
+			last = err
+			continue
+		}
+		if len(out.Candidates) > 0 {
+			for _, p := range out.Candidates[0].Content.Parts {
+				if p.InlineData.Data != "" {
+					raw, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
+					if err != nil {
+						return nil, 0, err
+					}
+					return parseAudio(p.InlineData.MimeType, raw)
+				}
+			}
+		}
+		last = userError("Suara tidak bisa dibuat.")
+	}
+	return nil, 0, last
+}
+
+func makeImage(ctx context.Context, prompt string) ([]byte, error) {
+	c := cfg()
+	if c.CFAccount == "" || c.CFToken == "" {
+		return nil, userError("Account ID dan API Token Cloudflare belum diisi di aplikasi MhyAi.")
+	}
+	if c.GroqKey != "" || c.GeminiKey != "" {
+		en, err := chatAI(ctx, "Translate the request into one concise English prompt for an image generator. Reply with the prompt only.", nil, prompt)
+		if err == nil && strings.TrimSpace(en) != "" {
+			prompt = strings.Trim(strings.TrimSpace(en), `"`)
+		}
+	}
+	body, _ := json.Marshal(map[string]any{"prompt": clip(prompt, 2000), "steps": 4})
+	data, err := doRequest(ctx, "Cloudflare", "POST",
+		cfBase+"/accounts/"+url.PathEscape(c.CFAccount)+"/ai/run/@cf/black-forest-labs/flux-1-schnell",
+		map[string]string{"Authorization": "Bearer " + c.CFToken, "Content-Type": "application/json"}, body)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Result struct {
+			Image string `json:"image"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil || out.Result.Image == "" {
+		return nil, userError("Gambar gagal dibuat, coba deskripsi lain.")
+	}
+	return base64.StdEncoding.DecodeString(out.Result.Image)
+}
+
+var weatherNames = map[int]string{
+	0: "Cerah", 1: "Cerah berawan", 2: "Berawan sebagian", 3: "Mendung", 45: "Berkabut", 48: "Kabut tebal",
+	51: "Gerimis ringan", 53: "Gerimis", 55: "Gerimis lebat", 56: "Gerimis beku", 57: "Gerimis beku lebat",
+	61: "Hujan ringan", 63: "Hujan sedang", 65: "Hujan lebat", 66: "Hujan beku", 67: "Hujan beku lebat",
+	71: "Salju ringan", 73: "Salju", 75: "Salju lebat", 77: "Butiran salju",
+	80: "Hujan lokal ringan", 81: "Hujan lokal", 82: "Hujan lokal sangat lebat", 85: "Salju lokal", 86: "Salju lokal lebat",
+	95: "Hujan petir", 96: "Hujan petir dan es", 99: "Badai petir dan es",
+}
+
+func weather(ctx context.Context, place string) (string, error) {
+	data, err := doRequest(ctx, "Open-Meteo", "GET", geoBase+"/search?count=5&language=id&format=json&name="+url.QueryEscape(place), nil, nil)
+	if err != nil {
+		return "", err
+	}
+	type loc struct {
+		Name    string  `json:"name"`
+		Admin1  string  `json:"admin1"`
+		Country string  `json:"country"`
+		Code    string  `json:"country_code"`
+		Lat     float64 `json:"latitude"`
+		Lon     float64 `json:"longitude"`
+	}
+	var geo struct {
+		Results []loc `json:"results"`
+	}
+	if err := json.Unmarshal(data, &geo); err != nil || len(geo.Results) == 0 {
+		return "", userError("Tempat itu tidak ketemu. Coba nama kota atau kabupatennya.")
+	}
+	at := geo.Results[0]
+	for _, r := range geo.Results {
+		if r.Code == "ID" {
+			at = r
+			break
+		}
+	}
+	data, err = doRequest(ctx, "Open-Meteo", "GET", fmt.Sprintf("%s/forecast?latitude=%.4f&longitude=%.4f&timezone=auto&forecast_days=3"+
+		"&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"+
+		"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max", weatherBase, at.Lat, at.Lon), nil, nil)
+	if err != nil {
+		return "", err
+	}
+	var w struct {
+		Current struct {
+			T    float64 `json:"temperature_2m"`
+			RH   float64 `json:"relative_humidity_2m"`
+			Feel float64 `json:"apparent_temperature"`
+			Code int     `json:"weather_code"`
+			Wind float64 `json:"wind_speed_10m"`
+		} `json:"current"`
+		Daily struct {
+			Code []int     `json:"weather_code"`
+			Max  []float64 `json:"temperature_2m_max"`
+			Min  []float64 `json:"temperature_2m_min"`
+			Rain []float64 `json:"precipitation_probability_max"`
+		} `json:"daily"`
+	}
+	if err := json.Unmarshal(data, &w); err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	title := at.Name
+	if at.Admin1 != "" && at.Admin1 != at.Name {
+		title += ", " + at.Admin1
+	}
+	fmt.Fprintf(&sb, "*Cuaca %s*\n\nSekarang %s, %.0f°C (terasa %.0f°C)\nKelembapan %.0f%%\nAngin %.0f km/jam\n",
+		title, weatherNames[w.Current.Code], w.Current.T, w.Current.Feel, w.Current.RH, w.Current.Wind)
+	for i, name := range []string{"Hari ini", "Besok", "Lusa"} {
+		if i < len(w.Daily.Code) && i < len(w.Daily.Max) && i < len(w.Daily.Min) && i < len(w.Daily.Rain) {
+			fmt.Fprintf(&sb, "\n*%s*  %s, %.0f sampai %.0f°C, peluang hujan %.0f%%", name,
+				weatherNames[w.Daily.Code[i]], w.Daily.Min[i], w.Daily.Max[i], w.Daily.Rain[i])
+		}
+	}
+	return sb.String(), nil
+}

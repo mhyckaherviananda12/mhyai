@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>MhyAi</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="app">
+  <header>
+    <svg class="logo" viewBox="20 18 68 70" aria-hidden="true">
+      <path fill="#2EF2C4" d="M52 26h4v10h-4zM54 22a4 4 0 1 1-.1 0zM40 36h28a12 12 0 0 1 12 12v18a12 12 0 0 1-12 12H52l-14 9 2-10a12 12 0 0 1-12-11V48a12 12 0 0 1 12-12z"/>
+      <path fill="#0B1420" d="M42 56a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM56 56a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM45 67h18v3.5H45z"/>
+    </svg>
+    <div>
+      <h1>MhyAi</h1>
+      <p>Bot WhatsApp pribadi</p>
+    </div>
+  </header>
+
+  <section class="hero card">
+    <div class="state"><span id="dot"></span><strong id="stateText">Mati</strong></div>
+    <p id="stateSub">Tekan Mulai untuk menyalakan bot.</p>
+    <button id="power" class="big">Mulai</button>
+  </section>
+
+  <div class="columns">
+    <div class="column">
+      <section class="card" id="linkCard">
+        <h2>Tautkan WhatsApp</h2>
+        <div id="unlinked">
+          <label for="phone">Nomor WhatsApp untuk bot</label>
+          <input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="0812 3456 7890">
+          <button id="pair">Minta kode</button>
+          <div id="codeBox" hidden>
+            <p class="code" id="code"></p>
+            <button class="ghost" id="copyCode">Salin kode</button>
+            <ol>
+              <li>Buka WhatsApp, ketuk notifikasi penautan bila muncul</li>
+              <li>Kalau tidak muncul, buka menu titik tiga lalu Perangkat tertaut lalu Tautkan perangkat</li>
+              <li>Pilih Tautkan dengan nomor telepon, lalu masukkan kodenya</li>
+            </ol>
+            <p class="hint">Kode hanya berlaku sekitar dua menit.</p>
+          </div>
+          <p class="hint">Disarankan pakai nomor cadangan. Ini sambungan tidak resmi, jadi nomor bisa diblokir WhatsApp.</p>
+        </div>
+        <div id="linked" hidden>
+          <p>Tertaut ke nomor <strong id="number"></strong></p>
+          <p class="hint">Perintah yang sudah dilayani <strong id="handled">0</strong></p>
+          <button class="ghost danger" id="logout">Putuskan tautan</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Biar aktif terus</h2>
+        <div class="check" id="rowBattery"><i></i><span>Penghematan baterai dimatikan untuk MhyAi</span><button class="small" id="battery">Atur</button></div>
+        <div class="check" id="rowNotif"><i></i><span>Notifikasi diizinkan</span><button class="small" id="notif">Atur</button></div>
+        <div class="check manual" id="rowSamsung"><i></i><span>Masuk daftar Aplikasi yang tidak pernah tidur (HP Samsung)</span><button class="small" id="samsung">Buka</button></div>
+        <p class="hint">Di Samsung, buka Pengaturan lalu Baterai lalu Batas penggunaan latar belakang lalu Aplikasi yang tidak pernah tidur, kemudian tambahkan MhyAi. HP sebaiknya tetap dicas dan tersambung internet.</p>
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="card">
+        <h2>Kunci AI</h2>
+        <p class="hint">Kunci disimpan di HP ini saja. Jangan kirim ke siapa pun.</p>
+        <label for="groqKey">Groq, untuk tanya jawab dan baca VN</label>
+        <input id="groqKey" type="password" autocomplete="off" spellcheck="false">
+        <a href="https://console.groq.com/keys">Ambil kunci Groq</a>
+        <label for="geminiKey">Gemini, untuk suara, foto dan PDF</label>
+        <input id="geminiKey" type="password" autocomplete="off" spellcheck="false">
+        <a href="https://aistudio.google.com/apikey">Ambil kunci Gemini</a>
+        <label for="cfAccount">Cloudflare Account ID, untuk buat gambar</label>
+        <input id="cfAccount" type="password" autocomplete="off" spellcheck="false">
+        <label for="cfToken">Cloudflare API Token (Workers AI)</label>
+        <input id="cfToken" type="password" autocomplete="off" spellcheck="false">
+        <a href="https://dash.cloudflare.com/profile/api-tokens">Ambil token Cloudflare</a>
+        <label class="inline"><input id="showKeys" type="checkbox"> Tampilkan kunci</label>
+        <button id="save">Simpan kunci</button>
+      </section>
+
+      <section class="card">
+        <h2>Gambar menu</h2>
+        <img id="menuImg" alt="Gambar yang dikirim bersama menu">
+        <div class="row">
+          <button class="ghost" id="pickImg">Ganti gambar</button>
+          <button class="ghost" id="resetImg">Pakai bawaan</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Catatan</h2>
+        <pre id="log">Belum ada catatan.</pre>
+        <p class="hint">Isi pesan orang tidak pernah dicatat.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="js/diag.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+# Uji khusus MhyAi, dijalankan di dalam ci/emulator-test.sh.
+# Tidak menautkan WhatsApp dan tidak memakai kunci asli.
+
+periksa "judul tampil" "document.querySelector('h1').textContent" "MhyAi"
+periksa "awalnya mati" "document.querySelector('#stateText').textContent" "^Mati$"
+periksa "gambar menu tampil" "String(document.querySelector('#menuImg').naturalWidth > 500)" "true"
+
+# 1. Pekerjaan gambar, suara, video dan PDF di Android sungguhan
+js "Android.selfTest(); 'ok'" >/dev/null
+tunggu_js "Android.selfTestResult() !== ''" 240 >/dev/null
+js "Android.selfTestResult()" > "$OUT/selftest.json"
+catat "Uji diri $(cat "$OUT/selftest.json")"
+nilai() { python3 -c "import json,sys; print(json.load(open('$OUT/selftest.json')).get('$1','tidak ada'))" 2>/dev/null; }
+for k in opus stiker bulat teks gerak foto kecil menu pdf; do
+  case "$(nilai $k)" in ok*) lulus "uji diri $k" ;; *) gagal "uji diri $k ($(nilai $k))" ;; esac
+done
+catat "INFO  hapus latar di emulator, $(nilai latar)"
+catat "INFO  server WhatsApp, $(nilai server)"
+for f in suara.ogg stiker.webp bulat.webp teks.webp gerak.webp latar.webp foto.png dokumen.pdf; do
+  adb exec-out run-as $PKG sh -c "cat files/selftest/$f 2>/dev/null" > "$OUT/$f"
+  [ -s "$OUT/$f" ] || rm -f "$OUT/$f"
+done
+
+# 2. Kunci tersimpan
+js "document.querySelector('#groqKey').value='kunci-uji'; document.querySelector('#save').click(); 'ok'" >/dev/null
+periksa "kunci tersimpan" "String(JSON.parse(Android.getConfig()).groqKey)" "^kunci-uji$"
+
+# 3. Nyalakan bot
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
+js "document.querySelector('#power').click(); 'ok'" >/dev/null
+sleep 8
+layanan() { adb shell dumpsys activity services $PKG/.BotService | grep -q "isForeground=true"; }
+periksa "mesin menyala" "String(JSON.parse(Android.status()).running)" "^true$"
+periksa "status belum tertaut" "document.querySelector('#stateText').textContent" "Belum tertaut"
+layanan && lulus "layanan latar depan aktif" || gagal "layanan latar depan aktif"
+adb shell dumpsys notification --noredact | grep -q "Belum tertaut ke WhatsApp" && lulus "notifikasi tampil" || gagal "notifikasi tampil"
+layar 10_menyala
+
+# 4. Proses dimatikan paksa, harus menyala sendiri
+LAMA=$(adb shell pidof $PKG | tr -d '\r')
+adb shell input keyevent KEYCODE_HOME
+adb shell run-as $PKG kill -9 $LAMA
+BARU=""
+for i in $(seq 1 60); do
+  sleep 2
+  BARU=$(adb shell pidof $PKG | tr -d '\r')
+  [ -n "$BARU" ] && [ "$BARU" != "$LAMA" ] && layanan && break
+done
+if [ -n "$BARU" ] && [ "$BARU" != "$LAMA" ] && layanan; then lulus "menyala sendiri setelah dimatikan paksa"; else gagal "menyala sendiri setelah dimatikan paksa (lama $LAMA baru $BARU)"; fi
+
+# 5. HP dinyalakan ulang, bot harus ikut menyala
+adb reboot
+sleep 20
+adb wait-for-device
+for i in $(seq 1 90); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 4
+done
+HIDUP=0
+for i in $(seq 1 45); do
+  sleep 4
+  layanan && { HIDUP=1; break; }
+done
+[ $HIDUP = 1 ] && lulus "menyala sendiri setelah HP dinyalakan ulang" || gagal "menyala sendiri setelah HP dinyalakan ulang"
+adb shell input keyevent 82
+sleep 10
+adb shell am start -n $PKG/.MainActivity >/dev/null
+sleep 8
+ke_aplikasi
+layar 11_setelah_reboot
+
+# 6. Stop benar-benar berhenti
+js "document.querySelector('#power').click(); 'ok'" >/dev/null
+sleep 6
+periksa "mesin mati setelah Stop" "String(JSON.parse(Android.status()).running)" "^false$"
+layanan && gagal "layanan berhenti setelah Stop" || lulus "layanan berhenti setelah Stop"
+layar 12_stop
