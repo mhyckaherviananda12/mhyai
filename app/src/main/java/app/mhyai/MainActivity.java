@@ -41,6 +41,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -66,12 +67,15 @@ public class MainActivity extends Activity {
     private static final int REQ_CHOOSER = 3003;
     private static final int REQ_PERM = 3004;
     private static final int REQ_MENU = 3005;
+    private static final int REQ_SAMPLE = 3006;
+    private static final int REQ_CONSENT = 3007;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private volatile String selfResult = "";
+    private volatile byte[] voiceSample, voiceConsent; // WAV yang dipilih, belum dikirim
 
     private WebView web;
     private ValueCallback<Uri[]> chooserCallback;
@@ -308,6 +312,32 @@ public class MainActivity extends Activity {
             });
             return;
         }
+        if (req == REQ_SAMPLE || req == REQ_CONSENT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData();
+            final boolean sample = req == REQ_SAMPLE;
+            callJs("window.onVoiceReading && window.onVoiceReading(" + sample + ")");
+            io.execute(() -> {
+                String text = nameOf(u);
+                long seconds = 0;
+                byte[] wav = null;
+                try {
+                    wav = AudioClip.toWav(this, u, sample ? 30 : 60);
+                    double length = AudioClip.seconds(wav);
+                    seconds = Math.round(length);
+                    if (sample && length < 9.5) {
+                        text = "Contohnya cuma " + seconds + " detik, minimal 10 detik";
+                        wav = null;
+                    }
+                } catch (Throwable e) {
+                    text = reason(e);
+                }
+                if (sample) voiceSample = wav; else voiceConsent = wav;
+                final String js = voiceFileJs(sample, wav != null, text, seconds);
+                ui.post(() -> callJs(js));
+            });
+            return;
+        }
         if (req == REQ_OPEN) {
             if (res != RESULT_OK || data == null || data.getData() == null) { callJs("window.onAndroidOpen && window.onAndroidOpen(false)"); return; }
             final Uri u = data.getData();
@@ -336,6 +366,25 @@ public class MainActivity extends Activity {
                 });
             });
         }
+    }
+
+    private static String voiceFileJs(boolean sample, boolean ok, String text, long seconds) {
+        return "window.onVoiceFile && window.onVoiceFile(" + sample + "," + ok + "," + JSONObject.quote(text) + "," + seconds + ")";
+    }
+
+    private static String reason(Throwable e) {
+        return e instanceof IOException && e.getMessage() != null ? e.getMessage() : "Berkas itu tidak bisa dibaca";
+    }
+
+    private void pickClip(int request) {
+        ui.post(() -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "video/*", "application/ogg"});
+            try { startActivityForResult(i, request); }
+            catch (ActivityNotFoundException e) { toast("Pengelola berkas tidak ada"); }
+        });
     }
 
     /* ---------------- Lain-lain ---------------- */
@@ -585,6 +634,45 @@ public class MainActivity extends Activity {
             ui.post(() -> callJs("window.onMenuImage && window.onMenuImage()"));
         }
 
+        /* ---------- Suara tiruan ---------- */
+
+        @JavascriptInterface public String voices() { return Engine.voices(engineDir()); }
+
+        /** Pilih rekaman contoh atau rekaman persetujuan, boleh audio atau video. */
+        @JavascriptInterface public void pickVoice(boolean sample) { pickClip(sample ? REQ_SAMPLE : REQ_CONSENT); }
+
+        @JavascriptInterface public void addVoice(String name) {
+            work.execute(() -> {
+                String err = "";
+                long n = 0;
+                try {
+                    if (voiceSample == null || voiceConsent == null) throw new IOException("Pilih dulu dua rekamannya");
+                    Engine.configure(Prefs.config(MainActivity.this));
+                    n = Engine.addVoice(engineDir(), name, voiceSample, voiceConsent);
+                    voiceSample = null;
+                    voiceConsent = null;
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onVoiceAdded && window.onVoiceAdded(" + JSONObject.quote(err) + "," + n + ")";
+                ui.post(() -> callJs(js));
+            });
+        }
+
+        @JavascriptInterface public void removeVoice(int n) {
+            work.execute(() -> {
+                String err = "";
+                try {
+                    Engine.configure(Prefs.config(MainActivity.this));
+                    Engine.removeVoice(engineDir(), n);
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onVoiceRemoved && window.onVoiceRemoved(" + JSONObject.quote(err) + ")";
+                ui.post(() -> callJs(js));
+            });
+        }
+
         /* ---------- Uji diri, hanya pada build debug ---------- */
 
         @JavascriptInterface public void selfTest() {
@@ -595,6 +683,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String selfTestResult() { return selfResult; }
     }
+
+    // Folder yang sama dengan yang dipakai mesin bot di BotService.
+    private String engineDir() { return new File(getFilesDir(), "engine").getAbsolutePath(); }
 
     private boolean tryStart(Intent i) {
         try { startActivity(i); return true; } catch (Exception e) { return false; }

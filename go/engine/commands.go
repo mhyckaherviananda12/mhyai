@@ -3,10 +3,12 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -79,18 +81,41 @@ func (b *bot) command(cmd string) action {
 	case "surat":
 		return b.makeLetter
 	}
+	if reMyVoice.MatchString(cmd) {
+		n, _ := strconv.Atoi(cmd[2:])
+		return func(ctx context.Context, r *request) error { return b.ownVoice(ctx, r, n) }
+	}
 	return nil
 }
 
 func (b *bot) menu(ctx context.Context, r *request) error {
+	text := b.menuFor(r)
 	img, err := b.host.MenuImage()
 	if err != nil || len(img) == 0 {
-		return b.reply(ctx, r, menuText)
+		return b.reply(ctx, r, text)
 	}
-	if err := b.sendImage(ctx, r, img, menuText); err != nil {
-		return b.reply(ctx, r, menuText)
+	if err := b.sendImage(ctx, r, img, text); err != nil {
+		return b.reply(ctx, r, text)
 	}
 	return nil
+}
+
+// menuFor menambahkan baris suara tiruan ke menu, hanya untuk pemilik bot.
+func (b *bot) menuFor(r *request) string {
+	if !r.info.IsFromMe {
+		return menuText
+	}
+	voiceMu.Lock()
+	list := loadVoices(b.dir)
+	voiceMu.Unlock()
+	lines := ""
+	for _, v := range list {
+		cmd := "!vn" + strconv.Itoa(v.N)
+		// Satu baris menu paling panjang 24 huruf.
+		lines += "> ```" + cmd + "``` " + strings.TrimSpace(clip(v.Name, 23-len(cmd))) + "\n"
+	}
+	const after = "> ```!vn cowo``` suara cowok\n"
+	return strings.Replace(menuText, after, after+lines, 1)
 }
 
 func (b *bot) collecting(key string) bool {
@@ -332,11 +357,39 @@ func (b *bot) summarize(ctx context.Context, r *request) error {
 
 func (b *bot) voice(ctx context.Context, r *request) error {
 	v := parseVoice(r.args)
+	return b.speakRequest(ctx, r, v, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi",
+		func(ctx context.Context, text string) ([]byte, int, error) { return speak(ctx, text, v.male, v.style) })
+}
+
+// ownVoice menjalankan !vn1 dan seterusnya. Suara tiruan hanya boleh dipakai dari akun bot
+// sendiri, supaya orang lain tidak bisa membuat VN dengan suara pemiliknya.
+func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
+	if !r.info.IsFromMe {
+		return b.reply(ctx, r, "Suara itu cuma bisa dipakai pemilik bot.")
+	}
+	mine, ok := findVoice(b.dir, n)
+	if !ok {
+		return b.reply(ctx, r, "Belum ada suara nomor "+strconv.Itoa(n)+". Tambahkan dulu di aplikasi MhyAi.")
+	}
+	v := parseVoice(r.args)
+	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
+		func(ctx context.Context, text string) ([]byte, int, error) {
+			pcm, rate, err := speakCustom(ctx, text, mine.ID, v.style)
+			var api *apiError
+			if errors.As(err, &api) && (api.status == 403 || api.status == 404) {
+				err = voiceError(err)
+			}
+			return pcm, rate, err
+		})
+}
+
+func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usage string,
+	say func(context.Context, string) ([]byte, int, error)) error {
 	if v.text == "" {
 		v.text = r.quoteText
 	}
 	if v.text == "" {
-		return b.reply(ctx, r, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi")
+		return b.reply(ctx, r, usage)
 	}
 	_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaAudio)
 	defer func() {
@@ -352,7 +405,7 @@ func (b *bot) voice(ctx context.Context, r *request) error {
 		text = strings.NewReplacer("*", "", "_", " ", "#", "").Replace(a)
 	}
 	text = clip(text, 900)
-	pcm, rate, err := speak(ctx, text, v.male, v.style)
+	pcm, rate, err := say(ctx, text)
 	if err != nil {
 		logs.add("VN gagal, " + err.Error())
 		return b.reply(ctx, r, explain(err)+"\n\nIni versi teksnya.\n"+text)

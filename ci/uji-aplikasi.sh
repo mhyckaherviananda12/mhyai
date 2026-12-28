@@ -11,7 +11,7 @@ tunggu_js "Android.selfTestResult() !== ''" 240 >/dev/null
 js "Android.selfTestResult()" > "$OUT/selftest.json"
 catat "Uji diri $(cat "$OUT/selftest.json")"
 nilai() { python3 -c "import json,sys; print(json.load(open('$OUT/selftest.json')).get('$1','tidak ada'))" 2>/dev/null; }
-for k in opus stiker bulat teks gerak foto kecil menu pdf; do
+for k in opus stiker bulat teks gerak foto kecil menu pdf suara; do
   case "$(nilai $k)" in ok*) lulus "uji diri $k" ;; *) gagal "uji diri $k ($(nilai $k))" ;; esac
 done
 catat "INFO  hapus latar di emulator, $(nilai latar)"
@@ -49,6 +49,7 @@ js "document.querySelector('#hideQr').click(); document.querySelector('#navBot')
 sleep 3
 periksa "QR bisa ditutup" "String(JSON.parse(Android.status()).qrState === '')" "true"
 js "document.querySelector('#navKey').click(); 'ok'" >/dev/null; sleep 2; layar 10c_kunci
+js "document.querySelector('#navBot').click(); document.querySelector('#navVoice').click(); 'ok'" >/dev/null; sleep 2; layar 10c2_suara
 js "document.querySelector('#navBot').click(); document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
 periksa "mode privat tersimpan" "document.querySelector('#modePrivate').click(); String(JSON.parse(Android.getConfig()).private)" "true"
 sleep 2; layar 10e_privat

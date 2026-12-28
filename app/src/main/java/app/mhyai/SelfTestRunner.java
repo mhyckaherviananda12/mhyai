@@ -25,10 +25,32 @@ final class SelfTestRunner {
             out.mkdirs();
             JSONObject o = new JSONObject(Engine.selfTest(out.getAbsolutePath(), tools, photo, video.getAbsolutePath()));
             o.put("server", Engine.probe(out.getAbsolutePath()));
+            o.put("suara", clips(c));
             return o.toString();
         } catch (Throwable e) {
             return "{\"galat\":" + JSONObject.quote(String.valueOf(e)) + "}";
         }
+    }
+
+    /** Membaca suara dari AAC, Opus dan WAV. */
+    private static String clips(Context c) {
+        try {
+            double aac = AudioClip.seconds(read(c, "uji-suara.m4a")), opus = AudioClip.seconds(read(c, "uji-suara.ogg")),
+                    wav = AudioClip.seconds(read(c, "uji-suara.wav"));
+            String text = String.format(java.util.Locale.US, "aac %.1f, opus %.1f, wav %.1f", aac, opus, wav);
+            boolean ok = Math.abs(aac - 20) < 0.3 && Math.abs(opus - 12) < 0.3 && Math.abs(wav - 12) < 0.3;
+            return (ok ? "ok " : "salah ") + text;
+        } catch (Throwable e) {
+            return "galat " + e;
+        }
+    }
+
+    private static byte[] read(Context c, String name) throws java.io.IOException {
+        File f = new File(c.getCacheDir(), name);
+        try (InputStream in = c.getAssets().open(name); OutputStream o = new FileOutputStream(f)) {
+            o.write(MediaTools.readAll(in));
+        }
+        return AudioClip.toWav(c, android.net.Uri.fromFile(f), 75);
     }
 
     private SelfTestRunner() { }

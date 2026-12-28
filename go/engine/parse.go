@@ -8,6 +8,9 @@ import (
 	"unicode"
 )
 
+// reMyVoice mengenali !vn1, !vn2, dan seterusnya, yaitu suara tiruan pemilik bot.
+var reMyVoice = regexp.MustCompile(`^vn[1-9][0-9]?$`)
+
 var known = map[string]string{
 	"menu": "menu", "help": "menu", "ai": "ai", "rangkum": "rangkum", "vn": "vn",
 	"gambar": "gambar", "sgambar": "sgambar", "s": "s", "sticker": "s", "stiker": "s",
@@ -26,7 +29,11 @@ func splitWord(s string) (string, string) {
 
 func bang(t string) (string, string, bool) {
 	word, rest := splitWord(strings.TrimSpace(t[1:]))
-	cmd, ok := known[strings.ToLower(word)]
+	low := strings.ToLower(word)
+	if reMyVoice.MatchString(low) {
+		return low, rest, true
+	}
+	cmd, ok := known[low]
 	return cmd, rest, ok
 }
 

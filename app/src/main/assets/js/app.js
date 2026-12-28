@@ -19,7 +19,7 @@
 
   function showTab(name) {
     tab = name;
-    ['Bot', 'Link', 'Key', 'Set'].forEach(function (n) { $('tab' + n).hidden = n !== name; });
+    ['Bot', 'Link', 'Voice', 'Key', 'Set'].forEach(function (n) { $('tab' + n).hidden = n !== name; });
     $('navBot').hidden = name === 'Bot';
     window.scrollTo(0, 0);
   }
@@ -158,6 +158,89 @@
 
   window.onMenuImage = showImage;
 
+  var picked = { sample: false, consent: false };
+  var busy = false;
+  var removeArmed = { n: 0, at: 0 };
+
+  function voiceButtons() {
+    $('addVoice').disabled = busy || !(picked.sample && picked.consent);
+  }
+
+  function resetPicks() {
+    picked.sample = picked.consent = false;
+    $('pickSample').textContent = 'Pilih contoh suara';
+    $('pickConsent').textContent = 'Pilih rekaman persetujuan';
+    voiceButtons();
+  }
+
+  function showVoices() {
+    var list = parse(A ? A.voices() : '[]', []);
+    var box = $('voiceList');
+    box.textContent = '';
+    $('voiceGroup').hidden = !list.length;
+    list.forEach(function (v) {
+      var item = document.createElement('li');
+      var label = document.createElement('span');
+      var remove = document.createElement('button');
+      label.textContent = '!vn' + v.n + '  ' + v.name;
+      remove.className = 'soft';
+      remove.textContent = 'Hapus';
+      remove.onclick = function () {
+        if (removeArmed.n !== v.n || Date.now() - removeArmed.at > 4000) {
+          removeArmed = { n: v.n, at: Date.now() };
+          Native.toast('Ketuk sekali lagi untuk menghapus suara ini');
+          return;
+        }
+        remove.disabled = true;
+        A.removeVoice(v.n);
+      };
+      item.appendChild(label);
+      item.appendChild(remove);
+      box.appendChild(item);
+    });
+  }
+
+  window.onVoiceReading = function (sample) {
+    $(sample ? 'pickSample' : 'pickConsent').textContent = 'Membaca rekaman';
+    picked[sample ? 'sample' : 'consent'] = false;
+    voiceButtons();
+  };
+
+  window.onVoiceFile = function (sample, ok, text, seconds) {
+    picked[sample ? 'sample' : 'consent'] = ok;
+    $(sample ? 'pickSample' : 'pickConsent').textContent = ok ? text + ', ' + seconds + ' detik' : (sample ? 'Pilih contoh suara' : 'Pilih rekaman persetujuan');
+    $('voiceMsg').textContent = ok ? '' : text;
+    voiceButtons();
+  };
+
+  window.onVoiceAdded = function (err, n) {
+    busy = false;
+    $('addVoice').textContent = 'Tambah suara';
+    $('voiceMsg').textContent = err || 'Suara jadi. Coba !vn' + n + ' di WhatsApp.';
+    if (!err) {
+      $('voiceName').value = '';
+      resetPicks();
+      showVoices();
+    }
+    voiceButtons();
+  };
+
+  window.onVoiceRemoved = function (err) {
+    Native.toast(err || 'Suara dihapus');
+    showVoices();
+  };
+
+  $('pickSample').onclick = function () { if (A) A.pickVoice(true); };
+  $('pickConsent').onclick = function () { if (A) A.pickVoice(false); };
+  $('addVoice').onclick = function () {
+    if (!A) return;
+    busy = true;
+    voiceButtons();
+    this.textContent = 'Membuat suara';
+    $('voiceMsg').textContent = 'Tunggu sebentar, bisa sampai satu dua menit.';
+    A.addVoice($('voiceName').value.trim());
+  };
+
   window.onPair = function (ok, text) {
     $('pair').disabled = false;
     $('pair').textContent = 'Minta kode';
@@ -200,7 +283,7 @@
     A.logout();
   };
   $('battery').onclick = function () { A.askBattery(); };
-  ['Bot', 'Key', 'Set'].forEach(function (n) { $('nav' + n).onclick = function () { showTab(n); }; });
+  ['Bot', 'Voice', 'Key', 'Set'].forEach(function (n) { $('nav' + n).onclick = function () { showTab(n); }; });
   $('noKeys').onclick = function () { showTab('Key'); };
   $('goLink').onclick = function () { showTab('Link'); };
   $('modeQr').onclick = function () { showMode(true); };
@@ -261,6 +344,7 @@
   showAccess();
   if (A) missingKeys();
   showImage();
+  showVoices();
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, 1500);
   document.addEventListener('visibilitychange', refresh);

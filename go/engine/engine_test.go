@@ -119,6 +119,10 @@ func fakeAPIs(t *testing.T) {
 		switch {
 		case strings.HasSuffix(p, "/chat/completions"):
 			fmt.Fprint(w, `{"choices":[{"message":{"content":"**Halo** dari Groq"}}]}`)
+		case strings.HasSuffix(p, "/voices"):
+			fmt.Fprint(w, `{"id":"voice_uji","type":"replicated"}`)
+		case strings.Contains(p, "/voices/"):
+			fmt.Fprint(w, `{}`)
 		case strings.HasSuffix(p, "/audio/transcriptions"):
 			fmt.Fprint(w, `{"text":"besok kuliah jam berapa"}`)
 		case ttsGone && strings.Contains(p, "tts") && !strings.Contains(p, "gemini-3.8"):
@@ -181,6 +185,21 @@ func (r *rig) say(m *waE2E.Message, group bool) []*waE2E.Message {
 		MessageSource: types.MessageSource{Chat: chat, Sender: sender, IsGroup: group},
 		ID:            fmt.Sprintf("IN%d", r.seq), Timestamp: r.now(),
 	}})
+	return r.wa.sent
+}
+
+func (r *rig) info(own bool) types.MessageInfo {
+	sender := types.NewJID("628999", types.DefaultUserServer)
+	return types.MessageInfo{MessageSource: types.MessageSource{Chat: sender, Sender: sender, IsFromMe: own}}
+}
+
+// sayFrom seperti say, tetapi bisa dikirim dari akun bot sendiri.
+func (r *rig) sayFrom(m *waE2E.Message, own bool) []*waE2E.Message {
+	r.seq++
+	r.wa.sent = nil
+	info := r.info(own)
+	info.ID, info.Timestamp = fmt.Sprintf("OWN%d", r.seq), r.now()
+	r.handle(&events.Message{Message: m, Info: info})
 	return r.wa.sent
 }
 

@@ -11,6 +11,8 @@ Kemampuan lain
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
 
+Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan (Gemini). Setiap suara perlu dua rekaman audio atau video dari orang dewasa yang sama, yaitu contoh bicara 10 sampai 30 detik dan rekaman membaca kalimat persetujuan yang diperiksa Google. Perintah itu hanya bisa dipakai dari nomor bot sendiri, dan akun Google mungkin perlu mengaktifkan pembayaran.
+
 Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab akun yang ditautkan dan nomor yang didaftarkan, jumlahnya bebas.
 
 Susunan folder

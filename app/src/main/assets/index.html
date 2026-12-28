@@ -22,7 +22,7 @@
       <button class="line" id="goLink" hidden><span>Tautkan WhatsApp</span><em>Buka</em></button>
       <button class="line" id="noKeys" hidden><span>Kunci AI belum diisi</span><em id="goKeys">Isi</em></button>
       <button class="line power" id="power" role="switch" aria-checked="false"><span>Bot aktif</span><i class="sw"></i></button>
-      <nav><button id="navKey">Kunci AI</button><button id="navSet">Pengaturan</button></nav>
+      <nav><button id="navVoice">Suara</button><button id="navKey">Kunci AI</button><button id="navSet">Pengaturan</button></nav>
     </div>
   </section>
 
@@ -69,6 +69,28 @@
       </div>
     </div>
     <p class="note">Sebaiknya pakai nomor cadangan. Ini sambungan tidak resmi, jadi nomor bisa diblokir WhatsApp.</p>
+  </section>
+
+  <section id="tabVoice" class="tab page" hidden>
+    <h2 class="title">Suara</h2>
+    <div class="group" id="voiceGroup" hidden>
+      <h3>Suara tersimpan</h3>
+      <ul id="voiceList"></ul>
+      <p class="hint">Pakai di WhatsApp, misalnya <strong>!vn1 halo, lagi apa?</strong></p>
+    </div>
+    <div class="group">
+      <h3>Tambah suara</h3>
+      <label for="voiceName">Nama suara</label>
+      <input id="voiceName" type="text" maxlength="30" autocomplete="off" placeholder="Misalnya suaraku">
+      <p class="step">1. Contoh bicara biasa, 10 sampai 30 detik. Audio atau video. Ini suara yang ditiru.</p>
+      <button class="soft wide" id="pickSample">Pilih contoh suara</button>
+      <p class="step">2. Orang yang sama merekam dirinya membaca kalimat ini, di tempat yang sama.</p>
+      <blockquote>Saya pemilik suara ini dan saya menyetujui Google menggunakan suara ini untuk membuat model suara sintetis.</blockquote>
+      <button class="soft wide" id="pickConsent">Pilih rekaman persetujuan</button>
+      <button class="primary wide" id="addVoice" disabled>Tambah suara</button>
+      <p class="hint" id="voiceMsg" role="status"></p>
+    </div>
+    <p class="note">Rekamannya dikirim ke Google. Suaranya cuma bisa dipakai dari akun WhatsApp bot. Google bisa meminta billing aktif untuk fitur ini.</p>
   </section>
 
   <section id="tabKey" class="tab page" hidden>

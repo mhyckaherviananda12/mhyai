@@ -58,7 +58,7 @@ li { margin-bottom: 4px; }
 .number { font-size: 28px; font-weight: 500; color: var(--green); }
 
 label { display: block; }
-#paneCode label, #ownerBox label { color: var(--dim); font-size: 13px; margin: 16px 0 8px; }
+#paneCode label, #ownerBox label, label[for=voiceName] { color: var(--dim); font-size: 13px; margin: 16px 0 8px; }
 .key label strong { display: block; font-size: 19px; font-weight: 500; }
 .key label span { display: block; color: var(--dim); font-size: 13px; margin-bottom: 10px; }
 input[type=tel], input[type=password], input[type=text] { width: 100%; min-height: 50px; border-radius: 16px; border: 2px solid transparent; background: var(--field); color: #fff; padding: 10px 14px; font: inherit; outline: none; -webkit-user-select: text; user-select: text; }
@@ -91,3 +91,8 @@ pre { max-height: 300px; overflow: auto; font: 12px/1.6 ui-monospace, monospace;
 #saveOwner { margin-top: 10px; }
 #ownerList { list-style: none; margin: 12px 0 0; padding: 0; }
 #ownerList li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2A2A2F; }
+.step { margin-top: 18px; font-size: 14px; }
+blockquote { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: #000; font-size: 16px; -webkit-user-select: text; user-select: text; }
+#voiceList { list-style: none; margin-top: 4px; }
+#voiceList li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#voiceList li span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

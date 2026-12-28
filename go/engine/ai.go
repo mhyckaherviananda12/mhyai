@@ -44,7 +44,7 @@ const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang d
 	"Sebut perintah hanya kalau ditanya cara memakai fiturnya."
 
 var (
-	reLead         = regexp.MustCompile("(?i)^[\\s*_~`]*!\\s*(?:vn\\b(?:[ \\t]+(?:cewek|cowok|cewe|cowo)\\b)?|ai\\b)[*_~`]*")
+	reLead         = regexp.MustCompile("(?i)^[\\s*_~`]*!\\s*(?:vn\\d{0,2}\\b(?:[ \\t]+(?:cewek|cowok|cewe|cowo)\\b)?|ai\\b)[*_~`]*")
 	reAsksCommands = regexp.MustCompile(`(?i)\b(?:cara|gimana|bagaimana|perintah|menu)\b|!`)
 )
 
@@ -368,13 +368,33 @@ func speak(ctx context.Context, text string, male bool, style string) ([]byte, i
 			"text": text, "speech_metadata": map[string]string{"style": style}}}}},
 		"generationConfig": config(map[string]string{"voice": voice}),
 	}
-	var last error
-	for _, model := range geminiTTS {
-		payload := old
+	return ttsRun(ctx, geminiTTS, func(model string) any {
 		if strings.HasPrefix(model, "gemini-3.8") {
-			payload = current
+			return current
 		}
-		out, err := geminiCall(ctx, model, payload)
+		return old
+	})
+}
+
+// speakCustom membacakan teks dengan suara tiruan. Gaya kosong berarti apa adanya suara aslinya.
+func speakCustom(ctx context.Context, text, voiceID, style string) ([]byte, int, error) {
+	part := map[string]any{"text": text}
+	if style != "" {
+		part["speech_metadata"] = map[string]string{"style": style}
+	}
+	payload := map[string]any{
+		"contents": []map[string]any{{"role": "user", "parts": []map[string]any{part}}},
+		"generationConfig": map[string]any{"responseModalities": []string{"AUDIO"},
+			"speechConfig": map[string]any{"voiceConfig": map[string]string{"voice": voiceID}}},
+	}
+	return ttsRun(ctx, customTTS, func(string) any { return payload })
+}
+
+// ttsRun mencoba tiap model sampai ada yang mengembalikan suara.
+func ttsRun(ctx context.Context, models []string, payload func(string) any) ([]byte, int, error) {
+	var last error
+	for _, model := range models {
+		out, err := geminiCall(ctx, model, payload(model))
 		if err != nil {
 			last = err
 			continue
