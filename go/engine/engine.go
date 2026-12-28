@@ -32,8 +32,8 @@ type Host interface {
 	MenuImage() ([]byte, error)
 	// VoicePrint mengembalikan ciri suara contoh, atau galat bila pembicara kedua rekaman berbeda.
 	VoicePrint(sample []byte, consent []byte) ([]byte, error)
-	// SpeakAs membacakan teks dengan ciri suara dari VoicePrint, hasilnya PCM 24 kHz.
-	SpeakAs(text string, tone []byte) ([]byte, error)
+	// ChangeVoice mengubah warna suara PCM, hasilnya PCM 22050 Hz.
+	ChangeVoice(pcm []byte, sampleRate int, tone []byte) ([]byte, error)
 }
 
 type engineState struct {

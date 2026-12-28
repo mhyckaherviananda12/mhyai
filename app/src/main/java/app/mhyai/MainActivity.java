@@ -646,14 +646,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public boolean voiceReady() { return new VoiceLab(MainActivity.this).ready(); }
 
-        @JavascriptInterface public void addVoice(String name) {
+        @JavascriptInterface public void addVoice(String name, boolean male) {
             work.execute(() -> {
                 String err = "";
                 long n = 0;
                 try {
                     if (voiceSample == null || voiceConsent == null) throw new IOException("Pilih dulu dua rekamannya");
                     Engine.configure(Prefs.config(MainActivity.this));
-                    n = Engine.addVoice(engineDir(), name, voiceSample, voiceConsent, new MediaTools(MainActivity.this, null));
+                    n = Engine.addVoice(engineDir(), name, male, voiceSample, voiceConsent, new MediaTools(MainActivity.this, null));
                     voiceSample = null;
                     voiceConsent = null;
                 } catch (Exception e) {

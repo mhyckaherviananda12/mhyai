@@ -130,7 +130,9 @@ public class MediaTools implements Host {
     public byte[] voicePrint(byte[] sample, byte[] consent) throws Exception { return new VoiceLab(context).print(sample, consent); }
 
     @Override
-    public byte[] speakAs(String text, byte[] voice) throws Exception { return new VoiceLab(context).speak(text, voice); }
+    public byte[] changeVoice(byte[] pcm, long sampleRate, byte[] tone) throws Exception {
+        return new VoiceLab(context).change(pcm, (int) sampleRate, tone);
+    }
 
     /* ---------------- Stiker ---------------- */
 

@@ -67,6 +67,30 @@ final class VoiceDsp {
         }
     }
 
+    /** Spektrogram linear OpenVoice, [bingkai][513]. Masukan 22050 Hz. */
+    static float[][] linear(float[] a) {
+        int pad = 384;
+        float[] p = new float[a.length + 2 * pad];
+        for (int i = 0; i < p.length; i++) {
+            int k = i - pad;
+            if (k < 0) k = -k;
+            if (k >= a.length) k = 2 * a.length - 2 - k;
+            p[i] = a[k];
+        }
+        int frames = 1 + (p.length - 1024) / 256;
+        float[][] out = new float[frames][513];
+        double[] re = new double[1024], im = new double[1024];
+        for (int t = 0; t < frames; t++) {
+            for (int i = 0; i < 1024; i++) {
+                re[i] = p[t * 256 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / 1024));
+                im[i] = 0;
+            }
+            fft(re, im);
+            for (int k = 0; k < 513; k++) out[t][k] = (float) Math.sqrt(re[k] * re[k] + im[k] * im[k] + 1e-6);
+        }
+        return out;
+    }
+
     private static double mel(double hz) { return 1127 * Math.log(1 + hz / 700); }
 
     /** Fbank gaya Kaldi 80 pita dengan rata-rata dikurangkan. Masukan 16 kHz. */
@@ -108,26 +132,16 @@ final class VoiceDsp {
         return ab / Math.sqrt(aa * bb + 1e-12);
     }
 
-    /** Buang sunyi di awal dan akhir, lalu samakan kerasnya. */
-    static float[] tidy(float[] a, int rate) {
-        int w = rate / 50, n = a.length / w;
-        double top = 0;
-        double[] level = new double[n];
-        for (int i = 0; i < n; i++) {
-            for (int k = i * w; k < (i + 1) * w; k++) level[i] += a[k] * a[k];
-            level[i] = Math.sqrt(level[i] / w);
-            top = Math.max(top, level[i]);
+    /** Titik potong di bagian paling sunyi antara lo dan hi. */
+    static int quietest(float[] a, int lo, int hi, int window) {
+        int best = hi;
+        double least = Double.MAX_VALUE;
+        for (int i = lo; i + window < hi; i += window / 2) {
+            double e = 0;
+            for (int k = i; k < i + window; k++) e += a[k] * a[k];
+            if (e < least) { least = e; best = i + window / 2; }
         }
-        if (top < 1e-3) return new float[0];
-        int from = 0, to = n - 1;
-        while (level[from] < top * 0.05) from++;
-        while (level[to] < top * 0.05) to--;
-        float[] out = java.util.Arrays.copyOfRange(a, Math.max(0, from - 5) * w, Math.min(a.length, (to + 6) * w));
-        float peak = 0;
-        for (float x : out) peak = Math.max(peak, Math.abs(x));
-        float gain = Math.min(8, 0.7f / peak);
-        for (int i = 0; i < out.length; i++) out[i] *= gain;
-        return out;
+        return best;
     }
 
     private VoiceDsp() { }

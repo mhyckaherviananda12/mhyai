@@ -46,32 +46,25 @@ final class SelfTestRunner {
         }
     }
 
-    /** Meniru empat orang Indonesia dari Common Voice (CC0), lalu mengukur kemiripan dan lamanya. */
+    /** Mengubah suara pembicara A menjadi B, lalu mengukur kemiripan, penolakan orang berbeda, dan lamanya. */
     private static String clone(Context c, File out) {
         try {
             VoiceLab lab = new VoiceLab(c);
-            int n = 4;
-            float[][] who = new float[n][];
-            for (int i = 0; i < n; i++) who[i] = VoiceDsp.fromPcm(read(c, "uji-orang" + i + ".mp3"), 44);
-            double same = lab.similarity(java.util.Arrays.copyOf(who[0], who[0].length / 2), java.util.Arrays.copyOfRange(who[0], who[0].length / 2, who[0].length));
-            double differ = -1, own = 0, other = 0, took = 0, length = 0;
-            for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) differ = Math.max(differ, lab.similarity(who[i], who[j]));
-            for (int i = 0; i < n; i++) {
-                byte[] voice = lab.learn(who[i]);
-                long start = System.currentTimeMillis();
-                byte[] pcm = lab.speak("Halo, lagi apa? Aku baru pulang dari kampus, capek banget hari ini!", voice);
-                took += (System.currentTimeMillis() - start) / 1000.0;
-                length += pcm.length / 48000.0;
-                try (OutputStream o = new FileOutputStream(new File(out, "tiru" + i + ".pcm"))) { o.write(pcm); }
-                float[] made = VoiceDsp.fromPcm(pcm, 0);
-                own += lab.similarity(made, who[i]) / n;
-                other += lab.similarity(made, who[(i + 1) % n]) / n;
-            }
-            String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik",
-                    same, differ, own, other, length, took);
-            return (differ < VoiceLab.SAME && own > other + 0.15 ? "ok " : "salah ") + text;
+            int rate = AudioClip.RATE;
+            float[] a = VoiceDsp.fromPcm(read(c, "uji-asal.wav"), 44), b = VoiceDsp.fromPcm(read(c, "uji-tujuan.wav"), 44),
+                    other = VoiceDsp.fromPcm(read(c, "uji-lain.wav"), 44);
+            float[] b1 = java.util.Arrays.copyOfRange(b, 0, b.length / 2), b2 = java.util.Arrays.copyOfRange(b, b.length / 2, b.length);
+            double same = lab.similarity(b1, b2, rate), differ = Math.max(lab.similarity(b1, other, rate), lab.similarity(b1, a, rate));
+            long start = System.currentTimeMillis();
+            float[] target = lab.tone(b, rate), made = lab.change(a, rate, target);
+            double took = (System.currentTimeMillis() - start) / 1000.0;
+            double before = VoiceDsp.cosine(lab.tone(a, rate), target), after = VoiceDsp.cosine(lab.tone(made, 22050), target);
+            try (OutputStream o = new FileOutputStream(new File(out, "tiru.pcm"))) { o.write(VoiceDsp.toPcm(made)); }
+            String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda %.2f, mirip tujuan %.2f jadi %.2f, %.1f detik suara dalam %.1f detik",
+                    same, differ, before, after, made.length / 22050.0, took);
+            return (same >= VoiceLab.SAME && differ < VoiceLab.SAME && after > before ? "ok " : "salah ") + text;
         } catch (Throwable e) {
-            return "galat " + android.util.Log.getStackTraceString(e);
+            return "galat " + e;
         }
     }
 
