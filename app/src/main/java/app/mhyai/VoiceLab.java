@@ -227,17 +227,19 @@ final class VoiceLab {
                     String chunk = chunks.get(k);
                     // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang paling mirip.
                     float[][] made = new float[tries][];
-                    double usual = chunk.length() * 0.05, shortest = Double.MAX_VALUE;
+                    double least = chunk.length() * 0.05;
+                    double[] lengths = new double[tries];
                     for (int i = 0; i < tries; i++) {
                         made[i] = VoiceDsp.trim(say(m, ready, words.encode(WordPieces.closed(chunk)), random), RATE);
-                        double length = made[i].length / (double) RATE;
-                        if (length >= usual) shortest = Math.min(shortest, length);
+                        lengths[i] = made[i].length / (double) RATE;
                     }
+                    Arrays.sort(lengths);
+                    double usual = (lengths[(tries - 1) / 2] + lengths[tries / 2]) / 2;
                     float[] best = made[0];
                     double score = -9;
                     for (float[] a : made) {
                         double length = a.length / (double) RATE, s = length < 0.25 ? -5 : VoiceDsp.cosine(who, person(m, a));
-                        if (length < usual || length > shortest * 1.3) s -= 1; // terpotong, atau ada kata yang terulang
+                        if (length < least || length < usual * 0.75 || length > usual * 1.3) s -= 1; // terpotong, atau ada kata yang terulang
                         if (s > score) { score = s; best = a; }
                     }
                     int gap = k + 1 == chunks.size() ? RATE / 8 : chunk.endsWith(",") ? RATE * 15 / 100 : RATE * 35 / 100;

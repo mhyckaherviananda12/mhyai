@@ -91,16 +91,16 @@ final class WordPieces {
 
     /**
      * Potong per kalimat supaya nada dan jedanya wajar. Kalimat yang terlalu panjang dipotong di koma,
-     * dan sapaan satu dua kata digabung ke kalimat berikutnya. Tiap potongan selalu berakhir titik atau
+     * dan kalimat yang sangat pendek digabung ke kalimat berikutnya. Tiap potongan selalu berakhir titik atau
      * tanda tanya, karena tanpa itu modelnya suka mengulang kata terakhir.
      */
     List<String> chunks(String plain, int max) {
         List<String> out = new ArrayList<>();
         String wait = "";
         for (String sentence : plain.split("(?<=[.?]) ")) {
-            String now = wait.isEmpty() ? sentence : wait.replaceAll("[.]$", ",") + " " + sentence;
+            String now = wait.isEmpty() ? sentence : wait + " " + sentence;
             wait = "";
-            if (now.split(" ").length < 3) { wait = now; continue; }
+            if (now.split(" ").length < 4) { wait = now; continue; }
             List<String> parts = fit(now, max);
             // Akhiran koma menandai potongan di tengah kalimat, dipakai untuk jeda yang lebih pendek.
             for (int i = 0; i < parts.size(); i++) out.add(i + 1 < parts.size() ? parts.get(i).replaceAll("[,.?]*$", ",") : parts.get(i));
