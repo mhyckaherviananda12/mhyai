@@ -2,7 +2,6 @@ package app.mhyai;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.NotificationManager;
 import android.content.pm.ApplicationInfo;
 import android.os.PowerManager;
 import android.provider.Settings;
@@ -67,7 +66,6 @@ public class MainActivity extends Activity {
     private static final int REQ_CHOOSER = 3003;
     private static final int REQ_PERM = 3004;
     private static final int REQ_MENU = 3005;
-    private static final int REQ_NOTIF = 3006;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -479,8 +477,6 @@ public class MainActivity extends Activity {
                 o.put("enabled", Prefs.enabled(MainActivity.this));
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 o.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
-                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                o.put("notif", nm != null && nm.areNotificationsEnabled());
                 o.put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
@@ -499,7 +495,6 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void startBot() {
             ui.post(() -> {
-                askNotification();
                 Prefs.setEnabled(MainActivity.this, true);
                 BotService.start(MainActivity.this);
             });
@@ -524,6 +519,24 @@ public class MainActivity extends Activity {
                 ui.post(() -> callJs(js));
             });
         }
+
+        /** Tampilkan QR tautan. Gambarnya muncul di status(). Galat lewat window.onQr(teks). */
+        @JavascriptInterface public void showQr() {
+            startBot();
+            work.execute(() -> {
+                String err = "";
+                try {
+                    for (int i = 0; i < 100 && !new JSONObject(Engine.status()).getBoolean("running"); i++) Thread.sleep(100);
+                    Engine.showQR();
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onQr && window.onQr(" + JSONObject.quote(err) + ")";
+                ui.post(() -> callJs(js));
+            });
+        }
+
+        @JavascriptInterface public void hideQr() { work.execute(Engine::hideQR); }
 
         @JavascriptInterface public void logout() {
             work.execute(() -> {
@@ -550,15 +563,6 @@ public class MainActivity extends Activity {
                 if (tryStart(a)) return;
                 if (tryStart(new Intent().setClassName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"))) return;
                 openAppSettings();
-            });
-        }
-
-        @JavascriptInterface public void askNotif() {
-            ui.post(() -> {
-                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
-                        && shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) { askNotification(); return; }
-                if (Build.VERSION.SDK_INT >= 33 && !getPreferences(MODE_PRIVATE).getBoolean("notifAsked", false)) { askNotification(); return; }
-                if (!tryStart(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()))) openAppSettings();
             });
         }
 
@@ -590,13 +594,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public String selfTestResult() { return selfResult; }
-    }
-
-    private void askNotification() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("notifAsked", true).apply();
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
-        }
     }
 
     private boolean tryStart(Intent i) {

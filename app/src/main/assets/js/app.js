@@ -5,15 +5,52 @@
   var FIELDS = ['groqKey', 'geminiKey', 'cfAccount', 'cfToken'];
   var last = { running: false, paired: false };
   var enabled = false;
+  var tab = 'Bot';
 
   function parse(text, fallback) {
     try { return JSON.parse(text) || fallback; } catch (e) { return fallback; }
   }
 
   function setState(cls, title, sub) {
-    $('dot').className = cls;
+    $('sticker').className = cls ? 'sticker ' + cls : 'sticker';
     $('stateText').textContent = title;
     $('stateSub').textContent = sub;
+  }
+
+  function showTab(name) {
+    tab = name;
+    ['Bot', 'Key', 'Set'].forEach(function (n) {
+      $('tab' + n).hidden = n !== name;
+      $('nav' + n).classList.toggle('on', n === name);
+      if (n === name) $('nav' + n).setAttribute('aria-current', 'page');
+      else $('nav' + n).removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function showMode(qr) {
+    $('modeQr').classList.toggle('on', qr);
+    $('modeCode').classList.toggle('on', !qr);
+    $('modeQr').setAttribute('aria-selected', String(qr));
+    $('modeCode').setAttribute('aria-selected', String(!qr));
+    $('paneQr').hidden = !qr;
+    $('paneCode').hidden = qr;
+  }
+
+  function showQr(state, image) {
+    var open = state === 'loading' || state === 'show';
+    $('qrIdle').hidden = open;
+    $('qrBox').hidden = !open;
+    $('qrImg').hidden = state !== 'show';
+    $('qrWait').hidden = state === 'show';
+    if (image && $('qrImg').getAttribute('src') !== image) $('qrImg').src = image;
+    $('showQr').textContent = state === 'expired' ? 'Tampilkan QR lagi' : 'Tampilkan QR';
+    if (state === 'expired') $('qrNote').textContent = 'QR sudah kedaluwarsa. Tampilkan lagi lalu pindai dalam satu menit.';
+  }
+
+  function missingKeys() {
+    var c = parse(A.getConfig(), {});
+    $('noKeys').hidden = !!(c.groqKey || c.geminiKey);
   }
 
   function refresh() {
@@ -32,6 +69,7 @@
 
     $('power').textContent = enabled ? 'Stop' : 'Mulai';
     $('power').classList.toggle('stop', enabled);
+    showQr(s.qrState || '', s.qr || '');
     $('unlinked').hidden = !!s.paired;
     $('linked').hidden = !s.paired;
     if (s.paired) {
@@ -40,9 +78,7 @@
       $('codeBox').hidden = true;
     }
     $('rowBattery').classList.toggle('ok', !!info.battery);
-    $('rowNotif').classList.toggle('ok', !!info.notif);
     $('battery').hidden = !!info.battery;
-    $('notif').hidden = !!info.notif;
     $('rowSamsung').hidden = info.samsung === false;
 
     var log = (s.logs || []).slice(-60).join('\n') || 'Belum ada catatan.';
@@ -64,6 +100,7 @@
     FIELDS.forEach(function (f) { c[f] = $(f).value.trim(); });
     var ok = A.saveConfig(JSON.stringify(c));
     Native.toast(ok ? 'Kunci tersimpan' : 'Kunci gagal disimpan');
+    missingKeys();
   }
 
   function showImage() {
@@ -115,7 +152,31 @@
     A.logout();
   };
   $('battery').onclick = function () { A.askBattery(); };
-  $('notif').onclick = function () { A.askNotif(); };
+  ['Bot', 'Key', 'Set'].forEach(function (n) { $('nav' + n).onclick = function () { showTab(n); }; });
+  $('goKeys').onclick = function () { showTab('Key'); };
+  $('modeQr').onclick = function () { showMode(true); };
+  $('modeCode').onclick = function () {
+    showMode(false);
+    if (A) A.hideQr();
+  };
+  $('showQr').onclick = function () {
+    if (!A) return;
+    $('codeBox').hidden = true;
+    showQr('loading', '');
+    $('qrImg').removeAttribute('src');
+    A.showQr();
+  };
+  $('hideQr').onclick = function () { if (A) A.hideQr(); setTimeout(refresh, 300); };
+  window.onQr = function (err) {
+    if (err) Native.toast(err);
+    setTimeout(refresh, 200);
+  };
+  // Tombol kembali Android pulang ke tab Bot dulu.
+  window.onAndroidBack = function () {
+    if (tab === 'Bot') return false;
+    showTab('Bot');
+    return true;
+  };
   $('samsung').onclick = function () { A.openSamsungBattery(); };
   $('save').onclick = saveConfig;
   $('showKeys').onchange = function () {
@@ -126,6 +187,7 @@
   $('resetImg').onclick = function () { A.resetMenuImage(); };
 
   loadConfig();
+  if (A) missingKeys();
   showImage();
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, 1500);

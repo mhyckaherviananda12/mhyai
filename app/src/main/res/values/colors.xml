@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="latar">#0B1420</color>
-    <color name="aksen">#2EF2C4</color>
-    <color name="ikon_latar">#0B1420</color>
+    <color name="latar">#1C1530</color>
+    <color name="aksen">#FF5468</color>
+    <color name="ikon_latar">#8E76D9</color>
 </resources>

@@ -42,6 +42,7 @@ type engineState struct {
 	bot       *bot
 	cancel    context.CancelFunc
 	qr        chan struct{}
+	qrShow    qrView // QR tautan yang sedang ditampilkan
 	connected bool
 	blocked   string // alasan tidak boleh menyambung ulang
 	since     time.Time
@@ -75,6 +76,7 @@ func Start(dataDir string, tzOffsetSeconds int, host Host) error {
 	}
 	st.dir, st.host, st.container, st.cancel = dataDir, host, container, cancel
 	st.blocked, st.connected = "", false
+	st.qrShow.reset("")
 	if err := newClientLocked(ctx); err != nil {
 		cancel()
 		container.Close()
@@ -174,6 +176,11 @@ func onEvent(cli *whatsmeow.Client, b *bot, evt any) {
 	case *events.QR:
 		st.mu.Lock()
 		ch := st.qr
+		if st.qrShow.state == qrLoading && st.client == cli {
+			gen := st.qrShow.gen
+			codes := append([]string(nil), v.Codes...)
+			go rotateQR(gen, codes, qrFirst, qrNext, func() { expireQR(cli, gen) })
+		}
 		st.mu.Unlock()
 		if ch != nil {
 			select {
@@ -186,6 +193,9 @@ func onEvent(cli *whatsmeow.Client, b *bot, evt any) {
 		setConnected(true)
 	case *events.PairSuccess:
 		logs.add("Perangkat berhasil ditautkan")
+		st.mu.Lock()
+		st.qrShow.reset("")
+		st.mu.Unlock()
 	case *events.Disconnected:
 		logs.add("Sambungan terputus, mencoba lagi")
 		setConnected(false)
@@ -242,6 +252,7 @@ func Pair(phone string) (string, error) {
 	cli, running := st.client, st.running
 	ch := make(chan struct{}, 1)
 	st.qr = ch
+	st.qrShow.reset("")
 	st.blocked = ""
 	st.mu.Unlock()
 	if !running || cli == nil {
@@ -315,6 +326,7 @@ func Stop() {
 		return
 	}
 	st.running = false
+	st.qrShow.reset("")
 	cli, container, cancel, h := st.client, st.container, st.cancel, st.host
 	st.client, st.container, st.bot = nil, nil, nil
 	st.connected = false
@@ -330,6 +342,8 @@ func Stop() {
 func Status() string {
 	st.mu.Lock()
 	out := map[string]any{
+		"qr":        st.qrShow.image,
+		"qrState":   st.qrShow.state,
 		"running":   st.running,
 		"connected": st.connected,
 		"paired":    false,

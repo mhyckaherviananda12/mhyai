@@ -1,13 +1,19 @@
 // Alur pengguna di Chrome dengan jembatan Android tiruan.
 const mock = () => {
-  const s = { running: false, paired: false, connected: false, number: '', problem: '', handled: 0, logs: [] };
+  const s = { running: false, paired: false, connected: false, number: '', problem: '', handled: 0, logs: [], qr: '', qrState: '' };
+  // Gambar kotak-kotak sebagai pengganti QR
+  const kotak = () => {
+    let r = '';
+    for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) if ((x * 7 + y * 13 + x * y) % 3 === 0) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 27 27">${r}</svg>`);
+  };
   let enabled = false, cfg = localStorage.getItem('cfg') || '{}';
   window.__calls = [];
   window.Android = {
     version: () => '1.0', toast: m => window.__calls.push('toast ' + m), copyText: t => window.__calls.push('copy ' + t),
     vibrate: () => {}, takeIncoming: () => null,
     status: () => JSON.stringify(s),
-    info: () => JSON.stringify({ enabled, battery: false, notif: true, samsung: true }),
+    info: () => JSON.stringify({ enabled, battery: false, samsung: true }),
     getConfig: () => cfg,
     saveConfig: j => { cfg = j; localStorage.setItem('cfg', j); return true; },
     startBot: () => { enabled = true; s.running = true; s.logs = ['28/12 19.00  Bot menyala, belum tertaut ke WhatsApp']; },
@@ -15,7 +21,9 @@ const mock = () => {
     pair: p => { window.__calls.push('pair ' + p); setTimeout(() => window.onPair(true, 'ABCD-1234'), 100); },
     logout: () => { s.paired = false; window.onLogout(''); },
     menuImage: () => 'menu.jpg', pickMenuImage: () => window.__calls.push('pick'), resetMenuImage: () => {},
-    askBattery: () => window.__calls.push('battery'), askNotif: () => {}, openSamsungBattery: () => window.__calls.push('samsung'),
+    showQr: () => { enabled = true; s.running = true; s.qrState = 'loading'; setTimeout(() => { s.qrState = 'show'; s.qr = kotak(); window.onQr(''); }, 300); },
+    hideQr: () => { s.qrState = ''; s.qr = ''; },
+    askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
   window.__set = o => Object.assign(s, o);
 };
@@ -24,6 +32,8 @@ module.exports = async (page, catat, out) => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const cek = (nama, ok) => catat(!!ok, nama);
   const text = sel => page.$eval(sel, e => e.textContent);
+  // Ditaruh di tengah layar dulu, supaya ketukan tidak mengenai bilah bawah
+  const tekan = async sel => { await page.$eval(sel, e => e.scrollIntoView({ block: 'center' })); await page.click(sel); };
   await page.evaluateOnNewDocument(mock);
   await page.reload({ waitUntil: 'networkidle0' });
   for (const [label, w, h] of [['hp', 412, 915], ['tablet', 1280, 800]]) {
@@ -33,25 +43,48 @@ module.exports = async (page, catat, out) => {
   }
   await page.setViewport({ width: 412, height: 915 });
   cek('awal mati', await text('#stateText') === 'Mati');
-  await page.click('#power'); await wait(600);
+  await tekan('#power'); await wait(600);
   cek('menyala belum tertaut', await text('#stateText') === 'Belum tertaut' && await text('#power') === 'Stop');
+  const sembunyi = sel => page.$eval(sel, e => e.hidden || e.offsetParent === null);
+  cek('mode QR jadi pilihan awal', !(await sembunyi('#paneQr')) && await sembunyi('#paneCode'));
+  cek('pengingat kunci kosong', !(await sembunyi('#noKeys')));
+  await tekan('#showQr'); await wait(100);
+  cek('QR memuat', !(await sembunyi('#qrWait')));
+  await wait(900);
+  cek('QR tampil', !(await sembunyi('#qrImg')) && await page.$eval('#qrImg', e => e.naturalWidth > 0));
+  await page.screenshot({ path: `${out}/hp-qr.png`, fullPage: true });
+  await page.evaluate(() => window.__set({ qr: '', qrState: 'expired' })); await wait(1700);
+  cek('QR kedaluwarsa bisa diulang', await text('#showQr') === 'Tampilkan QR lagi' && !(await sembunyi('#showQr')));
+  await tekan('#showQr'); await wait(700);
+  await tekan('#hideQr'); await wait(600);
+  cek('tutup QR', await sembunyi('#qrBox') && !(await sembunyi('#showQr')));
+  await tekan('#modeCode'); await wait(200);
+  cek('pindah ke mode kode', !(await sembunyi('#paneCode')) && await sembunyi('#paneQr'));
   await page.type('#phone', '081234567890');
-  await page.click('#pair'); await wait(600);
+  await tekan('#pair'); await wait(600);
   cek('kode tampil', await text('#code') === 'ABCD-1234');
-  await page.click('#copyCode');
+  await tekan('#copyCode');
   cek('salin kode tanpa strip', await page.evaluate(() => window.__calls.includes('copy ABCD1234')));
+  await tekan('#goKeys'); await wait(200);
+  cek('tombol isi kunci membuka tab Kunci', !(await sembunyi('#tabKey')) && await sembunyi('#tabBot'));
   await page.type('#groqKey', 'kunci-groq');
-  await page.click('#save');
+  await tekan('#save'); await wait(200);
+  await page.screenshot({ path: `${out}/hp-kunci.png`, fullPage: true });
+  await tekan('#navSet'); await wait(300);
+  await page.screenshot({ path: `${out}/hp-atur.png`, fullPage: true });
+  cek('tombol kembali pulang ke Bot', await page.evaluate(() => window.onAndroidBack()) && !(await sembunyi('#tabBot')));
+  cek('kembali di Bot tidak ditahan', !(await page.evaluate(() => window.onAndroidBack())));
+  cek('pengingat kunci hilang', await sembunyi('#noKeys'));
   await page.screenshot({ path: `${out}/hp-kode.png`, fullPage: true });
   await page.evaluate(() => window.__set({ paired: true, connected: true, number: '6281234567890', handled: 3 }));
   await wait(1800);
   cek('online', await text('#stateText') === 'Online' && await text('#number') === '+6281234567890');
   await page.screenshot({ path: `${out}/hp-online.png`, fullPage: true });
-  await page.click('#logout'); await wait(100);
+  await tekan('#logout'); await wait(100);
   cek('putus perlu dua ketukan', !(await page.$eval('#linked', e => e.hidden)));
-  await page.click('#logout'); await wait(300);
+  await tekan('#logout'); await wait(300);
   cek('putus tautan', await page.$eval('#linked', e => e.hidden));
-  await page.click('#power'); await wait(500);
+  await tekan('#power'); await wait(500);
   cek('stop', await text('#stateText') === 'Mati');
   await page.reload({ waitUntil: 'networkidle0' });
   cek('kunci tersimpan', await page.$eval('#groqKey', e => e.value) === 'kunci-groq');

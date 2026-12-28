@@ -26,7 +26,6 @@ js "document.querySelector('#groqKey').value='kunci-uji'; document.querySelector
 periksa "kunci tersimpan" "String(JSON.parse(Android.getConfig()).groqKey)" "^kunci-uji$"
 
 # 3. Nyalakan bot
-adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
 js "document.querySelector('#power').click(); 'ok'" >/dev/null
 sleep 8
@@ -34,8 +33,24 @@ layanan() { adb shell dumpsys activity services $PKG/.BotService | grep -q "isFo
 periksa "mesin menyala" "String(JSON.parse(Android.status()).running)" "^true$"
 periksa "status belum tertaut" "document.querySelector('#stateText').textContent" "Belum tertaut"
 layanan && lulus "layanan latar depan aktif" || gagal "layanan latar depan aktif"
-adb shell dumpsys notification --noredact | grep -q "Belum tertaut ke WhatsApp" && lulus "notifikasi tampil" || gagal "notifikasi tampil"
+adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*$PKG" > "$OUT/notifikasi.txt"
+[ -s "$OUT/notifikasi.txt" ] && gagal "tidak ada notifikasi ($(head -c 300 "$OUT/notifikasi.txt"))" || lulus "tidak ada notifikasi"
 layar 10_menyala
+
+# 3b. QR tautan sungguhan dari server WhatsApp (tidak dipindai, jadi tidak menautkan apa pun)
+js "document.querySelector('#showQr').click(); 'ok'" >/dev/null
+tunggu_js "JSON.parse(Android.status()).qrState === 'show'" 45 >/dev/null
+sleep 3
+periksa "QR dari WhatsApp tampil" "String(document.querySelector('#qrImg').naturalWidth)" "^640$"
+js "document.querySelector('#linkCard').scrollIntoView(); 'ok'" >/dev/null
+sleep 2
+layar 10b_qr
+js "document.querySelector('#hideQr').click(); window.scrollTo(0,0); 'ok'" >/dev/null
+sleep 3
+periksa "QR bisa ditutup" "String(JSON.parse(Android.status()).qrState === '')" "true"
+js "document.querySelector('#navKey').click(); 'ok'" >/dev/null; sleep 2; layar 10c_kunci
+js "document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
+js "document.querySelector('#navBot').click(); 'ok'" >/dev/null; sleep 1
 
 # 4. Proses dimatikan paksa, harus menyala sendiri
 LAMA=$(adb shell pidof $PKG | tr -d '\r')
