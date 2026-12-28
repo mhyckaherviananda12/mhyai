@@ -51,7 +51,7 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 		v := int16(8000 * math.Sin(float64(i)*2*math.Pi*440/24000))
 		pcm[i*2], pcm[i*2+1] = byte(v), byte(uint16(v)>>8)
 	}
-	check("opus", "suara.ogg", func() ([]byte, error) { return host.PcmToOgg(pcm, 24000) })
+	check("opus", "suara.ogg", func() ([]byte, error) { return opusVoice(host, pcm, 24000) })
 	check("stiker", "stiker.webp", tagged(func() ([]byte, error) { return host.Sticker(photo, "halo dari", "MhyAi", false) }))
 	check("bulat", "bulat.webp", tagged(func() ([]byte, error) { return host.Sticker(photo, "", "", true) }))
 	check("teks", "teks.webp", tagged(func() ([]byte, error) { return host.TextSticker("semangat kerjakan laporan ya") }))

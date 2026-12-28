@@ -131,7 +131,7 @@ func wavFile(pcm []byte, rate int) []byte {
 // sendVoice mengirim PCM sebagai pesan suara Opus, atau berkas WAV bila HP tidak bisa membuat Opus.
 func (b *bot) sendVoice(ctx context.Context, r *request, pcm []byte, rate int) error {
 	mime, ptt := "audio/ogg; codecs=opus", true
-	data, err := b.host.PcmToOgg(pcm, rate)
+	data, err := opusVoice(b.host, pcm, rate)
 	if err != nil || len(data) == 0 {
 		if err != nil {
 			logs.add("Opus tidak tersedia, " + err.Error())
