@@ -366,15 +366,12 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	if !r.info.IsFromMe {
 		return b.reply(ctx, r, "Suara itu cuma bisa dipakai pemilik bot.")
 	}
-	mine, ok := findVoice(b.dir, n)
-	if !ok {
+	if _, ok := findVoice(b.dir, n); !ok {
 		return b.reply(ctx, r, "Belum ada suara nomor "+strconv.Itoa(n)+". Tambahkan dulu di aplikasi MhyAi.")
 	}
-	v := parseVoice(r.args)
+	v := voiceRequest{text: strings.TrimSpace(r.args), compose: wantsCompose(r.args)}
 	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
-		func(ctx context.Context, text string) ([]byte, int, error) {
-			return speakAs(ctx, b.host, text, mine, mine.Male, v.style)
-		})
+		func(_ context.Context, text string) ([]byte, int, error) { return speakAs(b.host, b.dir, n, text) })
 }
 
 func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usage string,

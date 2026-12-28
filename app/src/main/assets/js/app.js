@@ -200,20 +200,8 @@
     });
   }
 
-  var male = true;
-
-  function setSex(m) {
-    male = m;
-    [['sexMale', m], ['sexFemale', !m]].forEach(function (x) {
-      $(x[0]).classList.toggle('on', x[1]);
-      $(x[0]).setAttribute('aria-selected', String(x[1]));
-    });
-  }
-
   function showScript(fresh) { $('script').textContent = A ? A.voiceScript(!!fresh) : ''; }
 
-  $('sexMale').onclick = function () { setSex(true); };
-  $('sexFemale').onclick = function () { setSex(false); };
   $('newScript').onclick = function () { showScript(true); };
   $('sendScript').onclick = function () {
     Native.share('Naskah suara MhyAi', 'Kalau kamu setuju suaramu ditiru di bot WhatsApp-ku, rekam dirimu membaca naskah ini lalu kirim ke aku.\n\n' + $('script').textContent);
@@ -257,8 +245,8 @@
     busy = true;
     voiceButtons();
     this.textContent = 'Membuat suara';
-    $('voiceMsg').textContent = A.voiceReady() ? 'Tunggu sebentar.' : 'Mengunduh mesin suara sekitar 60 MB. Ini cuma sekali.';
-    A.addVoice($('voiceName').value.trim(), male);
+    $('voiceMsg').textContent = A.voiceReady() ? 'Tunggu sebentar.' : 'Mengunduh mesin suara sekitar 190 MB. Ini cuma sekali.';
+    A.addVoice($('voiceName').value.trim());
   };
 
   window.onPair = function (ok, text) {
