@@ -38,7 +38,7 @@ jobs:
             go get go.mau.fi/whatsmeow@64f7de68a738bd9960b30bad8072fb460454f478
             go mod tidy
             go vet ./engine
-            go test -count=1 -v ./engine
+            MHYAI_LIVE=1 go test -count=1 -v ./engine
           } 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
       - name: Bangun mesin untuk Android

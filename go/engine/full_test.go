@@ -233,3 +233,24 @@ func TestBuatBerkas(t *testing.T) {
 	}
 	_ = os.WriteFile("/tmp/mhyai-surat.pdf", data, 0o600)
 }
+
+// Memeriksa jawaban asli layanan pencarian. Hanya dijalankan bila MHYAI_LIVE diisi,
+// dan tidak menggagalkan build karena layanan luar bisa berubah atau menolak.
+func TestCariNyata(t *testing.T) {
+	if os.Getenv("MHYAI_LIVE") == "" {
+		t.Skip("tanpa internet")
+	}
+	for name, f := range map[string]func() []hit{
+		"berita":    func() []hit { return searchNews(t.Context(), "teknologi robot") },
+		"wikipedia": func() []hit { return searchWiki(t.Context(), "robot") },
+	} {
+		hits := f()
+		t.Logf("NYATA %s %d hasil", name, len(hits))
+		for _, h := range hits {
+			t.Logf("NYATA %s | %s | %s", clip(h.title, 60), clip(h.link, 80), h.source)
+		}
+	}
+	for _, line := range logs.lines() {
+		t.Log("NYATA " + line)
+	}
+}
