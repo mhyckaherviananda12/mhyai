@@ -12,10 +12,44 @@ import (
 
 // Membuat berkas PDF dari permintaan seperti "buatkan surat izin".
 
-const writerPrompt = "Kamu menyusun dokumen siap cetak dalam bahasa Indonesia yang baik, kecuali diminta bahasa lain. " +
-	"Tulis hanya isi dokumennya, tanpa sapaan atau penjelasan di luar dokumen. Baris pertama adalah judul diawali #. " +
-	"Subjudul diawali ##. Butir diawali tanda hubung. Jangan memakai tabel. Nama, nomor, alamat, atau tanggal yang tidak " +
-	"disebutkan jangan dikarang, tulis dalam kurung siku misalnya [Nama Lengkap]."
+const writerPrompt = "Kamu menyusun dokumen siap cetak untuk dijadikan PDF, seperti asisten AI yang diminta membuat dokumen. " +
+	"Jenisnya bebas, misalnya tugas, makalah, surat, proposal, laporan, atau daftar. Ikuti permintaan penanya soal isi, bahasa, " +
+	"panjang, dan susunannya. Bila tidak disebutkan, pakai bahasa Indonesia yang baik dan susunan yang lazim untuk jenis itu, " +
+	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya isi dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji. " +
+	"Baris pertama adalah judul diawali #. Subjudul diawali ##. Butir diawali tanda hubung. Tabel bila perlu ditulis dengan " +
+	"garis tegak seperti Markdown. Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +
+	"tulis dalam kurung siku misalnya [Nama Lengkap]. Jangan mengarang sumber atau daftar pustaka."
+
+var reBlank = regexp.MustCompile(`\[\p{Lu}[^\]\n]{1,60}\]`)
+
+// compose menulis isi dokumen. Gemini didahulukan karena sanggup menulis lebih panjang,
+// lalu Groq bila Gemini gagal atau kuncinya kosong.
+func compose(ctx context.Context, system string, past []turn, ask string) (string, error) {
+	if cfg().GeminiKey != "" {
+		text, err := gemini(ctx, geminiVision, system, past, []part{{text: ask}})
+		if err == nil || cfg().GroqKey == "" {
+			return text, err
+		}
+		logs.add("Dokumen ditulis Groq karena Gemini gagal, " + err.Error())
+	}
+	return chatAI(ctx, system, past, ask)
+}
+
+// lately mengambil obrolan terakhir secara utuh, supaya "jadikan itu pdf" tahu isinya.
+func (b *bot) lately(key string) []turn {
+	b.memMu.Lock()
+	m := b.loadMemory(key)
+	b.memMu.Unlock()
+	list := m.Turns
+	if len(list) > 6 {
+		list = list[len(list)-6:]
+	}
+	var out []turn
+	for _, t := range list {
+		out = append(out, turn{t.R, clip(t.T, 2000)})
+	}
+	return out
+}
 
 var (
 	reBullet = regexp.MustCompile(`^\s*(?:[-*•]\s+)`)
@@ -28,10 +62,10 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
 	if ask == "" {
-		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh  !berkas surat izin tidak masuk kuliah")
+		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh  !berkas makalah tentang energi surya")
 	}
 	now := b.now().In(b.loc)
-	text, err := chatAI(ctx, writerPrompt+" Hari ini "+dateID(now)+".", nil, "Buatkan "+ask)
+	text, err := compose(ctx, writerPrompt+" Hari ini "+dateID(now)+".", b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask)
 	if err != nil {
 		return err
 	}
@@ -43,8 +77,8 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 		return err
 	}
 	key := r.key()
-	b.remember(key, r.info.PushName, "Buatkan berkas, "+ask, "(sudah dikirim sebagai PDF)\n"+clip(text, 1500))
-	if strings.Contains(text, "[") {
+	b.remember(key, r.info.PushName, "Buatkan berkas, "+ask, "(sudah dikirim sebagai PDF)\n"+text)
+	if reBlank.MatchString(text) {
 		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya kalau mau kubuatkan ulang.")
 	}
 	return nil
@@ -90,9 +124,25 @@ func writePDF(text string) ([]byte, int, string, error) {
 	pdf.AddPage()
 	title := ""
 	const line = 6.0
-	for _, raw := range strings.Split(clip(text, 30000), "\n") {
+	var rows [][]string
+	flush := func() {
+		drawTable(pdf, tr, rows)
+		rows = nil
+	}
+	for _, raw := range strings.Split(clip(text, 60000), "\n") {
 		s := strings.TrimRight(printable(raw), " \t\r")
 		t := strings.TrimSpace(s)
+		if strings.HasPrefix(t, "|") {
+			if strings.Trim(t, "|-: ") != "" {
+				cells := strings.Split(strings.Trim(t, "|"), "|")
+				for i := range cells {
+					cells[i] = strings.TrimSpace(cells[i])
+				}
+				rows = append(rows, cells)
+			}
+			continue
+		}
+		flush()
 		switch {
 		case t == "":
 			pdf.Ln(line / 2)
@@ -126,9 +176,65 @@ func writePDF(text string) ([]byte, int, string, error) {
 			title = strings.Trim(t, "* ")
 		}
 	}
+	flush()
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {
 		return nil, 0, "", err
 	}
 	return out.Bytes(), pdf.PageCount(), title, nil
+}
+
+// drawTable menggambar tabel bergaris. Lebar kolom mengikuti panjang isinya.
+func drawTable(pdf *fpdf.Fpdf, tr func(string) string, rows [][]string) {
+	cols := 0
+	for _, r := range rows {
+		cols = max(cols, len(r))
+	}
+	if cols == 0 {
+		return
+	}
+	cols = min(cols, 8)
+	const usable, line = 160.0, 5.0
+	weight := make([]float64, cols)
+	total := 0.0
+	for i := range weight {
+		weight[i] = 4
+		for _, r := range rows {
+			if i < len(r) {
+				weight[i] = max(weight[i], float64(min(len([]rune(r[i])), 40))+2)
+			}
+		}
+		total += weight[i]
+	}
+	pdf.Ln(2)
+	for n, r := range rows {
+		style := ""
+		if n == 0 {
+			style = "B"
+		}
+		pdf.SetFont("Times", style, 11)
+		cells := make([]string, cols)
+		height := 1
+		for i := range cells {
+			if i < len(r) {
+				cells[i] = tr(r[i])
+			}
+			height = max(height, len(pdf.SplitLines([]byte(cells[i]), usable*weight[i]/total)))
+		}
+		h := float64(min(height, 40)) * line
+		_, page := pdf.GetPageSize()
+		if pdf.GetY()+h > page-22 {
+			pdf.AddPage()
+		}
+		x, y := 25.0, pdf.GetY()
+		for i, c := range cells {
+			w := usable * weight[i] / total
+			pdf.Rect(x, y, w, h, "D")
+			pdf.SetXY(x, y)
+			pdf.MultiCell(w, line, c, "", "L", false)
+			x += w
+		}
+		pdf.SetXY(25, y+h)
+	}
+	pdf.Ln(3)
 }

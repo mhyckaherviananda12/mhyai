@@ -73,7 +73,7 @@ func TestIntent(t *testing.T) {
 
 func TestPlainRequests(t *testing.T) {
 	r := newRig(t)
-	if got := textOfReply(t, r.say(text("!ai"), false)); got != "Halo! 👋 Aku MhyAi. Mau tanya atau dibantu apa?" {
+	if got := textOfReply(t, r.say(text("!ai"), false)); got != "Halo, aku MhyAi. Mau tanya atau dibantu apa?" {
 		t.Fatal(got)
 	}
 	r.wa.files["/f"] = []byte("foto")

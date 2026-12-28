@@ -218,18 +218,18 @@ func TestBerkasOffice(t *testing.T) {
 
 func TestBuatBerkas(t *testing.T) {
 	r := newRig(t)
-	for _, q := range []string{"!berkas surat izin", "!surat izin sakit", "!ai buatkan surat izin", "!ai tolong buatkan pdf jadwal piket", "!ai bikin jadwal belajar dalam bentuk pdf"} {
+	for _, q := range []string{"!berkas surat izin", "!surat izin sakit", "!ai buatkan surat izin", "!ai tolong buatkan pdf jadwal piket", "!ai bikin jadwal belajar dalam bentuk pdf", "!ai buatkan tugas tentang robot", "!ai jadikan itu pdf", "!ai kerjakan soal nomor 1 dalam bentuk pdf"} {
 		out := r.say(text(q), false)
 		if len(out) == 0 || out[0].DocumentMessage == nil || !strings.HasSuffix(out[0].DocumentMessage.GetFileName(), ".pdf") {
 			t.Fatalf("%s tidak jadi berkas, %v", q, out)
 		}
 	}
-	for _, q := range []string{"buat stiker ini", "cara ubah word jadi pdf", "buatkan pantun"} {
+	for _, q := range []string{"buat stiker ini", "cara ubah word jadi pdf", "ubah word jadi pdf gimana", "buatkan pantun"} {
 		if c, _, _ := intent(q, media{}, time.Now()); c == "berkas" {
 			t.Fatal(q)
 		}
 	}
-	data, pages, title, err := writePDF("# SURAT IZIN 😀\n\nKepada Yth. “Dosen”\n- satu — dua\n" + strings.Repeat("Paragraf panjang sekali. ", 600))
+	data, pages, title, err := writePDF("# SURAT IZIN 😀\n\nKepada Yth. “Dosen”\n- satu — dua\n" + "\n| No | Nama kegiatan | Keterangan |\n|---|---|---|\n| 1 | Praktikum | " + strings.Repeat("isi sel yang panjang ", 12) + "|\n| 2 | Ujian | selesai |\n\n" + strings.Repeat("Paragraf panjang sekali. ", 600))
 	if err != nil || pages < 2 || title != "SURAT IZIN" || !bytes.HasPrefix(data, []byte("%PDF")) {
 		t.Fatal(pages, title, err)
 	}
@@ -255,5 +255,18 @@ func TestCariNyata(t *testing.T) {
 	}
 	for _, line := range logs.lines() {
 		t.Log("NYATA " + line)
+	}
+}
+
+func TestMenuSatuBaris(t *testing.T) {
+	for _, l := range strings.Split(menuText, "\n") {
+		if n := len([]rune(strings.NewReplacer("`", "", "> ", "", "*", "", "_", "").Replace(l))); n > 24 {
+			t.Errorf("baris menu terlalu panjang %d %q", n, l)
+		}
+	}
+	for _, c := range menuText {
+		if c > 0x2000 {
+			t.Errorf("menu masih memuat simbol %q", c)
+		}
 	}
 }

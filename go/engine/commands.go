@@ -15,44 +15,36 @@ import (
 	"go.mau.fi/whatsmeow/types"
 )
 
-const menuText = "*MhyAi* 🤖\n" +
-	"_Online dan siap dipanggil_\n" +
+const menuText = "*MhyAi*\n" +
 	"\n" +
-	"*🧠 AI*\n" +
-	"> ```!ai``` mulai ngobrol, baca foto, VN, dan berkas\n" +
-	"> ```!cari``` cari di internet\n" +
-	"> ```!rangkum``` ringkas PDF, Word, Excel, PPT\n" +
-	"> ```!berkas``` buatkan dokumen PDF\n" +
+	"*AI*\n" +
+	"> ```!ai``` ngobrol\n" +
+	"> ```!cari``` cari info\n" +
+	"> ```!rangkum``` ringkas berkas\n" +
+	"> ```!berkas``` buat PDF\n" +
 	"> ```!stop``` akhiri obrolan\n" +
-	"> ```!lupa``` hapus ingatanku\n" +
+	"> ```!lupa``` hapus ingatan\n" +
 	"\n" +
-	"_Sesudah !ai, lanjut saja tanpa !ai. Tutup sendiri setelah 3 menit diam._\n" +
+	"*Suara*\n" +
+	"> ```!vn cewe``` suara cewek\n" +
+	"> ```!vn cowo``` suara cowok\n" +
 	"\n" +
-	"*🎙️ Suara*\n" +
-	"> ```!vn cewe``` pesan suara cewek\n" +
-	"> ```!vn cowo``` pesan suara cowok\n" +
-	"\n" +
-	"*🎨 Gambar dan stiker*\n" +
-	"> ```!gambar``` buat gambar AI\n" +
-	"> ```!sgambar``` gambar AI jadi stiker\n" +
-	"> ```!s``` foto jadi stiker\n" +
+	"*Gambar dan stiker*\n" +
+	"> ```!gambar``` gambar AI\n" +
+	"> ```!sgambar``` stiker AI\n" +
+	"> ```!s``` foto ke stiker\n" +
 	"> ```!teks``` stiker tulisan\n" +
 	"> ```!bulat``` stiker bundar\n" +
 	"> ```!nobg``` hapus latar\n" +
 	"> ```!sgif``` stiker gerak\n" +
-	"> ```!foto``` stiker jadi foto\n" +
+	"> ```!foto``` stiker ke foto\n" +
 	"\n" +
-	"*🧰 Alat*\n" +
-	"> ```!ingatkan``` pasang pengingat\n" +
-	"> ```!qr``` buat QR code\n" +
-	"> ```!pdf``` mulai gabung foto\n" +
+	"*Alat*\n" +
+	"> ```!ingatkan``` pengingat\n" +
+	"> ```!qr``` buat QR\n" +
+	"> ```!pdf``` gabung foto\n" +
 	"> ```!selesai``` jadikan PDF\n" +
 	"> ```!cuaca``` cek cuaca\n" +
-	"\n" +
-	"*Contoh*\n" +
-	"> !ai buatkan surat izin sakit\n" +
-	"> !ai berita teknologi terbaru\n" +
-	"> !ingatkan 19.00 makan malam\n" +
 	"\n" +
 	"_MhyAi_"
 
@@ -252,7 +244,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		q = "Pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"\n\n" + q
 	}
 	if q == "" {
-		return b.reply(ctx, r, "Halo! 👋 Aku MhyAi. Mau tanya atau dibantu apa?")
+		return b.reply(ctx, r, "Halo, aku MhyAi. Mau tanya atau dibantu apa?")
 	}
 	search := ""
 	if r.quoteText == "" && reNeedsSearch.MatchString(q) {

@@ -45,8 +45,10 @@ var (
 	reAsPhoto  = regexp.MustCompile(`(?i)\b(?:jadi|jadiin|jadikan|ke|ubah)\b.*\b(?:foto|gambar)\b|\b(?:foto|gambar)(?:in|kan)\b`)
 	reSearch   = words(`cari(?:in|kan)?\s+(?:di\s+)?(?:internet|google|web)|googling(?:in)?`)
 	reWrite    = words(`buat(?:in|kan)?|bikin(?:in|kan)?|susun(?:in|kan)?`)
-	reDocument = words(`(?:surat|dokumen|makalah|proposal|laporan|artikel|cv|daftar riwayat hidup|berkas|file|pdf)(?:nya)?`)
+	reDocument = words(`(?:surat|dokumen|makalah|proposal|laporan|artikel|tugas|esai|essay|karya tulis|kliping|modul|rpp|lkpd|notulen|cv|daftar riwayat hidup|berkas|file|pdf)(?:nya)?`)
 	reAsPDF    = regexp.MustCompile(`(?i)\b(?:(?:jadi|jadikan|jadiin|dalam bentuk|bentuk|format|berupa)\s+)?(?:file\s+)?pdf\b`)
+	reToPDF    = regexp.MustCompile(`(?i)\b(?:jadi|jadikan|jadiin|dalam bentuk|bentuk|format)\s+(?:(?:itu|ini|aja|saja|ke|file|berkas)\s+){0,3}pdf\b`)
+	reHowTo    = regexp.MustCompile(`(?i)\b(?:cara|gimana|bagaimana|apakah|kenapa|mengapa)\b`)
 	reNoObject = regexp.MustCompile(`(?i)^(?:(?:dong|donk|deh|ya+|ini|itu|ni|nih|aja|yang|lucu|bagus)[\s,.!?]*)*$`)
 )
 
@@ -187,7 +189,12 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 
 // documentRequest mengenali permintaan membuat berkas, misalnya "buatkan surat izin".
 func documentRequest(s string) (string, bool) {
+	whole := s
 	if _, yes := take(&s, reWrite); !yes {
+		// "jadikan itu pdf" atau "kerjakan soal ini dalam bentuk pdf"
+		if reToPDF.MatchString(whole) && !reHowTo.MatchString(whole) {
+			return whole, true
+		}
 		return "", false
 	}
 	skip(&s, words(`dong|donk|deh|ya+|aku|saya|gue|gw|ku|sebuah|satu|contoh`))
