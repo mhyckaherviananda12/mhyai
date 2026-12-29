@@ -5,6 +5,7 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/go-pdf/fpdf"
@@ -18,7 +19,74 @@ const writerPrompt = "Kamu menyusun dokumen siap cetak untuk dijadikan PDF, sepe
 	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya isi dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji. " +
 	"Baris pertama adalah judul diawali #. Subjudul diawali ##. Butir diawali tanda hubung. Tabel bila perlu ditulis dengan " +
 	"garis tegak seperti Markdown. Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +
-	"tulis dalam kurung siku misalnya [Nama Lengkap]. Jangan mengarang sumber atau daftar pustaka."
+	"tulis dalam kurung siku misalnya [Nama Lengkap]. Bagian identitas seperti nama, NIM, kelas, atau dosen " +
+	"hanya ditulis bila diminta atau bila jenisnya memang memerlukannya seperti surat. Jangan mengarang sumber atau daftar pustaka."
+
+const revisePrompt = " Kali ini penanya meminta perubahan pada dokumen yang sudah ada. Terapkan permintaannya, lalu tulis ulang dokumennya " +
+	"secara lengkap dari judul sampai akhir. Bagian yang tidak diminta berubah dipertahankan apa adanya. Bagian yang diminta dihapus " +
+	"dihilangkan seluruhnya, termasuk judul bagiannya dan tulisan dalam kurung siku."
+
+// docTTL adalah lamanya dokumen terakhir masih bisa diubah lewat obrolan.
+const docTTL = 6 * time.Hour
+
+// reviseWord dijawab AI bila pesan penanya ternyata meminta dokumen terakhir diubah.
+const reviseWord = "REVISI"
+
+const oldDocMark = "(sudah dikirim sebagai PDF)"
+
+var (
+	reRevise = words(`hapus(?:in|kan)?|hilang(?:in|kan)|buang(?:in)?|ganti(?:in|kan)?|ubah(?:in)?|rubah(?:in)?|tambah(?:in|kan|i)?|perbaiki|benerin|betulkan|betulin|` +
+		`revisi(?:in)?|edit(?:in)?|perpanjang|panjangin|perpendek|pendekin|singkatin|rapikan|rapiin|isi(?:in|kan)?|lengkapi(?:n)?|kurangi(?:n)?`)
+	reRedo   = words(`(?:buat|bikin|tulis|susun)(?:in|kan)?\s+ulang`)
+	reAgain  = regexp.MustCompile(`(?i)\b(?:ulang|ulangi|revisi|yang tadi)\b`)
+	reResend = regexp.MustCompile(`(?i)^(?:tolong\s+|coba\s+)?kirim(?:in|kan)?\s+(?:(?:ulang|lagi|file|filenya|pdf|pdfnya|berkasnya|dokumennya|dong|ya)[\s.!]*)+$`)
+)
+
+// lastDocument mengembalikan dokumen terakhir di obrolan ini. fresh berarti dokumen itu balasan paling akhir.
+func (b *bot) lastDocument(key string) (doc, title string, fresh bool) {
+	b.memMu.Lock()
+	m := b.loadMemory(key)
+	b.memMu.Unlock()
+	if m.Doc == "" || b.now().Sub(time.Unix(m.DocAt, 0)) > docTTL {
+		return "", "", false
+	}
+	return m.Doc, m.DocTitle, len(m.Turns) == m.DocTurns
+}
+
+// revise mengubah dokumen terakhir lalu mengirimnya lagi sebagai PDF.
+func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
+	if reResend.MatchString(ask) {
+		return b.deliver(ctx, r, ask, doc)
+	}
+	text, err := compose(ctx, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil,
+		"Dokumen yang ada\n\n"+doc+"\n\n---\n\nPermintaan perubahan, "+ask)
+	if err != nil {
+		return err
+	}
+	return b.deliver(ctx, r, ask, text)
+}
+
+// deliver mengirim dokumen sebagai PDF dan mengingat isinya secara utuh.
+func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
+	data, pages, title, err := writePDF(text)
+	if err != nil {
+		return err
+	}
+	if err := b.sendPDF(ctx, r, data, pages, fileName(title)); err != nil {
+		return err
+	}
+	key := r.key()
+	b.remember(key, r.info.PushName, ask, "Dokumen \""+title+"\" sudah kukirim sebagai PDF.")
+	b.memMu.Lock()
+	m := b.loadMemory(key)
+	m.Doc, m.DocTitle, m.DocAt, m.DocTurns = clip(text, 60000), title, b.now().Unix(), len(m.Turns)
+	b.saveMemory(key, m)
+	b.memMu.Unlock()
+	if reBlank.MatchString(text) {
+		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya, atau minta dihapus, nanti PDF-nya kukirim lagi.")
+	}
+	return nil
+}
 
 var reBlank = regexp.MustCompile(`\[\p{Lu}[^\]\n]{1,60}\]`)
 
@@ -64,24 +132,15 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if ask == "" {
 		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh  !berkas makalah tentang energi surya")
 	}
+	if doc, _, _ := b.lastDocument(r.key()); doc != "" && reAgain.MatchString(r.args) {
+		return b.revise(ctx, r, doc, r.args)
+	}
 	now := b.now().In(b.loc)
 	text, err := compose(ctx, writerPrompt+" Hari ini "+dateID(now)+".", b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask)
 	if err != nil {
 		return err
 	}
-	data, pages, title, err := writePDF(text)
-	if err != nil {
-		return err
-	}
-	if err := b.sendPDF(ctx, r, data, pages, fileName(title)); err != nil {
-		return err
-	}
-	key := r.key()
-	b.remember(key, r.info.PushName, "Buatkan berkas, "+ask, "(sudah dikirim sebagai PDF)\n"+text)
-	if reBlank.MatchString(text) {
-		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya kalau mau kubuatkan ulang.")
-	}
-	return nil
+	return b.deliver(ctx, r, "Buatkan berkas, "+ask, text)
 }
 
 // makeLetter menjalankan !surat, yaitu !berkas yang permintaannya selalu surat.

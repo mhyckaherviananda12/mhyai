@@ -270,3 +270,35 @@ func TestMenuSatuBaris(t *testing.T) {
 		}
 	}
 }
+
+func TestUbahBerkas(t *testing.T) {
+	r := newRig(t)
+	defer func() { chatText = "**Halo** dari Groq" }()
+	pdf := func(q string) {
+		t.Helper()
+		out := r.say(text(q), false)
+		if len(out) == 0 || out[0].DocumentMessage == nil {
+			t.Fatalf("%q harus dibalas PDF, %v", q, out)
+		}
+	}
+	pdf("!ai buatkan tugas rangkuman fuzzy")
+	// Lanjutan tanpa !ai, dengan kata kerja yang jelas.
+	pdf("hapus bagian identitas semua")
+	pdf("kirim lagi filenya")
+	// Salah ketik dikenali AI.
+	chatText = "REVISI"
+	pdf("hapua bagian identittas semua")
+	chatText = "Logika fuzzy itu logika samar."
+	if got := textOfReply(t, r.say(text("fuzzy itu apa?"), false)); got != chatText {
+		t.Fatal(got)
+	}
+	// Dokumen sudah bukan balasan terakhir, jadi kata kerja saja tidak cukup.
+	if got := textOfReply(t, r.say(text("ganti topik, ceritakan robot"), false)); got != chatText {
+		t.Fatal(got)
+	}
+	pdf("!ai buat ulang pdfnya tanpa identitas")
+	r.say(text("!lupa"), false)
+	if doc, _, _ := r.lastDocument("x"); doc != "" {
+		t.Fatal("dokumen harus ikut terlupa")
+	}
+}

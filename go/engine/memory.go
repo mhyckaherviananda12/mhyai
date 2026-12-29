@@ -29,6 +29,12 @@ type memory struct {
 	Name    string       `json:"name,omitempty"`
 	Summary string       `json:"summary,omitempty"`
 	Turns   []storedTurn `json:"turns,omitempty"`
+
+	// Dokumen terakhir disimpan utuh supaya bisa diubah lewat obrolan.
+	Doc      string `json:"doc,omitempty"`
+	DocTitle string `json:"docTitle,omitempty"`
+	DocAt    int64  `json:"docAt,omitempty"`
+	DocTurns int    `json:"docTurns,omitempty"`
 }
 
 func (b *bot) memoryPath(key string) string {
@@ -76,6 +82,9 @@ func (b *bot) past(key string) ([]turn, string) {
 		if t.R == "assistant" {
 			// Balasan lama yang berawalan perintah jangan sampai ditiru lagi.
 			text = dropCommand("", text)
+			if strings.HasPrefix(text, oldDocMark) {
+				text = "Dokumennya sudah kukirim sebagai PDF."
+			}
 		}
 		out = append(out, turn{t.R, clip(text, contextClip)})
 	}

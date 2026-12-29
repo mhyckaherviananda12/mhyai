@@ -203,6 +203,22 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	q := r.args
 	past, summary := b.past(r.key())
 	system := b.persona(r, summary)
+	// Dokumen buatan bot sendiri tidak perlu diunduh, isinya masih tersimpan.
+	doc, title, fresh := b.lastDocument(r.key())
+	ours := doc != "" && r.own.empty() && m.doc != nil && m.doc.GetFileName() == fileName(title)
+	if ours {
+		m = media{}
+	}
+	change := q
+	if doc != "" && m.empty() {
+		s := q
+		skip(&s, reFiller)
+		_, redo := take(&s, reRedo)
+		_, edit := take(&s, reRevise)
+		if redo || (fresh || ours) && (edit && !strings.Contains(q, "?") || reResend.MatchString(q)) {
+			return b.revise(ctx, r, doc, change)
+		}
+	}
 	switch {
 	case m.image != nil || m.sticker != nil:
 		var data []byte
@@ -240,6 +256,12 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		} else {
 			prompt += "\n\nTanggapi isi pesan suara itu."
 		}
+		if s := heard; doc != "" && fresh && q == "" {
+			skip(&s, reFiller)
+			if _, yes := take(&s, reRevise); yes {
+				return b.revise(ctx, r, doc, heard)
+			}
+		}
 		// VN dibalas VN, kecuali diminta teks atau sedang merangkum.
 		voice := r.cmd == "ai" && !reWantsText.MatchString(q+" "+heard) && cfg().GeminiKey != ""
 		if voice {
@@ -274,9 +296,17 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if r.quoteText == "" && reNeedsSearch.MatchString(q) {
 		search = q
 	}
+	if doc != "" {
+		system += " Kamu sudah mengirim dokumen PDF berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
+			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
+			". Selain itu jawab seperti biasa dan jangan menulis ulang dokumennya.\n\n" + clip(doc, 5000)
+	}
 	a, sources, err := b.think(ctx, system, past, q, search)
 	if err != nil {
 		return err
+	}
+	if doc != "" && strings.HasPrefix(strings.ToUpper(strings.TrimLeft(a, " *\"'\n")), reviseWord) {
+		return b.revise(ctx, r, doc, change)
 	}
 	b.remember(r.key(), r.info.PushName, q, a)
 	return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
