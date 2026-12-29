@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -107,6 +108,18 @@ func TestPilihSuara(t *testing.T) {
 		rest, own, male, ok := voiceAsk(c.in)
 		if rest != c.rest || own != c.own || male != c.male || ok != c.ok {
 			t.Errorf("%q: %q %d %v %v", c.in, rest, own, male, ok)
+		}
+	}
+}
+
+func TestGantiSuara(t *testing.T) {
+	for q, want := range map[string]string{
+		"ganti suara cowok": "0 true true", "ulangi pake suara vn2": "2 false true", "pake vn1 aja": "1 false true", "suara cewek dong": "0 false true",
+		"coba pakai suara vn cowo": "0 true true", "ceramahin dia pake suara vn1": "1 false false", "halo": "0 false false",
+	} {
+		own, male, ok := switchVoice(q)
+		if got := fmt.Sprint(own, male, ok); got != want {
+			t.Errorf("%q: %s", q, got)
 		}
 	}
 }

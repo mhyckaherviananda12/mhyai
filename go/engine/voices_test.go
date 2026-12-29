@@ -106,6 +106,31 @@ func TestSuaraTiruan(t *testing.T) {
 		t.Fatal(out, h.calls)
 	}
 
+	// Pesan suara terakhir bisa diulang, diganti suaranya, atau diubah, tanpa menyebut suaranya lagi.
+	vn := func(q, want string) {
+		t.Helper()
+		h.calls = nil
+		out := r.sayFrom(text(q), true)
+		if len(out) != 1 || out[0].AudioMessage == nil || strings.Join(h.calls, "|") != want {
+			t.Fatalf("%q, %v %q", q, out, h.calls)
+		}
+	}
+	vn("!ai ceramahin dia pake suara vn1", "ciri Woi, jangan begadang terus.")
+	vn("ulangi dong", "ciri Woi, jangan begadang terus.")
+	chatText = "Woi, tidur sekarang."
+	vn("lebih galak", "ciri Woi, tidur sekarang.")
+	vn("ganti suara cowok", "")
+	vn("pake vn1 aja", "ciri Woi, tidur sekarang.")
+	chatText = "REVISI"
+	vn("yg galaaak dkit napa", "ciri REVISI")
+	chatText = "Jam sembilan."
+	if got := textOfReply(t, r.sayFrom(text("sekarang jam berapa"), true)); got != chatText {
+		t.Fatal(got)
+	}
+	if got := textOfReply(t, r.sayFrom(text("lebih enak kopi apa teh"), true)); got != chatText {
+		t.Fatal(got)
+	}
+
 	// Menu pemilik memuat suaranya, satu baris pendek. Menu orang lain tidak.
 	mine := r.menuFor(&request{info: r.info(true)})
 	if !strings.Contains(mine, "```!vn1``` Aku keren") || !strings.Contains(mine, "```!vn2``` suara 2") {

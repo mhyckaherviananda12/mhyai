@@ -35,6 +35,9 @@ type memory struct {
 	DocTitle string `json:"docTitle,omitempty"`
 	DocAt    int64  `json:"docAt,omitempty"`
 	DocTurns int    `json:"docTurns,omitempty"`
+
+	// Pesan suara terakhir, supaya bisa diulang atau diubah lewat obrolan.
+	Say *speech `json:"say,omitempty"`
 }
 
 func (b *bot) memoryPath(key string) string {

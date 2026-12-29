@@ -87,6 +87,7 @@ type voiceRequest struct {
 	style   string
 	text    string
 	compose bool // isi VN disusun AI dulu
+	own     int  // nomor suara tiruan
 }
 
 var voiceStyles = map[string]string{

@@ -169,6 +169,7 @@ func (b *bot) sayBack(ctx context.Context, r *request, question, answer, sources
 		_ = b.wa.SendChatPresence(context.Background(), r.info.Chat, types.ChatPresencePaused, types.ChatPresenceMediaAudio)
 		if err == nil {
 			b.remember(r.key(), r.info.PushName, question, answer)
+			b.keepSpeech(r.key(), speech{Text: spoken, Male: male})
 			if sources != "" {
 				return b.reply(ctx, r, sources)
 			}
@@ -210,6 +211,16 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		m = media{}
 	}
 	change := q
+	// Pesan suara terakhir bisa diulang, diganti suaranya, atau diubah isinya.
+	said, saidLast, hasSaid := b.lastSpeech(r.key())
+	if hasSaid && r.own.empty() && m.audio != nil && r.quotesUs {
+		m, saidLast = media{}, true
+	}
+	if hasSaid && m.empty() {
+		if done, err := b.changeSpeech(ctx, r, said, saidLast, q); done {
+			return err
+		}
+	}
 	if doc != "" && m.empty() {
 		s := q
 		skip(&s, reFiller)
@@ -256,6 +267,11 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		} else {
 			prompt += "\n\nTanggapi isi pesan suara itu."
 		}
+		if hasSaid && r.own.audio != nil && q == "" {
+			if done, err := b.changeSpeech(ctx, r, said, saidLast, strings.TrimRight(heard, " .")); done {
+				return err
+			}
+		}
 		if s := heard; doc != "" && fresh && q == "" {
 			skip(&s, reFiller)
 			if _, yes := take(&s, reRevise); yes {
@@ -296,7 +312,11 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if r.quoteText == "" && reNeedsSearch.MatchString(q) {
 		search = q
 	}
-	if doc != "" {
+	if saidLast {
+		doc = ""
+		system += " Kamu baru saja mengirim pesan suara berisi ucapan berikut. Bila pesan terakhir penanya, walaupun salah ketik, meminta ucapan itu diubah " +
+			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + ". Selain itu jawab seperti biasa.\n\n" + said.Text
+	} else if doc != "" {
 		system += " Kamu sudah mengirim dokumen PDF berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
 			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
 			". Selain itu jawab seperti biasa dan jangan menulis ulang dokumennya.\n\n" + clip(doc, 5000)
@@ -305,7 +325,10 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if err != nil {
 		return err
 	}
-	if doc != "" && strings.HasPrefix(strings.ToUpper(strings.TrimLeft(a, " *\"'\n")), reviseWord) {
+	if (saidLast || doc != "") && strings.HasPrefix(strings.ToUpper(strings.TrimLeft(a, " *\"'\n")), reviseWord) {
+		if saidLast {
+			return b.retell(ctx, r, said, change)
+		}
 		return b.revise(ctx, r, doc, change)
 	}
 	b.remember(r.key(), r.info.PushName, q, a)
@@ -387,6 +410,10 @@ func (b *bot) summarize(ctx context.Context, r *request) error {
 func (b *bot) voice(ctx context.Context, r *request) error {
 	v := parseVoice(r.args)
 	v.compose = v.compose || r.compose
+	return b.plainVoice(ctx, r, v)
+}
+
+func (b *bot) plainVoice(ctx context.Context, r *request, v voiceRequest) error {
 	return b.speakRequest(ctx, r, v, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi",
 		func(ctx context.Context, text string) ([]byte, int, error) { return speak(ctx, text, v.male, v.style) })
 }
@@ -400,10 +427,10 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	if _, ok := findVoice(b.dir, n); !ok {
 		return b.reply(ctx, r, "Belum ada suara nomor "+strconv.Itoa(n)+". Tambahkan dulu di aplikasi MhyAi.")
 	}
-	v := voiceRequest{text: strings.TrimSpace(r.args), compose: r.compose || wantsCompose(r.args)}
+	v := voiceRequest{text: strings.TrimSpace(r.args), own: n, compose: r.compose || !r.ready && wantsCompose(r.args)}
 	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
 		func(ctx context.Context, text string) ([]byte, int, error) {
-			if v.compose {
+			if v.compose || r.ready {
 				text = sayable(text)
 			} else {
 				text = punctuate(ctx, text)
@@ -451,7 +478,7 @@ func (b *bot) composeSpeech(ctx context.Context, r *request, ask string) (string
 	if err != nil {
 		return "", err
 	}
-	a = strings.NewReplacer("*", "", "_", " ", "#", "", "`", "").Replace(a)
+	a = plainSpeech(a)
 	b.remember(r.key(), r.info.PushName, q, a)
 	return a, nil
 }
@@ -482,7 +509,11 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 		logs.add("VN gagal, " + err.Error())
 		return b.reply(ctx, r, explain(err)+"\n\nIni versi teksnya.\n"+text)
 	}
-	return b.sendVoice(ctx, r, pcm, rate)
+	if err := b.sendVoice(ctx, r, pcm, rate); err != nil {
+		return err
+	}
+	b.keepSpeech(r.key(), speech{Text: text, Own: v.own, Male: v.male, Style: v.style})
+	return nil
 }
 
 func (b *bot) draw(ctx context.Context, r *request) error {

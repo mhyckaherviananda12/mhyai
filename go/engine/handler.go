@@ -122,6 +122,8 @@ type request struct {
 	quoted    media
 	quoteText string
 	compose   bool // isi pesan suaranya disusun AI
+	ready     bool // teksnya sudah siap dibacakan apa adanya
+	quotesUs  bool // membalas pesan buatan bot
 	expiry    uint32
 }
 
@@ -245,6 +247,9 @@ func (b *bot) handle(evt *events.Message) {
 	if q := unwrap(ci.GetQuotedMessage()); q != nil && !viewOnce(q) {
 		req.quoted = mediaOf(q)
 		req.quoteText = textOf(q)
+		b.mu.Lock()
+		req.quotesUs = b.sent[ci.GetStanzaID()]
+		b.mu.Unlock()
 	}
 	cmd, args, called := parseCall(textOf(msg), mentioned, []string{pn.User, lid.User})
 	key := req.key()
@@ -272,19 +277,25 @@ func (b *bot) handle(evt *events.Message) {
 		b.extend(key)
 	}
 	// Kalimat biasa seperti "buat stiker ini" diteruskan ke perintahnya.
-	speech, own, male, spoken := "", 0, false, false
+	ask, own, male, spoken := "", 0, false, false
+	again := false // "ganti suara cowok" tentang pesan suara terakhir, diurus di ask
 	if cmd == "ai" {
-		speech, own, male, spoken = voiceAsk(args)
+		if _, _, again = switchVoice(args); again {
+			_, _, again = b.lastSpeech(key)
+		}
+	}
+	if cmd == "ai" && !again {
+		ask, own, male, spoken = voiceAsk(args)
 	}
 	if spoken {
-		c, a, ok := intent(speech, req.source(), b.now())
+		c, a, ok := intent(ask, req.source(), b.now())
 		switch {
 		case ok && c == "vn": // "vn halo semua pake suara vn1", isinya dibacakan apa adanya
 			cmd, args = c, parseVoice(a).text
 		case ok:
 			cmd, args, spoken = c, a, false
 		default:
-			cmd, args, req.compose = "vn", speech, true
+			cmd, args, req.compose = "vn", ask, true
 		}
 		if spoken && own > 0 {
 			cmd = "vn" + strconv.Itoa(own)
@@ -293,7 +304,7 @@ func (b *bot) handle(evt *events.Message) {
 		} else if spoken {
 			args = "cewe " + args
 		}
-	} else if cmd == "ai" {
+	} else if cmd == "ai" && !again {
 		if c, a, ok := intent(args, req.source(), b.now()); ok {
 			cmd, args = c, a
 		}
