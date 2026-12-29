@@ -60,17 +60,20 @@ final class WordPieces {
         }
     }
 
-    /** Hanya huruf a sampai z, koma, titik, dan tanda tanya yang dikenal modelnya. */
+    /**
+     * Hanya huruf a sampai z, koma, titik, dan tanda tanya yang dikenal modelnya. Tanda seru dibiarkan dulu
+     * sebagai penanda kalimat bersemangat, lalu menjadi titik saat dibacakan.
+     */
     static String plain(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKD).toLowerCase(java.util.Locale.ROOT).replaceAll("\\p{M}+", "")
-                .replaceAll("['\u2019]", "").replaceAll("[!;\n]+", ".").replace(':', ',')
-                .replaceAll("[^a-z,.?~]+", " ").replaceAll(" +([,.?])", "$1").replaceAll("(~+)([,.?]+)", "$2$1").replaceAll("([,.?])[,.?]+", "$1")
-                .replaceAll("([,.?])(?=[a-z])", "$1 ").replaceAll("^[ ,.?]+", "").trim();
+                .replaceAll("['\u2019]", "").replaceAll("[;\n]+", ".").replace(':', ',')
+                .replaceAll("[^a-z,.?!~]+", " ").replaceAll(" +([,.?!])", "$1").replaceAll("(~+)([,.?!]+)", "$2$1").replaceAll("[,.!]*\\?[,.?!]*", "?")
+                .replaceAll("([,.?!])[,.?!]+", "$1").replaceAll("([,.?!])(?=[a-z])", "$1 ").replaceAll("^[ ,.?!]+", "").trim();
     }
 
     long[] encode(String plain) {
         List<String> parts = new ArrayList<>();
-        for (char c : (GAP + plain.replace(' ', GAP)).toCharArray()) parts.add(String.valueOf(c));
+        for (char c : (GAP + plain.replace('!', '.').replace(' ', GAP)).toCharArray()) parts.add(String.valueOf(c));
         while (true) {
             int at = -1;
             float best = Float.NEGATIVE_INFINITY;
@@ -97,7 +100,7 @@ final class WordPieces {
     List<String> chunks(String plain, int max) {
         // Tanda ~ berarti bunyi akhir kata itu dipanjangkan, jadi potongannya harus berakhir di situ.
         List<String> all = new ArrayList<>();
-        for (String piece : plain.split("(?<=~)[ ,.?]+")) {
+        for (String piece : plain.split("(?<=~)[ ,.?!]+")) {
             List<String> some = sentences(piece.replace("~", ""), max);
             if (some.isEmpty()) continue;
             int last = some.size() - 1;
@@ -110,13 +113,13 @@ final class WordPieces {
     private List<String> sentences(String plain, int max) {
         List<String> out = new ArrayList<>();
         String wait = "";
-        for (String sentence : plain.split("(?<=[.?]) ")) {
+        for (String sentence : plain.split("(?<=[.?!]) ")) {
             String now = wait.isEmpty() ? sentence : wait + " " + sentence;
             wait = "";
             if (now.split(" ").length < 4) { wait = now; continue; }
             List<String> parts = fit(now, max);
             // Akhiran koma menandai potongan di tengah kalimat, dipakai untuk jeda yang lebih pendek.
-            for (int i = 0; i < parts.size(); i++) out.add(i + 1 < parts.size() ? parts.get(i).replaceAll("[,.?]*$", ",") : parts.get(i));
+            for (int i = 0; i < parts.size(); i++) out.add(i + 1 < parts.size() ? parts.get(i).replaceFirst("[,.?!]*$", ",") : parts.get(i));
         }
         if (!wait.isEmpty()) {
             if (out.isEmpty()) out.add(wait);
@@ -128,7 +131,7 @@ final class WordPieces {
     /** Teks yang dibacakan untuk satu potongan. */
     static String closed(String marked) {
         String chunk = marked.replace("~", "");
-        return chunk.endsWith("?") ? chunk : chunk.replaceAll("[,.]*$", ".");
+        return chunk.endsWith("?") ? chunk : chunk.replaceFirst("[,.!]*$", ".");
     }
 
     private List<String> fit(String s, int max) {

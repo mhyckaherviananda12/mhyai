@@ -87,7 +87,7 @@
       <button class="primary wide" id="addVoice" disabled>Tambah suara</button>
       <p class="hint" id="voiceMsg" role="status"></p>
     </div>
-    <p class="note">Suaranya dibuat dan disimpan di HP ini, rekamannya tidak disimpan. Perintah !vn1 cuma bisa dipakai dari akun WhatsApp bot.</p>
+    <p class="note">Suaranya dibuat dan disimpan di HP ini, rekamannya tidak disimpan. Perintah !vn1 cuma bisa dipakai dari akun WhatsApp bot dan nomor di daftar privat (lihat Pengaturan).</p>
   </section>
 
   <section id="tabKey" class="tab page" hidden>
@@ -129,12 +129,12 @@
         <button id="modePrivate" role="tab" aria-selected="false">Privat</button>
       </div>
       <p class="hint" id="modeNote"></p>
-      <div id="ownerBox" hidden>
+      <div id="ownerBox">
         <ul id="ownerList"></ul>
-        <label for="owner">Tambah nomor yang boleh pakai</label>
+        <label for="owner">Tambah nomor ke daftar privat</label>
         <input id="owner" type="tel" inputmode="tel" autocomplete="off" placeholder="0812 3456 7890">
         <button class="soft wide" id="saveOwner">Tambah nomor</button>
-        <p class="hint">Jumlahnya bebas. Kalau bot memakai nomor lain, masukkan nomor utamamu juga.</p>
+        <p class="hint">Jumlahnya bebas. Nomor di daftar juga boleh memakai suara buatanmu, seperti !vn1. Kalau bot memakai nomor lain, masukkan nomor utamamu juga.</p>
       </div>
     </div>
     <div class="group">

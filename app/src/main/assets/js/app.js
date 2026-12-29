@@ -140,8 +140,7 @@
     $('modePrivate').classList.toggle('on', priv);
     $('modePublic').setAttribute('aria-selected', String(!priv));
     $('modePrivate').setAttribute('aria-selected', String(priv));
-    $('modeNote').textContent = priv ? 'Cuma kamu dan nomor di daftar yang dijawab. Yang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab.';
-    $('ownerBox').hidden = !priv;
+    $('modeNote').textContent = priv ? 'Cuma kamu dan nomor di daftar yang dijawab. Yang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab. Suara buatanmu tetap khusus kamu dan nomor di daftar.';
   }
 
   function saveAccess(change, message) {

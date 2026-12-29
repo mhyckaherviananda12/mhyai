@@ -155,20 +155,28 @@ func (b *bot) sendVoice(ctx context.Context, r *request, pcm []byte, rate int) e
 }
 
 func (b *bot) sendSticker(ctx context.Context, r *request, webp []byte) error {
-	data, animated, err := tagSticker(webp)
+	m, err := b.stickerMessage(ctx, r, webp)
 	if err != nil {
 		return err
+	}
+	return b.send(ctx, r.info.Chat, &waE2E.Message{StickerMessage: m})
+}
+
+func (b *bot) stickerMessage(ctx context.Context, r *request, webp []byte) (*waE2E.StickerMessage, error) {
+	data, animated, err := tagSticker(webp)
+	if err != nil {
+		return nil, err
 	}
 	up, err := b.upload(ctx, data, whatsmeow.MediaImage)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return b.send(ctx, r.info.Chat, &waE2E.Message{StickerMessage: &waE2E.StickerMessage{
+	return &waE2E.StickerMessage{
 		URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
 		FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(uint64(len(data))),
 		Mimetype: proto.String("image/webp"), Width: proto.Uint32(512), Height: proto.Uint32(512),
 		IsAnimated: proto.Bool(animated), ContextInfo: quoteInfo(r),
-	}})
+	}, nil
 }
 
 func (b *bot) sendPDF(ctx context.Context, r *request, data []byte, pages int, name string) error {

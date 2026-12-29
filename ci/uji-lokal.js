@@ -106,7 +106,7 @@ module.exports = async (page, catat, out) => {
   await tekan('#navBot'); await wait(200);
   await tekan('#navSet'); await wait(300);
   await page.screenshot({ path: `${out}/hp-atur.png`, fullPage: true });
-  cek('mode awal publik', await sembunyi('#ownerBox') && (await text('#modeNote')).startsWith('Semua orang'));
+  cek('mode awal publik, daftar nomor tetap bisa diisi', !(await sembunyi('#ownerBox')) && (await text('#modeNote')).startsWith('Semua orang'));
   await tekan('#modePrivate'); await wait(200);
   cek('mode privat tersimpan', !(await sembunyi('#ownerBox')) && await page.evaluate(() => JSON.parse(window.Android.getConfig()).private === true));
   const owner = () => page.evaluate(() => JSON.parse(window.Android.getConfig()).owner || '');

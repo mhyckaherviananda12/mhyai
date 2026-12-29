@@ -71,9 +71,38 @@ final class VoicePart {
         }
         // Sisakan pinggirnya, supaya awal dan akhir bunyinya tetap alami.
         int s = from + (begin + (end - begin) * (hum ? 50 : 35) / 100) * w, e = from + (end - 2) * w;
-        int frame = rate * 3 / 100 / 2 * 2, hop = frame / 2, reach = rate / 125, add = (int) (extra * rate) / hop * hop;
+        return warp(s, e, rate, (int) (extra * rate));
+    }
+
+    /** Ucapan yang sama dengan nada yang lebih hidup. */
+    VoicePart lively(int rate) {
+        float[] made = VoicePace.lively(speech(), rate);
+        int moved = made.length - spoken;
+        if (moved == 0) return this;
+        // Tepi ucapannya nyaris sunyi, jadi cukup dilebur 5 milidetik ke suara aslinya.
+        int mix = Math.min(rate / 200, spoken / 4);
+        float[] all = new float[a.length + moved];
+        System.arraycopy(a, 0, all, 0, from);
+        System.arraycopy(made, 0, all, from, made.length);
+        System.arraycopy(a, to, all, to + moved, a.length - to);
+        for (int i = 0; i < mix && to - 1 - i >= 0; i++) {
+            float g = (i + 0.5f) / mix;
+            all[to + moved - 1 - i] = all[to + moved - 1 - i] * g + a[to - 1 - i] * (1 - g);
+        }
+        return new VoicePart(all, start, from, to + moved, stop + moved);
+    }
+
+    /** Ubah lama seluruh ucapan sebanyak times kali. Nadanya tetap, dan sunyi di pinggirnya tidak ikut berubah. */
+    VoicePart pace(int rate, double times) {
+        int e = Math.min(to, a.length - rate / 20);
+        return times == 1 || e - from < rate / 5 ? this : warp(from, e, rate, (int) ((times - 1) * (e - from)));
+    }
+
+    /** Ulur atau ringkas bagian s sampai e sebanyak extra sampel dengan WSOLA. */
+    private VoicePart warp(int s, int e, int rate, int extra) {
+        int frame = rate * 3 / 100 / 2 * 2, hop = frame / 2, reach = rate / 125, add = extra / hop * hop;
         int length = e - s, steps = (length + add) / hop;
-        if (length < frame || e + frame + 2 * reach > a.length) return this;
+        if (length < frame || steps < 2 || e + frame + 2 * reach > a.length) return this;
         float[] out = new float[(steps + 2) * hop];
         int last = s;
         for (int k = 0; k <= steps; k++) {

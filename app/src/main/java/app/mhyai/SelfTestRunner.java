@@ -28,6 +28,7 @@ final class SelfTestRunner {
             o.put("suara", clips(c));
             o.put("tiru", clone(c, out));
             o.put("simpan", keep(c, tools));
+            o.put("bunyi", sound(c, tools));
             return o.toString();
         } catch (Throwable e) {
             return "{\"galat\":" + JSONObject.quote(String.valueOf(e)) + "}";
@@ -75,6 +76,23 @@ final class SelfTestRunner {
             return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
+        }
+    }
+
+    /** Suara video untuk stiker bersuara. Video tanpa suara harus menghasilkan kosong. */
+    private static String sound(Context c, MediaTools tools) {
+        try {
+            double[] len = new double[2];
+            String[] names = {"uji-bunyi.mp4", "uji-diam.mp4"};
+            for (int i = 0; i < 2; i++) {
+                File f = new File(c.getCacheDir(), names[i]);
+                try (InputStream in = c.getAssets().open(names[i]); OutputStream o = new FileOutputStream(f)) { o.write(MediaTools.readAll(in)); }
+                byte[] wav = tools.videoSound(f.getAbsolutePath());
+                len[i] = wav.length == 0 ? 0 : AudioClip.seconds(wav);
+            }
+            return (Math.abs(len[0] - 3) < 0.3 && len[1] == 0 ? "ok " : "salah ") + String.format(java.util.Locale.US, "bersuara %.1f, diam %.1f", len[0], len[1]);
+        } catch (Throwable e) {
+            return "galat " + e;
         }
     }
 

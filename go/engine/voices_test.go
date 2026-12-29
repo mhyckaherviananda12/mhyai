@@ -2,10 +2,15 @@ package engine
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 func wavOf(seconds int) []byte {
@@ -58,6 +63,40 @@ func TestSuaraTiruan(t *testing.T) {
 	}
 	if list := Voices(r.dir); strings.Contains(list, "tone") || !strings.Contains(list, `"name":"suara 2"`) {
 		t.Fatal(list)
+	}
+
+	// Nomor yang didaftarkan boleh memakai di mode publik maupun privat, tetapi tidak boleh mengganti namanya.
+	friend := r.info(false)
+	friend.Sender = types.NewJID("6281299990000", types.DefaultUserServer)
+	friend.Chat = friend.Sender
+	asFriend := func(s string) []*waE2E.Message {
+		r.seq++
+		r.wa.sent = nil
+		info := friend
+		info.ID, info.Timestamp = fmt.Sprintf("FRIEND%d", r.seq), r.now()
+		r.handle(&events.Message{Message: text(s), Info: info})
+		return r.wa.sent
+	}
+	for _, mode := range []string{"false", "true"} {
+		_ = Configure(`{"groqKey":"g","geminiKey":"m","private":` + mode + `,"owner":"0811 1111 1111,0812 9999 0000"}`)
+		h.calls = nil
+		out := asFriend("!vn1 halo semua")
+		if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 {
+			t.Fatal(mode, out, h.calls)
+		}
+		if got := textOfReply(t, asFriend("!vn1 kasih nama vnbajakan")); !strings.Contains(got, "pemilik") {
+			t.Fatal(got)
+		}
+		if menu := r.menuFor(&request{info: friend}); !strings.Contains(menu, "!vnakukeren") {
+			t.Fatal(menu)
+		}
+	}
+	_ = Configure(`{"groqKey":"g","geminiKey":"m","owner":"0811 1111 1111"}`)
+	if menu := r.menuFor(&request{info: friend}); strings.Contains(menu, "!vnakukeren") {
+		t.Fatal(menu)
+	}
+	if got := textOfReply(t, asFriend("!vn1 halo")); !strings.Contains(got, "pemilik") {
+		t.Fatal(got)
 	}
 
 	// Pemilik bisa memakai, orang lain tidak.

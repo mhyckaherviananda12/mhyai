@@ -9,9 +9,10 @@ Kemampuan lain
 - `!cari` dan pertanyaan tentang hal terbaru dijawab memakai umpan berita Bing dan Wikipedia, lengkap dengan tautan sumber
 - Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
+- Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
 
-Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri.
+Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju dan nadanya menyesuaikan isi kalimat.
 
 Model suaranya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 

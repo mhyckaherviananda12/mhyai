@@ -71,6 +71,7 @@ type fakeHost struct {
 	calls  []string
 	frames []byte
 	menu   []byte
+	sound  []byte
 }
 
 func (h *fakeHost) Event(string, string)                 {}
@@ -92,6 +93,7 @@ func (h *fakeHost) VideoFrames(p string, _ int) ([]byte, error) {
 	}
 	return h.frames, nil
 }
+func (h *fakeHost) VideoSound(string) ([]byte, error)        { return h.sound, nil }
 func (h *fakeHost) StickerToPng([]byte) ([]byte, error)      { return []byte("\x89PNG...."), nil }
 func (h *fakeHost) Thumbnail([]byte) ([]byte, error)         { return []byte{0xff, 0xd8}, nil }
 func (h *fakeHost) MenuImage() ([]byte, error)               { return h.menu, nil }

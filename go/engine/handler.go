@@ -193,12 +193,17 @@ func viewOnce(m *waE2E.Message) bool {
 // allowed memutuskan apakah pengirim dilayani. Di mode privat hanya akun yang ditautkan
 // sendiri dan nomor yang didaftarkan di aplikasi, berapa pun jumlahnya.
 func (b *bot) allowed(info types.MessageInfo) bool {
-	c := cfg()
-	if !c.Private || info.IsFromMe {
+	return !cfg().Private || b.member(info)
+}
+
+// member menandai akun bot sendiri dan nomor yang didaftarkan di aplikasi, di mode apa pun.
+// Hanya mereka yang boleh memakai suara tiruan.
+func (b *bot) member(info types.MessageInfo) bool {
+	if info.IsFromMe {
 		return true
 	}
 	listed := map[string]bool{}
-	for _, s := range strings.FieldsFunc(c.Owner, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+	for _, s := range strings.FieldsFunc(cfg().Owner, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
 		if n, err := normalizePhone(s); err == nil {
 			listed[n] = true
 		}

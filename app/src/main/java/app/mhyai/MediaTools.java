@@ -344,6 +344,19 @@ public class MediaTools implements Host {
         }
     }
 
+    /** Suara video sebagai WAV, atau kosong bila videonya tidak bersuara. */
+    @Override
+    public byte[] videoSound(String path) throws Exception {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(path);
+            if (!"yes".equals(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))) return new byte[0];
+        } finally {
+            r.release();
+        }
+        return AudioClip.toWav(context, Uri.fromFile(new File(path)), 7);
+    }
+
     private static void writeLe(OutputStream o, int v) throws IOException {
         o.write(v);
         o.write(v >> 8);

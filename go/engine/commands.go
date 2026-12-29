@@ -37,7 +37,7 @@ const menuText = "*MhyAi*\n" +
 	"> ```!teks``` stiker tulisan\n" +
 	"> ```!bulat``` stiker bundar\n" +
 	"> ```!nobg``` hapus latar\n" +
-	"> ```!sgif``` stiker gerak\n" +
+	"> ```!sgif``` stiker bersuara\n" +
 	"> ```!foto``` stiker ke foto\n" +
 	"\n" +
 	"*Alat*\n" +
@@ -99,9 +99,9 @@ func (b *bot) menu(ctx context.Context, r *request) error {
 	return nil
 }
 
-// menuFor menambahkan baris suara tiruan ke menu, hanya untuk pemilik bot.
+// menuFor menambahkan baris suara tiruan ke menu, hanya untuk yang boleh memakainya.
 func (b *bot) menuFor(r *request) string {
-	if !r.info.IsFromMe {
+	if !b.member(r.info) {
 		return menuText
 	}
 	voiceMu.Lock()
@@ -422,15 +422,18 @@ func (b *bot) plainVoice(ctx context.Context, r *request, v voiceRequest) error 
 }
 
 // ownVoice menjalankan !vn1 dan seterusnya. Suara tiruan hanya boleh dipakai dari akun bot
-// sendiri, supaya orang lain tidak bisa membuat VN dengan suara pemiliknya.
+// sendiri dan nomor yang didaftarkan pemiliknya di aplikasi.
 func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
-	if !r.info.IsFromMe {
-		return b.reply(ctx, r, "Suara itu cuma bisa dipakai pemilik bot.")
+	if !b.member(r.info) {
+		return b.reply(ctx, r, "Suara itu cuma bisa dipakai pemilik bot dan nomor yang dia daftarkan.")
 	}
 	if _, ok := findVoice(b.dir, n); !ok {
 		return b.reply(ctx, r, "Belum ada suara nomor "+strconv.Itoa(n)+". Tambahkan dulu di aplikasi MhyAi.")
 	}
 	if m := reRename.FindStringSubmatch(strings.TrimSpace(r.args)); m != nil && !r.ready {
+		if !r.info.IsFromMe {
+			return b.reply(ctx, r, "Nama suara cuma bisa diganti pemilik bot.")
+		}
 		if err := RenameVoice(b.dir, n, m[1]); err != nil {
 			return b.reply(ctx, r, explain(err))
 		}
@@ -455,7 +458,7 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 const speechPrompt = "Kamu menulis ucapan yang langsung diucapkan sebagai pesan suara WhatsApp berbahasa Indonesia santai. " +
 	"Tulis ucapannya saja, tanpa pembuka seperti \"ini naskahnya\". Kalau permintaannya ditujukan untuk orang yang pesannya dibalas, misalnya dia atau orang ini, " +
 	"bicaralah langsung kepada orang itu dan tanggapi isi pesannya. Kalau diminta menyampaikan sesuatu, sampaikan itu. Kalau berupa pertanyaan, jawab. " +
-	"Maksimal 70 kata, kalimat pendek dengan tanda baca lengkap, angka ditulis dengan kata, tanpa format, emoji, daftar, atau tautan. " +
+	"Maksimal 70 kata, kalimat pendek dengan tanda baca lengkap sesuai emosinya, angka ditulis dengan kata, tanpa format, emoji, daftar, atau tautan. " +
 	"Bercanda dan menegur boleh, tetapi tanpa ancaman, makian, atau hinaan fisik, suku, dan agama."
 
 // composeSpeech menyusun isi pesan suara dari permintaan, obrolan sebelumnya, dan pesan yang dibalas.
@@ -562,6 +565,23 @@ func memeText(args string) (string, string) {
 	return strings.TrimSpace(top), strings.TrimSpace(bottom)
 }
 
+// reMute mengenali permintaan stiker video tanpa suara, misalnya "!s bisu".
+var reMute = regexp.MustCompile(`(?i)\b(?:bisu|senyap|(?:tanpa|gak pake|ga pake|jangan pake|hapus) (?:suara|audio))\b`)
+
+// videoSound mengambil suara video sepanjang gerak stikernya. Kosong bila videonya tidak bersuara.
+func (b *bot) videoSound(path string, packed []byte) []byte {
+	wav, err := b.host.VideoSound(path)
+	if err != nil {
+		logs.add("Suara video tidak terbaca, " + err.Error())
+		return nil
+	}
+	pcm, rate, err := parseAudio("", wav)
+	if len(wav) == 0 || err != nil || rate != 24000 {
+		return nil
+	}
+	return trimSound(pcm, rate, movieLength(packed))
+}
+
 func (b *bot) sticker(ctx context.Context, r *request) error {
 	m := r.source()
 	video := m.video
@@ -587,7 +607,10 @@ func (b *bot) sticker(ctx context.Context, r *request) error {
 		if err != nil {
 			return err
 		}
-		return b.sendSticker(ctx, r, webp)
+		if video.GetGifPlayback() || reMute.MatchString(r.args) {
+			return b.sendSticker(ctx, r, webp)
+		}
+		return b.sendSoundSticker(ctx, r, webp, b.videoSound(path, packed))
 	case r.cmd == "sgif":
 		return b.reply(ctx, r, "Kirim video atau GIF dengan keterangan !sgif, atau balas videonya.")
 	}

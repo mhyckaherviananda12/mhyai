@@ -27,6 +27,8 @@ type Host interface {
 	TextSticker(text string) ([]byte, error)
 	RemoveBackground(image []byte) ([]byte, error)
 	VideoFrames(path string, maxBytes int) ([]byte, error)
+	// VideoSound mengembalikan suara video sebagai WAV 24 kHz mono, atau kosong bila tidak ada.
+	VideoSound(path string) ([]byte, error)
 	StickerToPng(webp []byte) ([]byte, error)
 	Thumbnail(image []byte) ([]byte, error)
 	MenuImage() ([]byte, error)

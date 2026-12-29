@@ -39,7 +39,7 @@ final class VoiceLab {
     static final double SAME = 0.55;
     static final int RATE = AudioClip.RATE;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
-    private static final float TEMPERATURE = 0.3f, END = -6f;
+    private static final float TEMPERATURE = 0.5f, END = -6f;
     /** Langkah tambahan sesudah tanda selesai, karena ekor kata terakhir masih berbunyi. */
     private static final int TAIL = 10;
     /** Detik per huruf paling cepat yang masih wajar. */
@@ -226,7 +226,7 @@ final class VoiceLab {
                 Random random = new Random();
                 for (int k = 0; k < chunks.size(); k++) {
                     String chunk = chunks.get(k);
-                    // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang paling mirip.
+                    // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang mirip, lajunya pas, dan nadanya hidup.
                     // Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
                     double least = chunk.length() * SHORTEST;
                     long[] ids = words.encode(WordPieces.closed(chunk));
@@ -245,14 +245,20 @@ final class VoiceLab {
                     VoicePart best = made.get(0);
                     double score = -9;
                     for (VoicePart p : made) {
-                        double s = p.spoken < RATE / 4 ? -5 : VoiceDsp.cosine(who, person(m, p.speech()));
+                        double s = p.spoken < RATE / 4 ? -5 : VoicePace.score(VoiceDsp.cosine(who, person(m, p.speech())), p.speech(), RATE, chunk);
                         if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
                         if (s > score) { score = s; best = p; }
                     }
+                    if (best.spoken >= RATE / 4) {
+                        best = best.lively(RATE);
+                        best = best.pace(RATE, VoicePace.longer(best.speech(), RATE, chunk));
+                    }
                     int longer = chunk.length() - chunk.replace("~", "").length();
-                    parts.add(longer == 0 ? best : best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?]?~+")));
-                    boolean whole = chunk.replace("~", "").matches(".*[.?]");
+                    parts.add(longer == 0 ? best : best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?!]?~+")));
+                    boolean whole = chunk.replace("~", "").matches(".*[.?!]");
                     pause[k] = k + 1 == chunks.size() ? 0.3 : longer > 0 ? (whole ? 0.42 : 0.15) : chunk.endsWith(",") ? 0.2 : 0.42;
+                    // Kalimat sendu jedanya lebih panjang, kalimat bersemangat lebih rapat.
+                    if (k + 1 < chunks.size() && !chunk.endsWith(",")) pause[k] *= 5.4 / VoicePace.target(chunk);
                 }
             } finally {
                 closeAll(blank);
