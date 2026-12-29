@@ -1,35 +1,27 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"unicode"
 )
 
 // Suara tiruan milik pemilik bot, dipanggil dengan !vn1, !vn2, dan seterusnya. Yang
-// disimpan di HP hanya nomor, nama, dan ciri suaranya. Rekamannya tidak disimpan. Pemilik
-// suara harus membaca naskah persetujuan, dan suaranya dicocokkan dengan rekaman contoh.
+// disimpan di HP hanya nomor, nama, dan ciri suaranya. Rekamannya tidak disimpan.
 type myVoice struct {
 	N    int    `json:"n"`
 	Name string `json:"name"`
 }
 
-const (
-	maxVoices   = 20
-	consentText = "Saya pemilik suara ini dan saya setuju suara saya ditiru di aplikasi MhyAi."
-)
+const maxVoices = 20
 
 var (
 	voiceMu     sync.Mutex
-	errNoKeyVN  = userError("Isi dulu kunci Groq atau Gemini, untuk mengecek rekaman persetujuan.")
 	errNoVoice  = userError("Suara itu sudah tidak ada.")
 	errTooShort = userError("Contoh suaranya kurang dari 10 detik.")
 )
@@ -100,52 +92,6 @@ func wavSeconds(data []byte) float64 {
 	return float64(len(pcm)) / 2 / float64(rate)
 }
 
-// firstScript berlaku sejak sebelum naskah lama disimpan, dan sudah dibacakan pemilik suaranya.
-const firstScript = consentText + " Guru saya membawa delapan piring hitam di dapur. Paman saya membawa delapan piring hijau di sekolah."
-
-func oldScripts(dir string) []string {
-	data, _ := os.ReadFile(filepath.Join(dir, "naskah-lama.txt"))
-	return append(strings.Split(strings.TrimSpace(string(data)), "\n"), firstScript)
-}
-
-// keepScript menyimpan naskah lama, supaya orang yang sudah merekam tidak perlu merekam ulang.
-func keepScript(dir, script string) {
-	list := []string{script}
-	for _, s := range oldScripts(dir) {
-		if s != "" && s != script && s != firstScript && len(list) < 50 {
-			list = append(list, s)
-		}
-	}
-	_ = os.WriteFile(filepath.Join(dir, "naskah-lama.txt"), []byte(strings.Join(list, "\n")), 0o600)
-}
-
-// Script mengembalikan naskah persetujuan yang sedang berlaku. Kalimat acaknya membuktikan
-// rekaman persetujuan memang dibuat untuk suara ini, bukan potongan dari tempat lain.
-func Script(dir string, fresh bool) string {
-	voiceMu.Lock()
-	defer voiceMu.Unlock()
-	path := filepath.Join(dir, "naskah.txt")
-	if data, err := os.ReadFile(path); err == nil && len(data) > 0 {
-		if !fresh {
-			return string(data)
-		}
-		keepScript(dir, string(data))
-	}
-	pick := func(list string) string {
-		words := strings.Split(list, "|")
-		return words[rand.IntN(len(words))]
-	}
-	text := consentText
-	for range 2 {
-		text += " " + pick("Kakak|Paman|Tetangga|Guru|Adik|Sepupu") + " saya " + pick("membawa|membeli|menyimpan|mencari|mencuci|menjual") + " " +
-			pick("tiga|empat|lima|tujuh|delapan|sembilan") + " " + pick("payung|sepatu|mangga|kursi|topi|piring|semangka|bantal") + " " +
-			pick("merah|kuning|hijau|putih|hitam|cokelat") + " di " + pick("pasar|sekolah|stasiun|dapur|lapangan|terminal|kebun") + "."
-	}
-	_ = os.MkdirAll(dir, 0o700)
-	_ = os.WriteFile(path, []byte(text), 0o600)
-	return text
-}
-
 var numberWords = strings.NewReplacer("3", "tiga", "4", "empat", "5", "lima", "7", "tujuh", "8", "delapan", "9", "sembilan")
 
 func plainWords(s string) []string {
@@ -174,47 +120,13 @@ func heardShare(want, heard string) float64 {
 	return float64(row[len(b)]) / float64(len(a))
 }
 
-// checkScript memastikan persetujuan dan kalimat acaknya sama-sama dibaca.
-func checkScript(script, heard string) error {
-	random := strings.TrimPrefix(script, consentText)
-	if heardShare(consentText, heard) < 0.75 {
-		return userError("Kalimat persetujuannya tidak terdengar lengkap. Yang terdengar, " + clip(heard, 200))
-	}
-	if heardShare(random, heard) < 0.75 {
-		return userError("Kalimat acaknya tidak cocok dengan naskah yang tampil. Yang terdengar, " + clip(heard, 200))
-	}
-	return nil
-}
-
-// AddVoice memeriksa persetujuan lalu menyimpan ciri suaranya di HP. Kedua rekaman berupa WAV
-// 24 kHz mono dan tidak disimpan. Host menolak bila pembicara keduanya berbeda.
-func AddVoice(dir, name string, sample, consent []byte, host Host) (int, error) {
-	if c := cfg(); c.GroqKey == "" && c.GeminiKey == "" {
-		return 0, errNoKeyVN
-	}
+// AddVoice membentuk dan menyimpan ciri suaranya di HP dari satu rekaman WAV 24 kHz mono.
+// Rekamannya sendiri tidak disimpan.
+func AddVoice(dir, name string, sample []byte, host Host) (int, error) {
 	if wavSeconds(sample) < 9.5 {
 		return 0, errTooShort
 	}
-	if wavSeconds(consent) < 5 {
-		return 0, userError("Rekaman persetujuannya terlalu pendek. Naskahnya harus dibaca sampai habis.")
-	}
-	script := Script(dir, false)
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	heard, err := transcribe(ctx, consent)
-	if err != nil {
-		return 0, err
-	}
-	if err := checkScript(script, heard); err != nil {
-		known := false
-		for _, old := range oldScripts(dir) {
-			known = known || (old != "" && checkScript(old, heard) == nil)
-		}
-		if !known {
-			return 0, err
-		}
-	}
-	tone, err := host.VoicePrint(sample, consent)
+	tone, err := host.VoicePrint(sample)
 	if err != nil {
 		return 0, hostError(err)
 	}
@@ -241,9 +153,6 @@ func AddVoice(dir, name string, sample, consent []byte, host Host) (int, error) 
 	if err != nil {
 		return 0, userError("Suaranya gagal disimpan di HP.")
 	}
-	// Suara berikutnya mendapat naskah baru.
-	keepScript(dir, script)
-	_ = os.Remove(filepath.Join(dir, "naskah.txt"))
 	logs.add("Suara tiruan " + strconv.Itoa(n) + " ditambahkan")
 	return n, nil
 }
