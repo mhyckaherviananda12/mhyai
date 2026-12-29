@@ -30,8 +30,8 @@ type Host interface {
 	StickerToPng(webp []byte) ([]byte, error)
 	Thumbnail(image []byte) ([]byte, error)
 	MenuImage() ([]byte, error)
-	// VoicePrint mengembalikan ciri suara contoh, atau galat bila pembicara kedua rekaman berbeda.
-	VoicePrint(sample []byte, consent []byte) ([]byte, error)
+	// VoicePrint mengembalikan ciri suara dari satu rekaman contoh.
+	VoicePrint(sample []byte) ([]byte, error)
 	// SpeakAs membacakan teks dengan ciri suara dari VoicePrint, hasilnya PCM 24 kHz.
 	SpeakAs(text string, tone []byte) ([]byte, error)
 }
