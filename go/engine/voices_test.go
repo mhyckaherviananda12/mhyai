@@ -2,6 +2,8 @@ package engine
 
 import (
 	"encoding/binary"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,6 +16,22 @@ func wavOf(seconds int) []byte {
 	binary.LittleEndian.PutUint32(head[28:], 48000)
 	binary.LittleEndian.PutUint32(head[40:], uint32(len(pcm)))
 	return append(head, pcm...)
+}
+
+// Suara boleh ditambah sebelum bot pernah dinyalakan, saat folder mesinnya belum ada.
+func TestSuaraSebelumBotMenyala(t *testing.T) {
+	r := newRig(t)
+	dir := filepath.Join(t.TempDir(), "engine")
+	n, err := AddVoice(dir, "Aku", wavOf(12), r.host)
+	if err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	if _, ok := findVoice(dir, 1); !ok {
+		t.Fatal("suaranya tidak tersimpan")
+	}
+	if tone, err := os.ReadFile(toneFile(dir, 1)); err != nil || len(tone) == 0 {
+		t.Fatal("ciri suaranya tidak tersimpan", err)
+	}
 }
 
 func TestSuaraTiruan(t *testing.T) {

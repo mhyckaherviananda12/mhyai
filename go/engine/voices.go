@@ -2,12 +2,14 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"unicode"
 )
 
@@ -146,11 +148,19 @@ func AddVoice(dir, name string, sample []byte, host Host) (int, error) {
 		n++
 	}
 	name = voiceName(name, n)
-	err = os.WriteFile(toneFile(dir, n), tone, 0o600)
+	// Foldernya baru dibuat saat bot pertama kali menyala, padahal suara boleh ditambah sebelum itu.
+	err = os.MkdirAll(dir, 0o700)
+	if err == nil {
+		err = os.WriteFile(toneFile(dir, n), tone, 0o600)
+	}
 	if err == nil {
 		err = saveVoices(dir, append(list, myVoice{N: n, Name: name}))
 	}
 	if err != nil {
+		if errors.Is(err, syscall.ENOSPC) {
+			return 0, userError("Penyimpanan HP penuh. Kosongkan sedikit lalu coba lagi.")
+		}
+		logs.add("Suara gagal disimpan, " + err.Error())
 		return 0, userError("Suaranya gagal disimpan di HP.")
 	}
 	logs.add("Suara tiruan " + strconv.Itoa(n) + " ditambahkan")

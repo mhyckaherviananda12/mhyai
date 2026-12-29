@@ -27,6 +27,7 @@ final class SelfTestRunner {
             o.put("server", Engine.probe(out.getAbsolutePath()));
             o.put("suara", clips(c));
             o.put("tiru", clone(c, out));
+            o.put("simpan", keep(c, tools));
             return o.toString();
         } catch (Throwable e) {
             return "{\"galat\":" + JSONObject.quote(String.valueOf(e)) + "}";
@@ -74,6 +75,28 @@ final class SelfTestRunner {
             return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
+        }
+    }
+
+    /** Menyimpan suara sebelum bot pernah dinyalakan, saat folder mesinnya belum ada. */
+    private static String keep(Context c, MediaTools tools) {
+        try {
+            File dir = new File(c.getFilesDir(), "engine");
+            boolean fresh = !dir.exists();
+            // Rekaman contohnya cuma 4,6 detik, jadi diulang tiga kali supaya lewat batas 10 detik.
+            byte[] one = read(c, "uji-orang0.mp3");
+            int size = one.length - 44;
+            byte[] sample = java.util.Arrays.copyOf(one, 44 + size * 3);
+            for (int i = 1; i < 3; i++) System.arraycopy(one, 44, sample, 44 + size * i, size);
+            java.nio.ByteBuffer.wrap(sample).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(40, size * 3);
+            long n = Engine.addVoice(dir.getAbsolutePath(), "uji", sample, tools);
+            String list = Engine.voices(dir.getAbsolutePath());
+            byte[] pcm = tools.speakAs("Halo, ini uji suara", MediaTools.readAll(new java.io.FileInputStream(new File(dir, "suara-" + n + ".bin"))));
+            Engine.removeVoice(dir.getAbsolutePath(), n);
+            boolean ok = fresh && list.contains("\"uji\"") && pcm.length > 24000 && !Engine.voices(dir.getAbsolutePath()).contains("\"uji\"");
+            return (ok ? "ok " : "salah ") + "folder baru " + fresh + ", " + list + ", " + pcm.length;
+        } catch (Throwable e) {
+            return "galat " + e;
         }
     }
 

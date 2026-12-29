@@ -11,7 +11,7 @@ tunggu_js "Android.selfTestResult() !== ''" 600 >/dev/null
 js "Android.selfTestResult()" > "$OUT/selftest.json"
 catat "Uji diri $(cat "$OUT/selftest.json")"
 nilai() { python3 -c "import json,sys; print(json.load(open('$OUT/selftest.json')).get('$1','tidak ada'))" 2>/dev/null; }
-for k in opus stiker bulat teks gerak foto kecil menu pdf suara tiru; do
+for k in opus stiker bulat teks gerak foto kecil menu pdf suara tiru simpan; do
   case "$(nilai $k)" in ok*) lulus "uji diri $k" ;; *) gagal "uji diri $k ($(nilai $k))" ;; esac
 done
 catat "INFO  hapus latar di emulator, $(nilai latar)"

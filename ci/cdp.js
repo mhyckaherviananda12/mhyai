@@ -5,6 +5,7 @@ const expr = process.argv[2];
 function getJSON(url) {
   return new Promise((res, rej) => http.get(url, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => { try { res(JSON.parse(d)); } catch (e) { rej(e); } }); }).on('error', rej));
 }
+setTimeout(() => { console.log('TIMEOUT'); process.exit(3); }, 60000);
 (async () => {
   const list = await getJSON('http://127.0.0.1:9222/json');
   const t = list.find(x => x.type === 'page' && /appassets/.test(x.url)) || list[0];
@@ -21,5 +22,4 @@ function getJSON(url) {
     console.log(typeof v === 'string' ? v : JSON.stringify(v));
     process.exit(0);
   });
-  setTimeout(() => { console.log('TIMEOUT'); process.exit(3); }, 60000);
 })().catch(e => { console.log('CDPFAIL ' + e.message); process.exit(4); });
