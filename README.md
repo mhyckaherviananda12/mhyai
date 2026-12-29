@@ -11,7 +11,7 @@ Kemampuan lain
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
 
-Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara perlu dua berkas dari orang yang sama, yaitu contoh suara bebas dan rekaman membaca naskah persetujuan yang berisi kalimat acak. Kata-katanya dicek, lalu pembicara kedua berkas dicocokkan. Perintahnya hanya bisa dipakai dari nomor bot sendiri.
+Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri.
 
 Model suaranya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 
