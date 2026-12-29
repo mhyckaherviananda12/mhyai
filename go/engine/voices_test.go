@@ -19,35 +19,12 @@ func wavOf(seconds int) []byte {
 func TestSuaraTiruan(t *testing.T) {
 	r := newRig(t)
 	h := r.host
-	old := heardText
-	defer func() { heardText = old }()
 	add := func(name string, seconds int) (int, error) {
-		return AddVoice(r.dir, name, wavOf(seconds), wavOf(9), h)
+		return AddVoice(r.dir, name, wavOf(seconds), h)
 	}
-	refuse := func(why, want string, seconds int) {
-		t.Helper()
-		if _, err := add("Aku", seconds); err == nil || !strings.Contains(err.Error(), want) {
-			t.Fatal(why, err)
-		}
+	if _, err := add("Aku", 5); err == nil || !strings.Contains(err.Error(), "10 detik") {
+		t.Fatal("contoh pendek harus ditolak", err)
 	}
-	refuse("contoh pendek", "10 detik", 5)
-	script := Script(r.dir, false)
-	if script != Script(r.dir, false) || script == Script(r.dir, true) {
-		t.Fatal("naskah harus tetap sampai diganti")
-	}
-	script = Script(r.dir, false)
-	refuse("rekaman lain", "persetujuan", 12)
-	heardText = consentText
-	refuse("tanpa kalimat acak", "acak", 12)
-	heardText = consentText + " Kakek dia melihat dua burung biru di langit."
-	refuse("kalimat acak lain", "acak", 12)
-	heardText = strings.NewReplacer("tiga", "3", "empat", "4", "lima", "5", "tujuh", "7", "delapan", "8", "sembilan", "9", ".", "").Replace(script)
-	h.stranger = true
-	refuse("orang berbeda", "Suara di dua rekaman itu berbeda", 12)
-	if _, err := add("Aku", 12); strings.Contains(err.Error(), "java") {
-		t.Fatal(err)
-	}
-	h.stranger = false
 	n, err := add("  Aku  *keren* sekali banget ", 12)
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
@@ -55,16 +32,9 @@ func TestSuaraTiruan(t *testing.T) {
 	if RemoveVoice(r.dir, 1) != nil {
 		t.Fatal("gagal menghapus")
 	}
-	for _, old := range []string{heardText, firstScript} { // naskah yang sudah direkam tetap berlaku
-		heardText = old
-		if n, err = add("Aku keren", 12); err != nil || n != 1 {
-			t.Fatal(n, err)
-		}
-		if old != firstScript {
-			_ = RemoveVoice(r.dir, 1)
-		}
+	if n, err = add("Aku keren", 12); err != nil || n != 1 {
+		t.Fatal(n, err)
 	}
-	heardText = Script(r.dir, false)
 	if n, err = add("", 12); err != nil || n != 2 {
 		t.Fatal(n, err)
 	}
@@ -173,7 +143,6 @@ func TestSuaraTiruan(t *testing.T) {
 	if err := RemoveVoice(r.dir, 1); err != nil {
 		t.Fatal(err)
 	}
-	heardText = Script(r.dir, false)
 	if n, err = add("Baru", 12); err != nil || n != 1 {
 		t.Fatal("nomor kosong dipakai lagi", n, err)
 	}
