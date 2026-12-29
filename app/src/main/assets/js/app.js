@@ -158,18 +158,17 @@
 
   window.onMenuImage = showImage;
 
-  var picked = { sample: false, consent: false };
+  var picked = { sample: false };
   var busy = false;
   var removeArmed = { n: 0, at: 0 };
 
   function voiceButtons() {
-    $('addVoice').disabled = busy || !(picked.sample && picked.consent);
+    $('addVoice').disabled = busy || !picked.sample;
   }
 
   function resetPicks() {
-    picked.sample = picked.consent = false;
+    picked.sample = false;
     $('pickSample').textContent = 'Pilih file suara';
-    $('pickConsent').textContent = 'Pilih file persetujuan';
     voiceButtons();
   }
 
@@ -219,22 +218,15 @@
     });
   }
 
-  function showScript(fresh) { $('script').textContent = A ? A.voiceScript(!!fresh) : ''; }
-
-  $('newScript').onclick = function () { showScript(true); };
-  $('sendScript').onclick = function () {
-    Native.share('Naskah suara MhyAi', 'Kalau kamu setuju suaramu ditiru di bot WhatsApp-ku, rekam dirimu membaca naskah ini lalu kirim ke aku.\n\n' + $('script').textContent);
-  };
-
-  window.onVoiceReading = function (sample) {
-    $(sample ? 'pickSample' : 'pickConsent').textContent = 'Membaca rekaman';
-    picked[sample ? 'sample' : 'consent'] = false;
+  window.onVoiceReading = function () {
+    $('pickSample').textContent = 'Membaca rekaman';
+    picked.sample = false;
     voiceButtons();
   };
 
-  window.onVoiceFile = function (sample, ok, text, seconds) {
-    picked[sample ? 'sample' : 'consent'] = ok;
-    $(sample ? 'pickSample' : 'pickConsent').textContent = ok ? text + ', ' + seconds + ' detik' : (sample ? 'Pilih file suara' : 'Pilih file persetujuan');
+  window.onVoiceFile = function (_sample, ok, text, seconds) {
+    picked.sample = ok;
+    $('pickSample').textContent = ok ? text + ', ' + seconds + ' detik' : 'Pilih file suara';
     $('voiceMsg').textContent = ok ? '' : text;
     voiceButtons();
   };
@@ -246,7 +238,6 @@
     if (!err) {
       $('voiceName').value = '';
       resetPicks();
-      showScript();
       showVoices();
     }
     voiceButtons();
@@ -258,7 +249,6 @@
   };
 
   $('pickSample').onclick = function () { if (A) A.pickVoice(true); };
-  $('pickConsent').onclick = function () { if (A) A.pickVoice(false); };
   $('addVoice').onclick = function () {
     if (!A) return;
     busy = true;
@@ -371,7 +361,6 @@
   showAccess();
   if (A) missingKeys();
   showImage();
-  showScript();
   showVoices();
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, 1500);
