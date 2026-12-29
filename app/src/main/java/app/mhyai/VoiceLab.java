@@ -39,7 +39,7 @@ final class VoiceLab {
     static final double SAME = 0.55;
     static final int RATE = AudioClip.RATE;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
-    private static final float TEMPERATURE = 0.5f, END = -6f;
+    private static final float TEMPERATURE = 0.3f, END = -6f;
     /** Langkah tambahan sesudah tanda selesai, karena ekor kata terakhir masih berbunyi. */
     private static final int TAIL = 10;
     /** Detik per huruf paling cepat yang masih wajar. */
@@ -183,7 +183,7 @@ final class VoiceLab {
         return learn(VoiceDsp.fromPcm(sampleWav, 44));
     }
 
-    /** Isinya ciri pembicara untuk menilai hasil, lalu contoh suara yang sudah disandikan. */
+    /** Isinya ciri pembicara untuk menilai hasil, contoh suara yang sudah disandikan, lalu catatan gaya bicaranya. */
     byte[] learn(float[] sample) throws Exception {
         float[] clean = VoiceDsp.tidy(sample, RATE);
         if (clean.length < RATE) throw new IOException("Suaranya terlalu pelan atau sunyi");
@@ -193,8 +193,9 @@ final class VoiceLab {
             try (OnnxTensor in = m.floats(prompt, 1, 1, prompt.length); OrtSession.Result r = m.s[0].run(Collections.singletonMap("audio", in))) {
                 code = output(r, 0);
             }
-            ByteBuffer b = ByteBuffer.allocate((who.length + code.length) * 4).order(ByteOrder.LITTLE_ENDIAN);
-            b.asFloatBuffer().put(who).put(code);
+            float[] style = VoicePace.style(sample, RATE);
+            ByteBuffer b = ByteBuffer.allocate((who.length + code.length + style.length) * 4).order(ByteOrder.LITTLE_ENDIAN);
+            b.asFloatBuffer().put(who).put(code).put(style);
             return b.array();
         }
     }
@@ -203,6 +204,12 @@ final class VoiceLab {
     byte[] speak(String text, byte[] voice) throws Exception {
         float[] all = new float[voice.length / 4];
         ByteBuffer.wrap(voice).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(all);
+        // Suara yang ditambahkan sebelum ada catatan gaya tetap bisa dipakai, hanya lajunya memakai perkiraan umum.
+        float[] style = null;
+        if (all.length > PRINT + WIDTH && (all.length - PRINT) % WIDTH == VoicePace.STYLE) {
+            float[] tail = Arrays.copyOfRange(all, all.length - VoicePace.STYLE, all.length);
+            if (VoicePace.isStyle(tail)) { style = tail; all = Arrays.copyOf(all, all.length - VoicePace.STYLE); }
+        }
         if ((all.length - PRINT) % WIDTH != 0 || all.length < PRINT + WIDTH)
             throw new IOException("Suara ini dari versi lama. Hapus di aplikasi MhyAi lalu tambahkan lagi");
         float[] who = Arrays.copyOf(all, PRINT);
@@ -226,7 +233,7 @@ final class VoiceLab {
                 Random random = new Random();
                 for (int k = 0; k < chunks.size(); k++) {
                     String chunk = chunks.get(k);
-                    // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang mirip, lajunya pas, dan nadanya hidup.
+                    // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang suara, laju, dan nadanya paling seperti orangnya.
                     // Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
                     double least = chunk.length() * SHORTEST;
                     long[] ids = words.encode(WordPieces.closed(chunk));
@@ -245,20 +252,17 @@ final class VoiceLab {
                     VoicePart best = made.get(0);
                     double score = -9;
                     for (VoicePart p : made) {
-                        double s = p.spoken < RATE / 4 ? -5 : VoicePace.score(VoiceDsp.cosine(who, person(m, p.speech())), p.speech(), RATE, chunk);
+                        double s = p.spoken < RATE / 4 ? -5 : VoicePace.score(VoiceDsp.cosine(who, person(m, p.speech())), p.speech(), RATE, chunk, style);
                         if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
                         if (s > score) { score = s; best = p; }
                     }
-                    if (best.spoken >= RATE / 4) {
-                        best = best.lively(RATE);
-                        best = best.pace(RATE, VoicePace.longer(best.speech(), RATE, chunk));
-                    }
+                    if (best.spoken >= RATE / 4) best = best.pace(RATE, VoicePace.longer(best.speech(), RATE, chunk, style));
                     int longer = chunk.length() - chunk.replace("~", "").length();
                     parts.add(longer == 0 ? best : best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?!]?~+")));
                     boolean whole = chunk.replace("~", "").matches(".*[.?!]");
                     pause[k] = k + 1 == chunks.size() ? 0.3 : longer > 0 ? (whole ? 0.42 : 0.15) : chunk.endsWith(",") ? 0.2 : 0.42;
-                    // Kalimat sendu jedanya lebih panjang, kalimat bersemangat lebih rapat.
-                    if (k + 1 < chunks.size() && !chunk.endsWith(",")) pause[k] *= 5.4 / VoicePace.target(chunk);
+                    // Orang yang bicaranya pelan jedanya lebih panjang, yang cepat lebih rapat.
+                    if (k + 1 < chunks.size() && !chunk.endsWith(",")) pause[k] *= Math.max(0.75, Math.min(1.4, 5.4 / VoicePace.target(chunk, style)));
                 }
             } finally {
                 closeAll(blank);

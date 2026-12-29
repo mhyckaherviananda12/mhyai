@@ -12,7 +12,7 @@ Kemampuan lain
 - Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
 
-Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju dan nadanya menyesuaikan isi kalimat.
+Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat.
 
 Model suaranya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 

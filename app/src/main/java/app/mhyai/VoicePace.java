@@ -4,12 +4,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mengatur supaya suara tiruan tidak ngebut dan tidak datar. Laju sasarannya mengikuti isi kalimat, dan
- * dari beberapa hasil mesin dipilih yang nadanya paling hidup. Semuanya hitungan murni, tanpa bagian Android.
+ * Menjaga gaya bicara tiap suara tiruan. Laju, tinggi nada, rentang nada, dan cara mengakhiri kalimat diukur
+ * dari rekaman contohnya, lalu dari beberapa hasil mesin dipilih yang paling dekat dan lajunya dirapikan ke situ.
+ * Nadanya sendiri tidak pernah diubah, karena menggeser nada ikut mengubah warna suara orangnya. Semuanya hitungan murni, tanpa bagian Android.
  */
 final class VoicePace {
-    /** Suku kata per detik saat orang ngobrol santai. Mesinnya sendiri rata-rata hampir 7 dan naik turun 4 sampai 9. */
-    private static final double CALM = 5.4;
+    /** Suku kata per detik untuk suara lama yang belum punya catatan gaya bicara. */
+    private static final double USUAL = 5.4;
+    /** Panjang catatan gaya, yaitu laju, nada akhir kalimat, lalu lima titik sebaran nada. */
+    static final int STYLE = 8;
+    private static final float MARK = 20261230f;
+    /** Hasil pencocokan taksiran laju dengan laju sebenarnya. */
+    private static final double SLOPE = 0.89, BASE = 1.19;
+    private static final double[] POINTS = {0.1, 0.25, 0.5, 0.75, 0.9};
     private static final Pattern VOWELS = Pattern.compile("(?:ai|au|oi)(?![a-z])|[aiueo]");
     private static final Pattern SLOW = Pattern.compile("\\b(?:maaf|maafin|sedih|kangen|rindu|cape|capek|lelah|sabar|duka|berduka|menyesal|nyesel|kecewa|nangis|sakit|" +
             "sayang|tenang|pelan|sepi|sendiri|kehilangan|tidur|ngantuk|semoga|terima kasih|makasih|hati hati)\\b");
@@ -24,16 +31,14 @@ final class VoicePace {
         return Math.max(1, n);
     }
 
-    /** Laju yang pas untuk satu potongan kalimat, dalam suku kata per detik. */
-    static double target(String chunk) {
-        double pace = CALM;
-        boolean slow = SLOW.matcher(chunk).find();
-        if (slow) pace *= 0.9;
-        else if (chunk.contains("!") || FAST.matcher(chunk).find()) pace *= 1.1;
-        if (chunk.contains("?")) pace *= 0.97;
+    /** Laju yang pas untuk satu potongan kalimat, berangkat dari laju bicara orangnya sendiri. */
+    static double target(String chunk, float[] style) {
+        double pace = style == null ? USUAL : Math.max(3.4, Math.min(7, 0.85 * style[1] + 0.15 * 5.2));
+        if (SLOW.matcher(chunk).find()) pace *= 0.94;
+        else if (chunk.contains("!") || FAST.matcher(chunk).find()) pace *= 1.07;
         int n = syllables(chunk);
-        if (n < 7) pace *= 0.92;
-        else if (n > 22) pace *= 1.04;
+        if (n < 7) pace *= 0.94;
+        else if (n > 22) pace *= 1.03;
         return pace;
     }
 
@@ -92,100 +97,124 @@ final class VoicePace {
         return pitch;
     }
 
-    /** Nada tengah, atau nol bila bagian yang bernada terlalu sedikit. */
-    private static double middle(double[] pitch) {
-        double[] sorted = java.util.Arrays.stream(pitch).filter(x -> x != 0).sorted().toArray();
-        return sorted.length < 10 ? 0 : sorted[sorted.length / 2];
+    /** Lima titik sebaran nada, atau null bila bagian yang bernada terlalu sedikit. */
+    private static double[] spread(double[] pitch) {
+        double[] all = java.util.Arrays.stream(pitch).filter(x -> x != 0).sorted().toArray();
+        if (all.length < 15) return null;
+        // Bacaan yang jauh dari nada tengah hampir selalu salah satu oktaf.
+        double middle = all[all.length / 2];
+        double[] sane = java.util.Arrays.stream(all).filter(x -> Math.abs(x - middle) <= 9).toArray(), out = new double[POINTS.length];
+        for (int i = 0; i < out.length; i++) out[i] = sane[(int) (POINTS[i] * (sane.length - 1))];
+        return out;
     }
 
-    /** Naik turunnya nada (simpangan baku) dan kenaikan nada di ujung kalimat, keduanya dalam semiton. */
-    static double[] melody(float[] in, int rate) { return melody(contour(in, rate)); }
-
-    private static double[] melody(double[] pitch) {
-        double middle = middle(pitch), sum = 0, square = 0, end = 0;
-        if (middle == 0) return new double[]{0, 0};
-        int used = 0, tail = 0, last = pitch.length - 1;
-        while (pitch[last] == 0) last--;
-        for (int t = 0; t < pitch.length; t++) {
-            double d = pitch[t] - middle;
-            if (pitch[t] == 0 || Math.abs(d) > 9) continue;
-            used++;
-            sum += d;
-            square += d * d;
-            if (t > last - 20) { end += d; tail++; }
-        }
-        if (used < 10) return new double[]{0, 0};
-        return new double[]{Math.sqrt(Math.max(0, square / used - sum / used * (sum / used))), tail == 0 ? 0 : end / tail};
+    /** Nada di ujung ucapan dibanding nada tengahnya, dalam semiton. from dan to dalam bingkai 10 milidetik. */
+    private static double ending(double[] pitch, int from, int to, double middle) {
+        while (to > from && pitch[to - 1] == 0) to--;
+        double sum = 0;
+        int n = 0;
+        for (int t = Math.max(from, to - 20); t < to; t++) if (pitch[t] != 0 && Math.abs(pitch[t] - middle) <= 9) { sum += pitch[t] - middle; n++; }
+        return n < 4 ? Double.NaN : sum / n;
     }
 
-    /**
-     * Perbesar naik turun nada bila ucapannya datar. Suaranya dibaca sedikit lebih cepat di nada tinggi dan
-     * sedikit lebih lambat di nada rendah, jadi tidak ada sambungan yang bisa terdengar.
-     */
-    static float[] lively(float[] in, int rate) {
-        double[] pitch = contour(in, rate);
-        double spread = melody(pitch)[0], middle = middle(pitch), gain = Math.min(1.45, 2.8 / Math.max(spread, 0.1));
-        if (spread < 0.3 || gain < 1.08) return in;
-        int n = pitch.length;
-        double[] bend = new double[n];
-        // Loncatan sesaat biasanya salah baca, jadi tiap titik memakai nilai tengah dari lima tetangganya.
+    /** Taksiran suku kata per detik dari puncak kerasnya suara, dicocokkan dengan 307 rekaman orang Indonesia. */
+    static double rhythm(float[] a, int rate) {
+        // Pita 300 sampai 2500 Hz, tempat bunyi vokal paling kuat.
+        double lowKeep = Math.exp(-2 * Math.PI * 300 / rate), highKeep = Math.exp(-2 * Math.PI * 2500 / rate), slow = 0, slower = 0, soft = 0, softer = 0;
+        int hop = rate / 100, n = a.length / hop;
+        if (n < 20) return USUAL;
+        double[] power = new double[n], level = new double[n];
+        for (int i = 0; i < n * hop; i++) {
+            slow = lowKeep * slow + (1 - lowKeep) * a[i];
+            double x = a[i] - slow;
+            slower = lowKeep * slower + (1 - lowKeep) * x;
+            x -= slower;
+            soft = highKeep * soft + (1 - highKeep) * x;
+            softer = highKeep * softer + (1 - highKeep) * soft;
+            power[i / hop] += softer * softer;
+        }
+        double top = -200;
         for (int t = 0; t < n; t++) {
-            double[] near = java.util.Arrays.stream(pitch, Math.max(0, t - 2), Math.min(n, t + 3)).filter(x -> x != 0 && Math.abs(x - middle) <= 9).sorted().toArray();
-            bend[t] = pitch[t] == 0 || near.length < 2 ? Double.NaN : near[near.length / 2] - middle;
-        }
-        int seen = -1;
-        for (int t = 0; t <= n; t++) {
-            if (t < n && Double.isNaN(bend[t])) continue;
-            for (int k = seen + 1; k < t; k++) {
-                double left = seen < 0 ? bend[t < n ? t : 0] : bend[seen], right = t == n ? left : bend[t];
-                bend[k] = left + (right - left) * (k - seen) / (t - seen);
-            }
-            seen = t;
-        }
-        double[] smooth = new double[n];
-        double mean = 0;
-        for (int t = 0; t < n; t++) {
-            int from = Math.max(0, t - 4), to = Math.min(n, t + 5);
-            for (int k = from; k < to; k++) smooth[t] += bend[k] / (to - from);
-            smooth[t] = Math.max(-1.8, Math.min(1.8, smooth[t] * (gain - 1)));
-            mean += smooth[t] / n;
-        }
-        float[] out = new float[in.length + in.length / 6];
-        int size = 0;
-        for (double at = 0; at < in.length && size < out.length; size++) {
-            double x = Math.max(0, Math.min(n - 1.001, at / rate * 100 - 2));
-            int t = (int) x;
-            double shift = smooth[t] + (smooth[t + 1] - smooth[t]) * (x - t) - mean;
-            int mid = (int) at;
             double sum = 0, norm = 0;
-            for (int k = mid - 11; k <= mid + 12; k++) {
-                double d = at - k, y = Math.PI * d * 0.97, g = (Math.abs(y) < 1e-9 ? 1 : Math.sin(y) / y) * (0.5 + 0.5 * Math.cos(Math.PI * d / 12.5));
-                norm += g;
-                if (k >= 0 && k < in.length) sum += in[k] * g;
+            for (int k = -3; k <= 3; k++) {
+                double w = 0.5 + 0.5 * Math.cos(Math.PI * k / 4);
+                norm += w;
+                if (t + k >= 0 && t + k < n) sum += power[t + k] * w;
             }
-            out[size] = (float) (sum / norm);
-            at += Math.pow(2, shift / 12);
+            level[t] = 10 * Math.log10(sum / norm + 1e-9);
+            top = Math.max(top, level[t]);
         }
-        return java.util.Arrays.copyOf(out, size);
+        // Puncak dihitung bila lembah di kedua sisinya cukup dalam.
+        int peaks = 0;
+        double peak = -200, valley = level[0];
+        for (int t = 0; t < n; t++) {
+            if (peak == -200) {
+                valley = Math.min(valley, level[t]);
+                if (level[t] > valley + 2.5) peak = level[t];
+            } else {
+                peak = Math.max(peak, level[t]);
+                if (level[t] < peak - 2.5) {
+                    if (peak > top - 28) peaks++;
+                    peak = -200;
+                    valley = level[t];
+                }
+            }
+        }
+        return SLOPE * peaks / talking(a, rate) + BASE;
     }
 
-    /** Nilai satu hasil mesin. Kemiripan tetap yang utama, lalu nada yang hidup dan laju yang mendekati sasaran. */
-    static double score(double alike, float[] speech, int rate, String chunk) {
-        double[] tune = melody(speech, rate);
-        double s = alike + 0.03 * Math.min(4, tune[0]);
-        s -= 0.35 * Math.max(0, Math.abs(Math.log(speed(speech, rate, chunk) / target(chunk))) - 0.1);
-        // Pertanyaan ya atau tidak lazimnya naik di ujung, sedangkan kalimat biasa turun.
-        if (chunk.contains("?") && !ASKING.matcher(chunk).find()) s += 0.02 * Math.max(-3, Math.min(4, tune[1]));
-        else if (!chunk.contains("?") && !chunk.endsWith(",")) s -= 0.015 * Math.max(-2, Math.min(4, tune[1]));
-        return s;
+    /** Catatan gaya bicara dari rekaman contoh. */
+    static float[] style(float[] a, int rate) {
+        double[] pitch = contour(a, rate), spread = spread(pitch);
+        float[] out = new float[STYLE];
+        out[0] = MARK;
+        out[1] = (float) rhythm(a, rate);
+        if (spread == null) return out;
+        // Tiap ucapan di antara dua jeda punya nada akhir sendiri. Yang dicatat nilai tengahnya.
+        java.util.List<Double> ends = new java.util.ArrayList<>();
+        int from = -1, quiet = 0;
+        for (int t = 0; t <= pitch.length; t++) {
+            boolean voiced = t < pitch.length && pitch[t] != 0;
+            if (voiced) { if (from < 0) from = t; quiet = 0; continue; }
+            quiet++;
+            if (from >= 0 && (quiet == 25 || t == pitch.length)) {
+                double e = t - from > 60 ? ending(pitch, from, Math.min(t, pitch.length), spread[2]) : Double.NaN;
+                if (!Double.isNaN(e)) ends.add(e);
+                from = -1;
+            }
+        }
+        java.util.Collections.sort(ends);
+        out[2] = ends.isEmpty() ? -1 : (float) (double) ends.get(ends.size() / 2);
+        for (int i = 0; i < 5; i++) out[3 + i] = (float) spread[i];
+        return out;
+    }
+
+    static boolean isStyle(float[] s) { return s.length == STYLE && s[0] == MARK; }
+
+    private static boolean hasTune(float[] style) { return style != null && style[5] != 0; }
+
+    /** Nilai satu hasil mesin. Kemiripan tetap yang utama, lalu kedekatannya dengan gaya bicara orangnya. */
+    static double score(double alike, float[] speech, int rate, String chunk, float[] style) {
+        double s = alike - 0.25 * Math.max(0, Math.abs(Math.log(speed(speech, rate, chunk) / target(chunk, style))) - 0.15);
+        if (!hasTune(style)) return s;
+        double[] pitch = contour(speech, rate), mine = spread(pitch);
+        if (mine == null) return s - 0.1;
+        s -= 0.012 * Math.min(4, Math.abs(mine[2] - style[5])) + 0.01 * Math.min(6, Math.abs(mine[4] - mine[0] - style[7] + style[3]));
+        double end = ending(pitch, 0, pitch.length, mine[2]);
+        // Pertanyaan ya atau tidak lazimnya naik di ujung. Selain itu ikuti kebiasaan orangnya.
+        double goal = style[2] + (chunk.contains("?") && !ASKING.matcher(chunk).find() ? 2 : 0);
+        return Double.isNaN(end) ? s : s - 0.01 * Math.min(4, Math.abs(end - goal));
     }
 
     static double speed(float[] speech, int rate, String chunk) { return syllables(chunk) / talking(speech, rate); }
 
     /** Pengali lama ucapan supaya lajunya mendekati sasaran, dibatasi agar suaranya tetap alami. */
-    static double longer(float[] speech, int rate, String chunk) {
-        double f = Math.pow(speed(speech, rate, chunk) / target(chunk), 0.85);
-        return Math.abs(f - 1) < 0.04 ? 1 : Math.max(0.85, Math.min(1.35, f));
+    static double longer(float[] speech, int rate, String chunk, float[] style) {
+        double now = speed(speech, rate, chunk), goal = target(chunk, style);
+        // Suara lama belum punya catatan laju. Mesinnya rata-rata seperempat lebih cepat dari orangnya, jadi itu yang dikurangi.
+        if (style == null) goal = (goal + now / 1.25) / 2;
+        double f = Math.pow(now / goal, 0.6);
+        return Math.abs(f - 1) < 0.04 ? 1 : Math.max(0.82, Math.min(1.4, f));
     }
 
     private VoicePace() { }
