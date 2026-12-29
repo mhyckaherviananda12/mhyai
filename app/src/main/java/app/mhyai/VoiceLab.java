@@ -178,12 +178,9 @@ final class VoiceLab {
         try (Models m = new Models(2)) { return VoiceDsp.cosine(person(m, a), person(m, b)); }
     }
 
-    /** Ciri suara contoh, hanya bila pembaca persetujuannya orang yang sama. Masukan WAV dari AudioClip. */
-    byte[] print(byte[] sampleWav, byte[] consentWav) throws Exception {
-        float[] sample = VoiceDsp.fromPcm(sampleWav, 44), consent = VoiceDsp.fromPcm(consentWav, 44);
-        if (!(similarity(sample, consent) >= SAME))
-            throw new IOException("Suara di dua rekaman itu terdengar seperti orang berbeda. Pakai rekaman yang jelas, tanpa musik atau suara orang lain");
-        return learn(sample);
+    /** Ciri suara contoh dari satu rekaman WAV dari AudioClip. */
+    byte[] print(byte[] sampleWav) throws Exception {
+        return learn(VoiceDsp.fromPcm(sampleWav, 44));
     }
 
     /** Isinya ciri pembicara untuk menilai hasil, lalu contoh suara yang sudah disandikan. */
