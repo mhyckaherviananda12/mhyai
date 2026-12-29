@@ -68,14 +68,13 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 3004;
     private static final int REQ_MENU = 3005;
     private static final int REQ_SAMPLE = 3006;
-    private static final int REQ_CONSENT = 3007;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private volatile String selfResult = "";
-    private volatile byte[] voiceSample, voiceConsent; // WAV yang dipilih, belum dikirim
+    private volatile byte[] voiceSample; // WAV yang dipilih, belum dikirim
 
     private WebView web;
     private ValueCallback<Uri[]> chooserCallback;
@@ -312,28 +311,27 @@ public class MainActivity extends Activity {
             });
             return;
         }
-        if (req == REQ_SAMPLE || req == REQ_CONSENT) {
+        if (req == REQ_SAMPLE) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri u = data.getData();
-            final boolean sample = req == REQ_SAMPLE;
-            callJs("window.onVoiceReading && window.onVoiceReading(" + sample + ")");
+            callJs("window.onVoiceReading && window.onVoiceReading(true)");
             io.execute(() -> {
                 String text = nameOf(u);
                 long seconds = 0;
                 byte[] wav = null;
                 try {
-                    wav = AudioClip.toWav(this, u, sample ? 30 : 60);
+                    wav = AudioClip.toWav(this, u, 30);
                     double length = AudioClip.seconds(wav);
                     seconds = Math.round(length);
-                    if (sample && length < 9.5) {
+                    if (length < 9.5) {
                         text = "Contohnya cuma " + seconds + " detik, minimal 10 detik";
                         wav = null;
                     }
                 } catch (Throwable e) {
                     text = reason(e);
                 }
-                if (sample) voiceSample = wav; else voiceConsent = wav;
-                final String js = voiceFileJs(sample, wav != null, text, seconds);
+                voiceSample = wav;
+                final String js = voiceFileJs(true, wav != null, text, seconds);
                 ui.post(() -> callJs(js));
             });
             return;
@@ -638,11 +636,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String voices() { return Engine.voices(engineDir()); }
 
-        /** Pilih rekaman contoh atau rekaman persetujuan, boleh audio atau video. */
-        @JavascriptInterface public void pickVoice(boolean sample) { pickClip(sample ? REQ_SAMPLE : REQ_CONSENT); }
-
-        /** Naskah persetujuan yang harus dibaca pemilik suara. */
-        @JavascriptInterface public String voiceScript(boolean fresh) { return Engine.script(engineDir(), fresh); }
+        /** Pilih satu rekaman suara, boleh audio atau video. */
+        @JavascriptInterface public void pickVoice(boolean sample) { pickClip(REQ_SAMPLE); }
 
         @JavascriptInterface public boolean voiceReady() { return new VoiceLab(MainActivity.this).ready(); }
 
@@ -651,11 +646,10 @@ public class MainActivity extends Activity {
                 String err = "";
                 long n = 0;
                 try {
-                    if (voiceSample == null || voiceConsent == null) throw new IOException("Pilih dulu dua rekamannya");
+                    if (voiceSample == null) throw new IOException("Pilih dulu file suaranya");
                     Engine.configure(Prefs.config(MainActivity.this));
-                    n = Engine.addVoice(engineDir(), name, voiceSample, voiceConsent, new MediaTools(MainActivity.this, null));
+                    n = Engine.addVoice(engineDir(), name, voiceSample, new MediaTools(MainActivity.this, null));
                     voiceSample = null;
-                    voiceConsent = null;
                 } catch (Exception e) {
                     err = String.valueOf(e.getMessage());
                 }
@@ -708,4 +702,3 @@ public class MainActivity extends Activity {
         tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
     }
 }
-
