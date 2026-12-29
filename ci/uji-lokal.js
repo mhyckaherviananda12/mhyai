@@ -28,6 +28,7 @@ const mock = () => {
     voiceReady: () => false,
     voiceScript: fresh => fresh ? 'Naskah kedua' : 'Saya pemilik suara ini dan saya setuju suara saya ditiru di aplikasi MhyAi. Paman saya membeli lima payung merah di pasar. Guru saya mencari tujuh topi putih di stasiun.',
     addVoice: name => { window.__calls.push('suara ' + name); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
+    renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, '') }])); return ''; },
     removeVoice: n => { window.__calls.push('hapus suara ' + n); localStorage.setItem('suara', '[]'); window.onVoiceRemoved(''); },
     askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
@@ -93,6 +94,10 @@ module.exports = async (page, catat, out) => {
   cek('nama suara ikut terkirim', await page.evaluate(() => window.__calls.includes('suara Aku')));
   cek('suara masuk daftar', (await text('#voiceList')).includes('!vn1  Aku') && !(await sembunyi('#voiceGroup')));
   cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih file suara');
+  await tekan('#voiceList span'); await wait(100);
+  await page.$eval('#voiceList input', e => { e.value = 'vnspesial'; });
+  await tekan('#voiceList button'); await wait(100);
+  cek('nama suara bisa diganti', (await text('#voiceList')).includes('!vnspesial'));
   await page.screenshot({ path: `${out}/hp-suara-jadi.png`, fullPage: true });
   await tekan('#voiceList button'); await wait(100);
   cek('hapus suara perlu dua ketukan', !(await page.evaluate(() => window.__calls.includes('hapus suara 1'))));

@@ -182,7 +182,7 @@
       var item = document.createElement('li');
       var label = document.createElement('span');
       var remove = document.createElement('button');
-      label.textContent = '!vn' + v.n + '  ' + v.name;
+      label.textContent = '!vn' + (v.nick || v.n) + '  ' + (v.nick ? 'vn' + v.n : v.name) + '\nKetuk untuk ganti nama';
       remove.className = 'soft';
       remove.textContent = 'Hapus';
       remove.onclick = function () {
@@ -193,6 +193,25 @@
         }
         remove.disabled = true;
         A.removeVoice(v.n);
+      };
+      // Ketuk namanya untuk mengganti. Nama itu sekaligus jadi perintah, misalnya !vnspesial.
+      label.onclick = function () {
+        var input = document.createElement('input');
+        var save = document.createElement('button');
+        input.type = 'text';
+        input.maxLength = 16;
+        input.value = v.name;
+        input.setAttribute('aria-label', 'Nama suara');
+        save.className = 'soft';
+        save.textContent = 'Simpan';
+        save.onclick = function () {
+          var err = A.renameVoice(v.n, input.value.trim());
+          Native.toast(err || 'Nama diganti');
+          if (!err) showVoices();
+        };
+        item.replaceChild(input, label);
+        item.replaceChild(save, remove);
+        input.focus();
       };
       item.appendChild(label);
       item.appendChild(remove);

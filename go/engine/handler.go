@@ -251,7 +251,7 @@ func (b *bot) handle(evt *events.Message) {
 		req.quotesUs = b.sent[ci.GetStanzaID()]
 		b.mu.Unlock()
 	}
-	cmd, args, called := parseCall(textOf(msg), mentioned, []string{pn.User, lid.User})
+	cmd, args, called := parseCall(b.numbered(textOf(msg)), mentioned, []string{pn.User, lid.User})
 	key := req.key()
 
 	if !called {
@@ -264,7 +264,12 @@ func (b *bot) handle(evt *events.Message) {
 		if strings.HasPrefix(text, "!") || !b.talking(key) || !followUp(info, msg, text, req.own, pn, lid) {
 			return
 		}
-		cmd, args = "ai", text
+		cmd, args = "ai", b.numbered(text)
+	}
+	if cmd == "ai" {
+		if c, a, ok := renameAsk(args); ok {
+			cmd, args = c, a
+		}
 	}
 	// Disebut namanya sambil mengirim lampiran tanpa pertanyaan berarti minta dibacakan AI.
 	if cmd == "menu" && !req.own.empty() && !strings.HasPrefix(strings.TrimSpace(textOf(msg)), "!") {

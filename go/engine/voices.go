@@ -78,9 +78,14 @@ func findVoice(dir string, n int) (myVoice, bool) {
 func Voices(dir string) string {
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
-	list := []myVoice{}
+	type row struct {
+		N    int    `json:"n"`
+		Name string `json:"name"`
+		Nick string `json:"nick,omitempty"`
+	}
+	list := []row{}
 	for _, v := range loadVoices(dir) {
-		list = append(list, v)
+		list = append(list, row{v.N, v.Name, v.nick()})
 	}
 	data, _ := json.Marshal(list)
 	return string(data)
@@ -228,11 +233,7 @@ func AddVoice(dir, name string, sample, consent []byte, host Host) (int, error) 
 	for used[n] {
 		n++
 	}
-	name = strings.Join(strings.Fields(strings.NewReplacer("*", "", "_", " ", "`", "", "~", "").Replace(name)), " ")
-	if name == "" {
-		name = "suara " + strconv.Itoa(n)
-	}
-	name = strings.TrimSpace(clip(name, 30))
+	name = voiceName(name, n)
 	err = os.WriteFile(toneFile(dir, n), tone, 0o600)
 	if err == nil {
 		err = saveVoices(dir, append(list, myVoice{N: n, Name: name}))

@@ -131,9 +131,34 @@ func TestSuaraTiruan(t *testing.T) {
 		t.Fatal(got)
 	}
 
+	// Nama suara menjadi perintahnya.
+	h.calls = nil
+	if got := textOfReply(t, r.sayFrom(text("!vn1 kasih nama vnspesial"), true)); !strings.Contains(got, "!vnspesial") || len(h.calls) != 0 {
+		t.Fatal(got, h.calls)
+	}
+	chatText = "Tidur sana."
+	vn("!vnspesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
+	vn("!ai ceramahin dia pake suara vnspesial", "ciri Tidur sana.")
+	vn("!ai ceramahin dia pake suara spesial", "ciri Tidur sana.")
+	if got := textOfReply(t, r.sayFrom(text("!vnspesial halo"), false)); !strings.Contains(got, "pemilik") {
+		t.Fatal(got)
+	}
+	if out := r.sayFrom(text("!vnngawur halo"), true); len(out) != 0 {
+		t.Fatal(out)
+	}
+	if got := textOfReply(t, r.sayFrom(text("!vn2 kasih nama spesial"), true)); !strings.Contains(got, "sudah dipakai") {
+		t.Fatal(got)
+	}
+	if got := textOfReply(t, r.sayFrom(text("!ai vnspesial kasih nama vnbaru"), true)); !strings.Contains(got, "!vnbaru") {
+		t.Fatal(got)
+	}
+	if got := textOfReply(t, r.sayFrom(text("!ai ganti nama vnbaru jadi aku keren"), true)); !strings.Contains(got, "!vnakukeren") {
+		t.Fatal(got)
+	}
+
 	// Menu pemilik memuat suaranya, satu baris pendek. Menu orang lain tidak.
 	mine := r.menuFor(&request{info: r.info(true)})
-	if !strings.Contains(mine, "```!vn1``` Aku keren") || !strings.Contains(mine, "```!vn2``` suara 2") {
+	if !strings.Contains(mine, "```!vnakukeren``` vn1") || !strings.Contains(mine, "```!vn2``` suara 2") {
 		t.Fatal(mine)
 	}
 	for _, line := range strings.Split(mine, "\n") {

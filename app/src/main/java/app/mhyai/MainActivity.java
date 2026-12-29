@@ -664,6 +664,15 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public String renameVoice(int n, String name) {
+            try {
+                Engine.renameVoice(engineDir(), n, name);
+                return "";
+            } catch (Exception e) {
+                return String.valueOf(e.getMessage());
+            }
+        }
+
         @JavascriptInterface public void removeVoice(int n) {
             work.execute(() -> {
                 String err = "";
