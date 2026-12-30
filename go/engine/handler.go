@@ -133,7 +133,6 @@ type request struct {
 	quoteText string
 	compose   bool // isi pesan suaranya disusun AI
 	ready     bool // teksnya sudah siap dibacakan apa adanya
-	made      bool // teks itu dulu karangan AI
 	quotesUs  bool // membalas pesan buatan bot
 	expiry    uint32
 	show      *progress

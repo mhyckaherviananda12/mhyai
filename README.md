@@ -14,7 +14,7 @@ Kemampuan lain
 - Obrolan orang lain di tempat yang sama dipahami bila ditanya, dan `!rangkum` tanpa lampiran meringkas obrolan itu. Catatannya paling banyak 80 pesan selama 3 hari, disimpan di HP, dan bisa dimatikan di Pengaturan
 - Reaksi loading berganti sesuai pekerjaan yang sedang dilakukan
 
-Halaman Suara membuat suara tiruan yang diolah di HP dan dipanggil dengan namanya, misalnya `!budi halo`. Bentuk `!vn1` tetap bisa. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat. Tiap suara bisa diberi catatan gaya bicara yang diikuti AI saat menyusun isi pesan suara, dan pesan seperti itu diberi keterangan buatan AI.
+Halaman Suara membuat suara tiruan yang diolah di HP dan dipanggil dengan namanya, misalnya `!budi halo`. Bentuk `!vn1` tetap bisa. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat. Tiap suara bisa diberi catatan gaya bicara yang diikuti AI saat menyusun isi pesan suara.
 
 Model suaranya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 

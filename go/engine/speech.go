@@ -16,7 +16,6 @@ type speech struct {
 	Own   int    `json:"own,omitempty"` // nomor suara tiruan, 0 untuk suara biasa
 	Male  bool   `json:"male,omitempty"`
 	Style string `json:"style,omitempty"`
-	Made  bool   `json:"made,omitempty"` // isinya karangan AI
 	At    int64  `json:"at"`
 	Turns int    `json:"turns"`
 }
@@ -80,7 +79,7 @@ func (b *bot) lastSpeech(key string) (s speech, fresh, ok bool) {
 // respeak mengirim ulang ucapan dengan suara yang diminta.
 func (b *bot) respeak(ctx context.Context, r *request, s speech) error {
 	again := *r
-	again.args, again.ready, again.compose, again.made = s.Text, true, false, s.Made
+	again.args, again.ready, again.compose = s.Text, true, false
 	if s.Own > 0 {
 		return b.ownVoice(ctx, &again, s.Own)
 	}
@@ -96,7 +95,7 @@ func (b *bot) retell(ctx context.Context, r *request, s speech, ask string) erro
 	if err != nil {
 		return err
 	}
-	s.Text, s.Made = plainSpeech(a), true
+	s.Text = plainSpeech(a)
 	b.remember(r.key(), r.info.PushName, ask, s.Text)
 	return b.respeak(ctx, r, s)
 }

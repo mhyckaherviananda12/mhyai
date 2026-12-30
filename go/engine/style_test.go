@@ -26,18 +26,18 @@ func TestGayaBicara(t *testing.T) {
 	}
 	r.host.calls = nil
 	out := r.sayFrom(text("!ai buatkan vn ucapan ulang tahun buat Budi pake suara vn1"), true)
-	if len(out) != 2 || out[0].AudioMessage == nil || out[1].ExtendedTextMessage.GetText() != aiVoiceMark {
+	if len(out) != 1 || out[0].AudioMessage == nil {
 		t.Fatal(out)
 	}
 	if !strings.Contains(strings.Join(requests, "\n"), "suka manggil bro") {
 		t.Fatal("catatan gaya tidak dikirim ke AI")
 	}
-	// Mengubah ucapan tadi tetap memakai gaya dan tandanya.
+	// Mengubah ucapan tadi tetap memakai gayanya.
 	requests = nil
-	if out := r.sayFrom(text("lebih singkat dong"), true); len(out) != 2 || !strings.Contains(strings.Join(requests, "\n"), "suka manggil bro") {
+	if out := r.sayFrom(text("lebih singkat dong"), true); len(out) != 1 || !strings.Contains(strings.Join(requests, "\n"), "suka manggil bro") {
 		t.Fatal(out)
 	}
-	// Kalimat sendiri dibacakan apa adanya tanpa tanda.
+	// Kalimat sendiri dibacakan apa adanya.
 	r.hangUp(r.info(true).Chat.String() + "|" + r.info(true).Sender.String())
 	if out := r.sayFrom(text("!vn1 halo semua"), true); len(out) != 1 || out[0].AudioMessage == nil {
 		t.Fatal(out)

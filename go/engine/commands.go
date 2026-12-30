@@ -556,12 +556,7 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	if err := b.sendVoice(ctx, r, pcm, rate); err != nil {
 		return err
 	}
-	made := v.compose || r.made
-	b.keepSpeech(r.key(), speech{Text: text, Own: v.own, Male: v.male, Style: v.style, Made: made})
-	// Suara tiruan dengan kata-kata dan gaya karangan AI mudah dikira rekaman asli, jadi diberi tanda.
-	if made && b.voiceStyle(v.own) != "" {
-		return b.reply(ctx, r, aiVoiceMark)
-	}
+	b.keepSpeech(r.key(), speech{Text: text, Own: v.own, Male: v.male, Style: v.style})
 	return nil
 }
 

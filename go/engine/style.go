@@ -11,8 +11,6 @@ import (
 
 const styleMost = 600
 
-const aiVoiceMark = "_Suara dan isi pesan ini buatan AI_"
-
 // SetVoiceStyle menyimpan catatan gaya bicara. Catatan kosong menghapusnya.
 func SetVoiceStyle(dir string, n int, note string) error {
 	voiceMu.Lock()
