@@ -93,7 +93,7 @@ func (b *bot) retell(ctx context.Context, r *request, s speech, ask string) erro
 		s.Own = n // suara yang disebut di permintaannya didahulukan
 	}
 	past, _ := b.past(r.key())
-	a, err := chatAI(ctx, b.speechGuide(s.Own)+" Kali ini penanya meminta perubahan pada ucapan yang sudah ada. Tulis ulang ucapannya secara lengkap sesuai permintaan itu.",
+	a, err := chatAI(ctx, jobVoice, b.speechGuide(s.Own)+" Kali ini penanya meminta perubahan pada ucapan yang sudah ada. Tulis ulang ucapannya secara lengkap sesuai permintaan itu.",
 		past, "Ucapan sebelumnya, \""+s.Text+"\"\n\nPermintaan perubahan, "+ask)
 	if err != nil {
 		return err

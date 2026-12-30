@@ -61,6 +61,9 @@ type bot struct {
 	folding   map[string]bool
 	forgotten map[string]int
 
+	limitMu sync.Mutex
+	used    tally
+
 	roomMu    sync.Mutex
 	rooms     map[string]*room
 	roomsGone bool
@@ -351,6 +354,12 @@ func (b *bot) handle(evt *events.Message) {
 		}
 	}
 	req.cmd, req.args = cmd, args
+	if over, tell := b.overLimit(req); over {
+		if tell {
+			b.spawn(func() { b.run(req, b.say(limitText())) })
+		}
+		return
+	}
 	handled.Add(1)
 	logs.add("Perintah " + cmd)
 

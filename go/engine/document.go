@@ -73,7 +73,7 @@ func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
 		return b.deliver(ctx, r, ask, doc)
 	}
 	r.doing("tulis")
-	text, err := compose(ctx, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil,
+	text, err := chatAI(ctx, jobWrite, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil,
 		"Dokumen yang ada\n\n"+doc+"\n\n---\n\nPermintaan perubahan, "+ask)
 	if err != nil {
 		return err
@@ -110,19 +110,6 @@ func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
 }
 
 var reBlank = regexp.MustCompile(`\[\p{Lu}[^\]\n]{1,60}\]`)
-
-// compose menulis isi dokumen. Gemini didahulukan karena sanggup menulis lebih panjang,
-// lalu Groq bila Gemini gagal atau kuncinya kosong.
-func compose(ctx context.Context, system string, past []turn, ask string) (string, error) {
-	if cfg().GeminiKey != "" {
-		text, err := gemini(ctx, geminiVision, system, past, []part{{text: ask}})
-		if err == nil || cfg().GroqKey == "" {
-			return text, err
-		}
-		logs.add("Dokumen ditulis Groq karena Gemini gagal, " + err.Error())
-	}
-	return chatAI(ctx, system, past, ask)
-}
 
 // lately mengambil obrolan terakhir secara utuh, supaya "jadikan itu pdf" tahu isinya.
 func (b *bot) lately(key string) []turn {
@@ -194,9 +181,9 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	var text string
 	var err error
 	if parts != nil {
-		text, err = gemini(ctx, geminiVision, system, b.lately(r.key()), parts)
+		text, err = runAI(ctx, jobWrite, system, b.lately(r.key()), parts)
 	} else {
-		text, err = compose(ctx, system, b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask+near)
+		text, err = chatAI(ctx, jobWrite, system, b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask+near)
 	}
 	if err != nil {
 		return err

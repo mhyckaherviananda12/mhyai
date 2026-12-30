@@ -147,6 +147,27 @@
     var c = parse(A ? A.getConfig() : '{}', {});
     $('useContext').checked = !c.noContext;
     $('moveReaction').checked = !c.stillReaction;
+    showLimit(typeof c.dailyLimit === 'number' ? c.dailyLimit : 20);
+  }
+
+  // 0 berarti bebas.
+  function showLimit(now) {
+    var box = $('dailyLimit');
+    box.textContent = '';
+    [10, 20, 50, 0].forEach(function (n) {
+      var chip = document.createElement('button');
+      chip.className = n === now ? 'chip on' : 'chip';
+      chip.textContent = n ? String(n) : 'Bebas';
+      chip.setAttribute('aria-pressed', String(n === now));
+      chip.onclick = function () {
+        if (!A) return;
+        var c = parse(A.getConfig(), {});
+        c.dailyLimit = n;
+        Native.toast(A.saveConfig(JSON.stringify(c)) ? (n ? 'Batasnya ' + n + ' permintaan sehari' : 'Tanpa batas harian') : 'Pilihan gagal disimpan');
+        showOptions();
+      };
+      box.appendChild(chip);
+    });
   }
 
   function saveOption(id, key, on, off) {

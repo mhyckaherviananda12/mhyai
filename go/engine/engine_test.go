@@ -117,6 +117,9 @@ func jpg(w, h int) []byte {
 var tinyWebP, _ = base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 
 var requests []string
+
+// apiHook membelokkan jawaban API di satu uji. Status 0 berarti jawaban biasa.
+var apiHook func(path, body string) (int, string)
 var ttsStatus = 200
 var chatText = "**Halo** dari Groq"
 var heardText = "besok kuliah jam berapa"
@@ -129,6 +132,13 @@ func fakeAPIs(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		requests = append(requests, r.URL.Path+" "+string(body))
 		p := r.URL.Path
+		if apiHook != nil {
+			if status, answer := apiHook(p, string(body)); status != 0 {
+				w.WriteHeader(status)
+				fmt.Fprint(w, answer)
+				return
+			}
+		}
 		switch {
 		case strings.HasSuffix(p, "/chat/completions"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": chatText}}}})
@@ -144,7 +154,12 @@ func fakeAPIs(t *testing.T) {
 			pcm := base64.StdEncoding.EncodeToString(make([]byte, 48000))
 			fmt.Fprintf(w, `{"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"audio/L16;codec=pcm;rate=24000","data":"%s"}}]}}]}`, pcm)
 		case strings.Contains(p, "generateContent"):
-			fmt.Fprint(w, `{"candidates":[{"content":{"parts":[{"text":"Jawaban Gemini"}]}}]}`)
+			// Teks dijawab dengan chatText seperti Groq, sedangkan foto dan berkas dengan "Jawaban Gemini".
+			answer := chatText
+			if strings.Contains(string(body), "inlineData") {
+				answer = "Jawaban Gemini"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]string{"text": answer}}}}}})
 		case strings.Contains(p, "flux"):
 			fmt.Fprintf(w, `{"result":{"image":"%s"},"success":true}`, base64.StdEncoding.EncodeToString(jpg(64, 64)))
 		case strings.HasSuffix(p, "/search"):
@@ -157,7 +172,7 @@ func fakeAPIs(t *testing.T) {
 	}))
 	t.Cleanup(s.Close)
 	groqBase, geminiBase, cfBase, geoBase, weatherBase = s.URL, s.URL, s.URL, s.URL, s.URL
-	requests, ttsStatus, ttsGone = nil, 200, false
+	requests, ttsStatus, ttsGone, apiHook = nil, 200, false, nil
 	_ = Configure(`{"groqKey":"g","geminiKey":"m","cfAccount":"a","cfToken":"t"}`)
 }
 

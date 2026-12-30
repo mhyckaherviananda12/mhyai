@@ -145,7 +145,7 @@ func (b *bot) fold(key string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	sum, err := chatAI(ctx, "Padatkan menjadi catatan ingatan berbahasa Indonesia, maksimal 120 kata. Pertahankan nama, "+
+	sum, err := chatAI(ctx, jobUsual, "Padatkan menjadi catatan ingatan berbahasa Indonesia, maksimal 120 kata. Pertahankan nama, "+
 		"fakta tentang penanya, hal yang diminta diingat, dan topik yang masih berjalan. Tulis catatannya saja.", nil, s.String())
 	if err != nil {
 		logs.add("Ingatan belum bisa dipadatkan, " + err.Error())

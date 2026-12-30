@@ -29,6 +29,8 @@ Susunan folder
 - `app` berisi aplikasi Android
 - `ci` berisi uji layar dan uji emulator
 
+Model AI dipilih otomatis di `go/engine/models.go`. Sapaan pendek dijawab Groq, pertanyaan biasa dan isi pesan suara oleh Gemini Flash-Lite, dan soal susah dioper sendiri oleh Flash-Lite ke Gemini Flash. Model yang jatahnya habis diistirahatkan sampai terisi lagi. Batas permintaan tiap orang dalam sehari diatur di aplikasi.
+
 Kunci Groq, Gemini, dan Cloudflare diisi di dalam aplikasi. Jangan pernah menaruhnya di repo ini.
 
 Sambungan ke WhatsApp memakai jalur tidak resmi, jadi nomor yang dipakai bisa diblokir.

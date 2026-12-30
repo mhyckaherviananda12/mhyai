@@ -18,6 +18,7 @@ type config struct {
 
 	NoContext     bool `json:"noContext"`     // jangan ingat obrolan sekitar
 	StillReaction bool `json:"stillReaction"` // reaksi loading tidak bergerak
+	DailyLimit    *int `json:"dailyLimit"`    // permintaan AI tiap orang dalam sehari, 0 berarti bebas
 }
 
 var cfgValue atomic.Pointer[config]
@@ -34,6 +35,7 @@ func Configure(jsonText string) error {
 		*p = strings.TrimSpace(*p)
 	}
 	cfgValue.Store(c)
+	wakeAll() // kuncinya mungkin baru diganti
 	if c.NoContext {
 		go func() {
 			st.mu.Lock()

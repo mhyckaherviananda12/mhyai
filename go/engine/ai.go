@@ -25,16 +25,14 @@ var (
 	geoBase     = "https://geocoding-api.open-meteo.com/v1"
 	weatherBase = "https://api.open-meteo.com/v1"
 
-	groqModels   = []string{"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
-	geminiText   = []string{"gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash"}
-	geminiVision = []string{"gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"}
-	geminiTTS    = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"}
+	geminiTTS = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"}
 
 	httpClient = &http.Client{Timeout: 120 * time.Second}
 )
 
 const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang dipakai penanya, " +
-	"biasanya bahasa Indonesia santai dan sopan. Jawab ringkas dan jelas seperti asisten AI pada umumnya, tanpa emoji. Pakai format WhatsApp, " +
+	"biasanya bahasa Indonesia santai dan sopan, tanpa emoji. Jawab paling banyak tiga kalimat yang langsung ke intinya. " +
+	"Lebih panjang hanya bila diminta rinci, diminta daftar atau langkah, atau jawabannya memang tidak lengkap tanpa itu. Pakai format WhatsApp, " +
 	"yaitu *tebal* dan _miring_, tanpa tabel dan tanpa judul Markdown. Kalau tidak tahu, katakan terus terang. " +
 	"Kamu bisa mengingat obrolan, memahami obrolan orang lain di sini bila ditanya, mencari di internet, membaca foto, VN, PDF, Word, Excel, dan PowerPoint, serta membuat PDF. " +
 	"Perintahnya !menu, !ai, !cari, !rangkum, !berkas untuk membuat dokumen, !stop, !lupa untuk menghapus ingatan, " +
@@ -144,38 +142,28 @@ type turn struct {
 	text string
 }
 
-func groqChat(ctx context.Context, system string, turns []turn) (string, error) {
-	key := cfg().GroqKey
-	if key == "" {
-		return "", userError("Kunci Groq belum diisi di aplikasi MhyAi.")
-	}
+func groqOne(ctx context.Context, m brain, system string, turns []turn) (string, error) {
 	msgs := []map[string]string{{"role": "system", "content": system}}
 	for _, t := range turns {
 		msgs = append(msgs, map[string]string{"role": t.role, "content": t.text})
 	}
-	var last error
-	for _, model := range groqModels {
-		body, _ := json.Marshal(map[string]any{"model": model, "messages": msgs, "max_completion_tokens": 2048, "reasoning_effort": "low"})
-		data, err := doRequest(ctx, "Groq", "POST", groqBase+"/chat/completions",
-			map[string]string{"Authorization": "Bearer " + key, "Content-Type": "application/json"}, body)
-		if err != nil {
-			last = err
-			continue
-		}
-		var out struct {
-			Choices []struct {
-				Message struct {
-					Content string `json:"content"`
-				} `json:"message"`
-			} `json:"choices"`
-		}
-		if err := json.Unmarshal(data, &out); err != nil || len(out.Choices) == 0 || strings.TrimSpace(out.Choices[0].Message.Content) == "" {
-			last = userError("Jawaban AI kosong, coba tanya ulang.")
-			continue
-		}
-		return out.Choices[0].Message.Content, nil
+	body, _ := json.Marshal(map[string]any{"model": m.name, "messages": msgs, "max_completion_tokens": 2048, "reasoning_effort": m.think})
+	data, err := doRequest(ctx, "Groq", "POST", groqBase+"/chat/completions",
+		map[string]string{"Authorization": "Bearer " + cfg().GroqKey, "Content-Type": "application/json"}, body)
+	if err != nil {
+		return "", err
 	}
-	return "", last
+	var out struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil || len(out.Choices) == 0 || strings.TrimSpace(out.Choices[0].Message.Content) == "" {
+		return "", userError("Jawaban AI kosong, coba tanya ulang.")
+	}
+	return out.Choices[0].Message.Content, nil
 }
 
 type part struct {
@@ -216,10 +204,7 @@ func geminiCall(ctx context.Context, model string, payload any) (*geminiResponse
 	return out, nil
 }
 
-func gemini(ctx context.Context, models []string, system string, history []turn, parts []part) (string, error) {
-	if cfg().GeminiKey == "" {
-		return "", userError("Kunci Gemini belum diisi di aplikasi MhyAi.")
-	}
+func geminiOne(ctx context.Context, m brain, system string, history []turn, parts []part) (string, error) {
 	contents := []map[string]any{}
 	for _, t := range history {
 		role := "user"
@@ -241,49 +226,42 @@ func gemini(ctx context.Context, models []string, system string, history []turn,
 		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
 		"contents":          contents,
 	}
-	var last error
-	for _, model := range models {
-		out, err := geminiCall(ctx, model, payload)
-		if err != nil {
-			last = err
-			continue
-		}
-		var sb strings.Builder
-		if len(out.Candidates) > 0 {
-			for _, p := range out.Candidates[0].Content.Parts {
-				if !p.Thought {
-					sb.WriteString(p.Text)
-				}
+	restMu.Lock()
+	plain := noThink[m.name]
+	restMu.Unlock()
+	if m.think != "" && !plain {
+		payload["generationConfig"] = map[string]any{"thinkingConfig": map[string]any{"thinkingLevel": m.think}}
+	}
+	out, err := geminiCall(ctx, m.name, payload)
+	var e *apiError
+	if errors.As(err, &e) && e.status == http.StatusBadRequest && payload["generationConfig"] != nil && strings.Contains(strings.ToLower(e.body), "think") {
+		// Pengaturan berpikirnya tidak dikenal model ini, jadi dipakai bawaannya.
+		restMu.Lock()
+		noThink[m.name] = true
+		restMu.Unlock()
+		delete(payload, "generationConfig")
+		out, err = geminiCall(ctx, m.name, payload)
+	}
+	if err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	if len(out.Candidates) > 0 {
+		for _, p := range out.Candidates[0].Content.Parts {
+			if !p.Thought {
+				sb.WriteString(p.Text)
 			}
 		}
-		if strings.TrimSpace(sb.String()) == "" {
-			last = userError("AI tidak bisa menjawab yang itu.")
-			continue
-		}
-		return dropCommand(parts[len(parts)-1].text, sb.String()), nil
 	}
-	return "", last
+	if strings.TrimSpace(sb.String()) == "" {
+		return "", userError("AI tidak bisa menjawab yang itu.")
+	}
+	return sb.String(), nil
 }
 
-// chatAI memakai Groq, lalu Gemini bila Groq gagal atau kuncinya kosong.
-func chatAI(ctx context.Context, system string, history []turn, question string) (string, error) {
-	c := cfg()
-	var groqErr error
-	if c.GroqKey != "" || c.GeminiKey == "" {
-		answer, err := groqChat(ctx, system, append(append([]turn{}, history...), turn{"user", question}))
-		if err == nil {
-			return dropCommand(question, answer), nil
-		}
-		groqErr = err
-		if c.GeminiKey == "" {
-			return "", err
-		}
-	}
-	answer, err := gemini(ctx, geminiText, system, history, []part{{text: question}})
-	if err != nil && groqErr != nil {
-		return "", groqErr
-	}
-	return answer, err
+// chatAI menjalankan satu pekerjaan teks.
+func chatAI(ctx context.Context, kind job, system string, history []turn, question string) (string, error) {
+	return runAI(ctx, kind, system, history, []part{{text: question}})
 }
 
 func transcribe(ctx context.Context, audio []byte) (string, error) {
@@ -316,7 +294,7 @@ func transcribe(ctx context.Context, audio []byte) (string, error) {
 	if bytes.HasPrefix(audio, []byte("RIFF")) {
 		mime = "audio/wav"
 	}
-	return gemini(ctx, geminiVision, "Tulis ulang ucapan di rekaman ini apa adanya. Keluarkan teksnya saja.", nil,
+	return runAI(ctx, jobSee, "Tulis ulang ucapan di rekaman ini apa adanya. Keluarkan teksnya saja.", nil,
 		[]part{{mime: mime, data: audio}})
 }
 
@@ -416,7 +394,7 @@ func makeImage(ctx context.Context, prompt string) ([]byte, error) {
 		return nil, userError("Account ID dan API Token Cloudflare belum diisi di aplikasi MhyAi.")
 	}
 	if c.GroqKey != "" || c.GeminiKey != "" {
-		en, err := chatAI(ctx, "Translate the request into one concise English prompt for an image generator. Reply with the prompt only.", nil, prompt)
+		en, err := chatAI(ctx, jobLight, "Translate the request into one concise English prompt for an image generator. Reply with the prompt only.", nil, prompt)
 		if err == nil && strings.TrimSpace(en) != "" {
 			prompt = strings.Trim(strings.TrimSpace(en), `"`)
 		}

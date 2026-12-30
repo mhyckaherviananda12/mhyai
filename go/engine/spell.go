@@ -201,7 +201,7 @@ func punctuate(ctx context.Context, text string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	a, err := chatAI(ctx, punctuatePrompt+moodRead, nil, text)
+	a, err := chatAI(ctx, jobVoice, punctuatePrompt+moodRead, nil, text)
 	if err != nil {
 		return guess
 	}

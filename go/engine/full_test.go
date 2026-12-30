@@ -208,7 +208,7 @@ func TestBerkasOffice(t *testing.T) {
 	r := newRig(t)
 	r.wa.files["/d"] = docx
 	const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-	if got := textOfReply(t, r.say(docMsg("/d", "tugas.docx", mime, "!rangkum"), false)); got != "Jawaban Gemini" {
+	if got := textOfReply(t, r.say(docMsg("/d", "tugas.docx", mime, "!rangkum"), false)); got != "*Halo* dari Groq" {
 		t.Fatal(got)
 	}
 	if !strings.Contains(requests[len(requests)-1], "Halo dunia") {

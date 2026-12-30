@@ -131,6 +131,12 @@ module.exports = async (page, catat, out) => {
   cek('obrolan sekitar bisa dimatikan', (await pilihan()).noContext === true && !(await page.$eval('#useContext', e => e.checked)));
   await tekan('#useContext'); await wait(150);
   cek('obrolan sekitar bisa dinyalakan lagi', (await pilihan()).noContext === false);
+  cek('batas harian bawaannya 20', await text('#dailyLimit .chip.on') === '20');
+  await tekan('#dailyLimit .chip:last-child'); await wait(150);
+  cek('batas harian bisa dibebaskan', (await pilihan()).dailyLimit === 0 && await text('#dailyLimit .chip.on') === 'Bebas');
+  await tekan('#dailyLimit .chip:nth-child(2)'); await wait(150);
+  cek('batas harian bisa dipasang lagi', (await pilihan()).dailyLimit === 20);
+  await page.screenshot({ path: `${out}/hp-batas.png`, fullPage: true });
   await tekan('#modePrivate'); await wait(200);
   cek('mode privat tersimpan', !(await sembunyi('#ownerBox')) && await page.evaluate(() => JSON.parse(window.Android.getConfig()).private === true));
   const owner = () => page.evaluate(() => JSON.parse(window.Android.getConfig()).owner || '');
