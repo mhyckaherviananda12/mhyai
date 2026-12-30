@@ -9,35 +9,24 @@ import (
 )
 
 // Setiap reaksi memunculkan notifikasi di HP penerimanya. Karena itu bawaannya paling banyak satu reaksi untuk satu
-// permintaan, dan hanya bila pengerjaannya agak lama. Emojinya mengikuti pekerjaannya, misalnya buku saat membaca PDF.
-// Reaksi yang bergantian terus hanya muncul bila dipilih di aplikasi.
+// permintaan, dan hanya bila pengerjaannya agak lama. Mode bergerak tetap berganti, tapi pelan, makin lama makin jarang,
+// lalu berhenti.
 
 const (
 	reactMoving = "gerak"
 	reactNone   = "mati"
-
-	calmWait  = 3 * time.Second // yang selesai sebelum ini tidak diberi reaksi
-	beatFast  = 2500 * time.Millisecond
-	beatSlow  = 7 * time.Second
-	fastTurns = 8  // sesudah ini gantinya melambat supaya WhatsApp tidak kebanjiran reaksi
-	mostTurns = 24 // sesudah ini berhenti berganti
 )
 
-// Emoji kedua adalah yang dipakai bila reaksinya cuma sekali.
-var moods = map[string][]string{
-	"pikir":   {"⏳", "🤔", "⌛", "💭"},
-	"baca":    {"⏳", "📖", "⌛", "👀"},
-	"lihat":   {"⏳", "👀", "⌛", "🖼️"},
-	"dengar":  {"⏳", "🎧", "⌛", "👂"},
-	"cari":    {"⏳", "🔎", "⌛", "🌐"},
-	"tulis":   {"⏳", "✍️", "⌛", "📄"},
-	"suara":   {"⏳", "🎙️", "⌛", "🔊"},
-	"gambar":  {"⏳", "🎨", "⌛", "🖌️"},
-	"stiker":  {"⏳", "✂️", "⌛", "✨"},
-	"obrolan": {"⏳", "💬", "⌛", "👀"},
-	"cuaca":   {"⏳", "🌤️", "⌛", "🌧️"},
-	"foto":    {"⏳", "📎", "⌛", "📄"},
-	"biasa":   {"⌛", "⏳"},
+// Jeda sebelum tiap reaksi dalam detik. Yang selesai sebelum jeda pertama tidak diberi reaksi.
+var (
+	calmBeats   = []int{3}
+	movingBeats = []int{3, 9, 15, 20}
+)
+
+// Emoji pertama menunjukkan pekerjaannya, yang kedua gantinya bila pekerjaan yang sama masih berjalan.
+var moods = map[string][2]string{
+	"pikir": {"🤔", "💭"}, "baca": {"📖", "👀"}, "lihat": {"👀", "🖼️"}, "dengar": {"🎧", "👂"}, "cari": {"🔎", "🌐"}, "tulis": {"✍️", "📄"},
+	"suara": {"🎙️", "🔊"}, "gambar": {"🎨", "🖌️"}, "stiker": {"✂️", "✨"}, "obrolan": {"💬", "👀"}, "cuaca": {"🌤️", "🌧️"}, "foto": {"📎", "📄"}, "biasa": {"⏳", "⌛"},
 }
 
 func moodOf(cmd string) string {
@@ -68,7 +57,6 @@ func moodOf(cmd string) string {
 type progress struct {
 	mu   sync.Mutex
 	mood string
-	step int
 }
 
 // doing mengganti jenis pekerjaan yang ditunjukkan reaksinya.
@@ -78,20 +66,18 @@ func (r *request) doing(mood string) {
 	}
 	r.show.mu.Lock()
 	defer r.show.mu.Unlock()
-	if r.show.mood != mood {
-		r.show.mood, r.show.step = mood, 0
-	}
+	r.show.mood = mood
 }
 
-func (p *progress) next() string {
+// after memilih emoji sesudah last.
+func (p *progress) after(last string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	frames := moods[p.mood]
-	if len(frames) == 0 {
-		frames = moods["biasa"]
+	if m := moods[p.mood]; m[0] == last {
+		return m[1]
+	} else {
+		return m[0]
 	}
-	p.step++
-	return frames[p.step%len(frames)]
 }
 
 // loading memberi tanda bahwa permintaannya sedang dikerjakan. Fungsi yang dikembalikan menghapus tandanya.
@@ -101,48 +87,30 @@ func (b *bot) loading(ctx context.Context, r *request) func() {
 		// Tulisan "sedang mengetik" tidak memunculkan notifikasi.
 		_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaText)
 	}
-	style := cfg().Reaction
-	if style == reactNone {
+	waits := calmBeats
+	switch cfg().Reaction {
+	case reactNone:
 		return func() {}
+	case reactMoving:
+		waits = movingBeats
 	}
 	last := ""
-	if style == reactMoving {
-		last = "⏳"
-		b.react(ctx, r, last)
-	}
 	quit, gone := make(chan struct{}), make(chan struct{})
-	pause := func(d time.Duration) bool {
-		t := time.NewTimer(time.Duration(float64(b.beat) * float64(d) / float64(beatFast)))
-		defer t.Stop()
-		select {
-		case <-quit:
-		case <-ctx.Done():
-		case <-t.C:
-			return true
-		}
-		return false
-	}
 	go func() {
 		defer close(gone)
-		if style != reactMoving {
-			if pause(calmWait) {
-				last = r.show.next()
-				b.react(ctx, r, last)
-			}
-			return
-		}
-		for turn := 0; turn < mostTurns; turn++ {
-			wait := beatFast
-			if turn >= fastTurns {
-				wait = beatSlow
-			}
-			if !pause(wait) {
+		for _, n := range waits {
+			t := time.NewTimer(time.Duration(n) * b.beat)
+			select {
+			case <-quit:
+				t.Stop()
 				return
+			case <-ctx.Done():
+				t.Stop()
+				return
+			case <-t.C:
 			}
-			if now := r.show.next(); now != last {
-				b.react(ctx, r, now)
-				last = now
-			}
+			last = r.show.after(last)
+			b.react(ctx, r, last)
 		}
 	}()
 	return func() {

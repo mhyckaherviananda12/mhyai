@@ -157,7 +157,7 @@
   // Nama, pesan setelah dipilih, dan keterangan tiap pilihan reaksi.
   var REACTIONS = {
     '': ['Sekali', 'Reaksi paling banyak sekali', 'Paling banyak satu emoji untuk satu permintaan, dan hanya kalau pengerjaannya lebih dari 3 detik. Jadi notifikasi tidak berisik.'],
-    gerak: ['Bergerak', 'Reaksi bergerak menyala', 'Emojinya bergantian selama dikerjakan. Setiap pergantian bisa memunculkan notifikasi baru.'],
+    gerak: ['Bergerak', 'Reaksi bergerak menyala', 'Emojinya tetap ganti, tapi pelan. Muncul setelah 3 detik, ganti sekitar 9 detik kemudian, lalu makin jarang. Paling banyak empat kali untuk satu permintaan.'],
     mati: ['Mati', 'Reaksi dimatikan', 'Tidak ada emoji sama sekali, langsung jawabannya saja.']
   };
 

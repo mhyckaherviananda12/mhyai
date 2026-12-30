@@ -114,39 +114,42 @@ func TestObrolanModePrivat(t *testing.T) {
 
 func TestReaksi(t *testing.T) {
 	r := newRig(t)
-	r.beat = 2 * time.Millisecond
-	run := func(work time.Duration) []string {
-		r.wa.reactions = nil
+	run := func(beat, work time.Duration, stages ...string) string {
+		r.beat, r.wa.reactions = beat, nil
 		req := &request{info: r.info(false), cmd: "ai", msg: text("x")}
 		stop := r.loading(t.Context(), req)
-		req.doing("baca")
-		time.Sleep(work)
+		for _, s := range stages {
+			req.doing(s)
+			time.Sleep(work)
+		}
 		stop()
-		return r.wa.reactions
+		return strings.Join(r.wa.reactions, "|")
 	}
+	const beat = 2 * time.Millisecond
 	// Bawaannya satu reaksi yang sesuai pekerjaannya, dan tidak ada sama sekali untuk yang cepat selesai.
-	if got := run(60 * time.Millisecond); strings.Join(got, "|") != "📖|" {
+	if got := run(beat, 60*time.Millisecond, "baca", "pikir"); got != "📖|" {
 		t.Fatal(got)
 	}
-	r.beat = time.Hour
-	if got := run(time.Millisecond); len(got) != 0 {
+	if got := run(time.Hour, 0, "baca"); got != "" {
 		t.Fatal(got)
 	}
-	r.beat = 2 * time.Millisecond
+	// Mode bergerak tetap berganti, tapi berhenti sesudah empat kali selama apa pun pekerjaannya.
 	_ = Configure(`{"groqKey":"g","reaction":"gerak"}`)
-	got := run(40 * time.Millisecond)
-	if len(got) < 5 || strings.Join(got[:4], "") != "⏳📖⌛👀" || got[len(got)-1] != "" {
+	if got := run(beat, 300*time.Millisecond, "baca"); got != "📖|👀|📖|👀|" {
 		t.Fatal(got)
 	}
-	if len(got) > mostTurns+2 {
-		t.Fatal("reaksinya terlalu banyak", len(got))
+	if got := run(10*time.Millisecond, 75*time.Millisecond, "dengar", "suara"); got != "🎧|🎙️|" {
+		t.Fatal(got)
+	}
+	if got := run(time.Hour, 0, "baca"); got != "" {
+		t.Fatal(got)
 	}
 	_ = Configure(`{"groqKey":"g","reaction":"mati"}`)
-	if got := run(40 * time.Millisecond); len(got) != 0 {
+	if got := run(beat, 60*time.Millisecond, "baca"); got != "" {
 		t.Fatal(got)
 	}
 	for cmd := range map[string]bool{"ai": true, "vn": true, "vn3": true, "berkas": true, "s": true, "qr": true} {
-		if len(moods[moodOf(cmd)]) < 2 {
+		if moods[moodOf(cmd)][0] == "" {
 			t.Fatal(cmd)
 		}
 	}

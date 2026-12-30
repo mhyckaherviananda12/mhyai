@@ -12,7 +12,7 @@ Kemampuan lain
 - Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF, sedangkan `!word` atau kalimat yang menyebut Word menghasilkan `.docx` yang bisa diedit dengan gaya judul, daftar, tabel, dan daftar isi bawaan Word. Sesudah dokumennya jadi, `jadikan word` atau `kirim pdfnya` mengganti bentuknya tanpa memakai AI. Gaya, kertas, huruf, spasi, margin, kolom, warna, sampul, daftar isi, dan nomor halaman mengikuti permintaan
 - Obrolan orang lain di tempat yang sama dipahami bila ditanya, dan `!rangkum` tanpa lampiran meringkas obrolan itu. Catatannya paling banyak 80 pesan selama 3 hari, disimpan di HP, dan bisa dimatikan di Pengaturan
-- Reaksi loading paling banyak satu emoji untuk satu permintaan, hanya bila pengerjaannya lebih dari 3 detik. Di Pengaturan bisa dibuat bergerak atau dimatikan
+- Reaksi loading paling banyak satu emoji untuk satu permintaan, hanya bila pengerjaannya lebih dari 3 detik. Di Pengaturan bisa dibuat bergerak pelan, paling banyak empat kali, atau dimatikan
 
 Halaman Suara membuat suara tiruan yang diolah di HP dan dipanggil dengan namanya, misalnya `!budi halo`. Bentuk `!vn1` tetap bisa. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat. Tiap suara bisa diberi catatan gaya bicara yang diikuti AI saat menyusun isi pesan suara.
 

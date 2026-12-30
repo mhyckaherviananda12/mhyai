@@ -68,7 +68,7 @@ type bot struct {
 	rooms     map[string]*room
 	roomsGone bool
 
-	beat    time.Duration // jeda antar reaksi loading
+	beat    time.Duration // satuan waktu reaksi loading
 	pdfs    map[string]*pdfSession
 	sent    map[types.MessageID]bool
 	sentLog []types.MessageID
@@ -88,7 +88,7 @@ func newBot(dir string, host Host, wa waClient) *bot {
 		forgotten: map[string]int{},
 		pdfs:      map[string]*pdfSession{},
 		rooms:     map[string]*room{},
-		beat:      beatFast,
+		beat:      time.Second,
 		sent:      map[types.MessageID]bool{},
 	}
 	b.spawn = func(f func()) {
