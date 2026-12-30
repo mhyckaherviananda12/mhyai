@@ -309,8 +309,17 @@ func (b *bot) handle(evt *events.Message) {
 	ask, own, male, spoken := "", 0, false, false
 	again := false // "ganti suara cowok" tentang pesan suara terakhir, diurus di ask
 	if cmd == "ai" {
-		if _, _, again = switchVoice(args); again {
+		args = b.namedVoice(args)
+		n := 0
+		if n, _, again = switchVoice(args); again {
 			_, _, again = b.lastSpeech(key)
+			if !again && n > 0 && req.source().empty() {
+				// Belum ada ucapan yang bisa diganti suaranya, jadi bacakan pesan yang dibalas atau contoh pendek.
+				cmd, args = "vn"+strconv.Itoa(n), ""
+				if req.quoteText == "" {
+					args = sampleSpeech
+				}
+			}
 		}
 	}
 	if cmd == "ai" && !again {

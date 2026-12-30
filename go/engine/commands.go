@@ -277,7 +277,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 			prompt += "\n\nTanggapi isi pesan suara itu."
 		}
 		if hasSaid && r.own.audio != nil && q == "" {
-			if done, err := b.changeSpeech(ctx, r, said, saidLast, strings.TrimRight(heard, " .")); done {
+			if done, err := b.changeSpeech(ctx, r, said, saidLast, b.namedVoice(strings.TrimRight(heard, " ."))); done {
 				return err
 			}
 		}
@@ -325,7 +325,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if saidLast {
 		doc = ""
 		system += " Kamu baru saja mengirim pesan suara berisi ucapan berikut. Bila pesan terakhir penanya, walaupun salah ketik, meminta ucapan itu diubah " +
-			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + ". Selain itu jawab seperti biasa.\n\n" + said.Text
+			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + "." + b.voiceChoices(r) + " Selain itu jawab seperti biasa.\n\n" + said.Text
 	} else if doc != "" {
 		system += " Kamu sudah mengirim dokumen PDF berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
 			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
@@ -334,6 +334,11 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	a, sources, err := b.think(ctx, r, system, past, q+b.around(r, r.args), search)
 	if err != nil {
 		return err
+	}
+	if saidLast {
+		if done, err := b.switchTo(ctx, r, said, a); done {
+			return err
+		}
 	}
 	if (saidLast || doc != "") && strings.HasPrefix(strings.ToUpper(strings.TrimLeft(a, " *\"'\n")), reviseWord) {
 		if saidLast {

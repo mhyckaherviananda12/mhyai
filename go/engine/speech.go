@@ -89,6 +89,9 @@ func (b *bot) respeak(ctx context.Context, r *request, s speech) error {
 // retell menulis ulang ucapan terakhir sesuai permintaan, lalu mengirimnya sebagai pesan suara lagi.
 func (b *bot) retell(ctx context.Context, r *request, s speech, ask string) error {
 	_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaAudio)
+	if _, n := b.spelled(ask, false); n > 0 {
+		s.Own = n // suara yang disebut di permintaannya didahulukan
+	}
 	past, _ := b.past(r.key())
 	a, err := chatAI(ctx, b.speechGuide(s.Own)+" Kali ini penanya meminta perubahan pada ucapan yang sudah ada. Tulis ulang ucapannya secara lengkap sesuai permintaan itu.",
 		past, "Ucapan sebelumnya, \""+s.Text+"\"\n\nPermintaan perubahan, "+ask)
