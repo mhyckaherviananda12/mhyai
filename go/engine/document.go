@@ -8,9 +8,9 @@ import (
 	"unicode"
 )
 
-// Membuat berkas PDF dari permintaan seperti "buatkan surat izin".
+// Membuat berkas PDF atau Word dari permintaan seperti "buatkan surat izin".
 
-const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsung dijadikan PDF siap cetak, jadi isinya harus lengkap dan tata letaknya rapi. " +
+const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsung dijadikan berkas PDF atau Word siap cetak, jadi isinya harus lengkap dan tata letaknya rapi. " +
 	"Jenisnya bebas, misalnya tugas, makalah, surat, proposal, laporan, CV, notulen, modul, atau daftar. Ikuti permintaan penanya soal isi, bahasa, " +
 	"panjang, susunan, dan tata letak. Bila tidak disebutkan, pakai bahasa Indonesia yang baik dan susunan yang lazim untuk jenis itu, " +
 	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji.\n\n" +
@@ -53,7 +53,7 @@ var (
 		`revisi(?:in)?|edit(?:in)?|perpanjang|panjangin|perpendek|pendekin|singkatin|rapikan|rapiin|isi(?:in|kan)?|lengkapi(?:n)?|kurangi(?:n)?`)
 	reRedo   = words(`(?:buat|bikin|tulis|susun)(?:in|kan)?\s+ulang`)
 	reAgain  = regexp.MustCompile(`(?i)\b(?:ulang|ulangi|revisi|yang tadi)\b`)
-	reResend = regexp.MustCompile(`(?i)^(?:tolong\s+|coba\s+)?kirim(?:in|kan)?\s+(?:(?:ulang|lagi|file|filenya|pdf|pdfnya|berkasnya|dokumennya|dong|ya)[\s.!]*)+$`)
+	reResend = regexp.MustCompile(`(?i)^(?:tolong\s+|coba\s+)?kirim(?:in|kan)?\s+(?:(?:ulang|lagi|file|filenya|pdf|pdfnya|word|wordnya|berkasnya|dokumennya|dong|ya)[\s.!]*)+$`)
 )
 
 // lastDocument mengembalikan dokumen terakhir di obrolan ini. fresh berarti dokumen itu balasan paling akhir.
@@ -67,9 +67,36 @@ func (b *bot) lastDocument(key string) (doc, title string, fresh bool) {
 	return m.Doc, m.DocTitle, len(m.Turns) == m.DocTurns
 }
 
-// revise mengubah dokumen terakhir lalu mengirimnya lagi sebagai PDF.
+// ownDocument menandai lampiran yang sebenarnya dokumen buatan bot sendiri.
+func ownDocument(r *request, m media, title string) bool {
+	if !r.own.empty() || m.doc == nil {
+		return false
+	}
+	name := m.doc.GetFileName()
+	return name == fileName(title, asPDF) || name == fileName(title, asWord)
+}
+
+// convert mengirim dokumen terakhir dalam bentuk lain tanpa memanggil AI, misalnya "jadikan word".
+func (b *bot) convert(ctx context.Context, r *request, ask string) (bool, error) {
+	doc, title, fresh := b.lastDocument(r.key())
+	if doc == "" || !onlyKind(ask) {
+		return false, nil
+	}
+	m := r.source()
+	ours := ownDocument(r, m, title)
+	if !ours && (!m.empty() || r.quoteText != "" || !fresh && !reItsFile.MatchString(ask)) {
+		return false, nil
+	}
+	r.doing("tulis")
+	return true, b.deliver(ctx, r, ask, doc)
+}
+
+// revise mengubah dokumen terakhir lalu mengirimnya lagi.
 func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
-	if reResend.MatchString(ask) {
+	b.memMu.Lock()
+	r.kind = b.loadMemory(r.key()).DocKind
+	b.memMu.Unlock()
+	if reResend.MatchString(ask) || onlyKind(ask) {
 		return b.deliver(ctx, r, ask, doc)
 	}
 	r.doing("tulis")
@@ -87,24 +114,44 @@ func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
 	return b.deliver(ctx, r, ask, obey(text, ask))
 }
 
-// deliver mengirim dokumen sebagai PDF dan mengingat isinya secara utuh.
+// deliver mengirim dokumen sebagai PDF, Word, atau keduanya, lalu mengingat isinya secara utuh. Jenis yang tidak disebut
+// mengikuti dokumen terakhir bila sedang diubah, selain itu PDF.
 func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
-	data, pages, title, err := writePDF(text)
-	if err != nil {
-		return err
+	key, kind, title := r.key(), fileKind(ask), ""
+	if kind == "" {
+		kind = r.kind
 	}
-	if err := b.sendPDF(ctx, r, data, pages, fileName(title)); err != nil {
-		return err
+	if kind == "" {
+		kind = asPDF
 	}
-	key := r.key()
-	b.remember(key, r.info.PushName, ask, "Dokumen \""+title+"\" sudah kukirim sebagai PDF.")
+	if kind != asWord {
+		data, pages, name, err := writePDF(text)
+		if err != nil {
+			return err
+		}
+		if err := b.sendFile(ctx, r, data, pages, fileName(name, asPDF), "application/pdf"); err != nil {
+			return err
+		}
+		title = name
+	}
+	if kind != asPDF {
+		data, name, err := writeWord(text)
+		if err != nil {
+			return err
+		}
+		if err := b.sendFile(ctx, r, data, 0, fileName(name, asWord), wordMime); err != nil {
+			return err
+		}
+		title = name
+	}
+	b.remember(key, r.info.PushName, ask, "Dokumen \""+title+"\" sudah kukirim sebagai "+kindName(kind)+".")
 	b.memMu.Lock()
 	m := b.loadMemory(key)
-	m.Doc, m.DocTitle, m.DocAt, m.DocTurns = clip(text, 60000), title, b.now().Unix(), len(m.Turns)
+	m.Doc, m.DocTitle, m.DocAt, m.DocTurns, m.DocKind = clip(text, 60000), title, b.now().Unix(), len(m.Turns), kind
 	b.saveMemory(key, m)
 	b.memMu.Unlock()
 	if reBlank.MatchString(text) {
-		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya, atau minta dihapus, nanti PDF-nya kukirim lagi.")
+		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya, atau minta dihapus, nanti berkasnya kukirim lagi.")
 	}
 	return nil
 }
@@ -130,21 +177,26 @@ func (b *bot) lately(key string) []turn {
 func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	ask, wish := r.args, r.args
 	m := r.source()
+	if done, err := b.convert(ctx, r, r.args); done {
+		return err
+	}
 	if r.quoteText != "" && r.quoteText != r.args {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
 	if ask == "" && m.doc == nil && m.image == nil && m.audio == nil {
-		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru")
+		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru\n!word surat izin tidak masuk kuliah")
 	}
 	if doc, _, _ := b.lastDocument(r.key()); doc != "" && m.empty() && reAgain.MatchString(r.args) {
 		return b.revise(ctx, r, doc, r.args)
 	}
-	if doc, title, _ := b.lastDocument(r.key()); doc != "" && r.own.empty() && m.doc != nil && m.doc.GetFileName() == fileName(title) {
+	if doc, title, _ := b.lastDocument(r.key()); doc != "" && ownDocument(r, m, title) {
 		return b.revise(ctx, r, doc, r.args)
 	}
 	system := writerPrompt + " Hari ini " + dateID(b.now().In(b.loc)) + "."
 	if ask == "" {
 		ask = "Rapikan isi lampiran ini menjadi dokumen yang rapi."
+	} else if !m.empty() && onlyKind(r.args) {
+		ask = "Salin seluruh isi lampiran ini apa adanya menjadi dokumen yang rapi, tanpa meringkas."
 	}
 	var parts []part
 	switch {
@@ -188,6 +240,9 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if err != nil {
 		return err
 	}
+	if k := fileKind(wish); k != "" {
+		r.kind = k
+	}
 	return b.deliver(ctx, r, "Buatkan berkas, "+ask, obey(text, wish))
 }
 
@@ -199,7 +254,17 @@ func (b *bot) makeLetter(ctx context.Context, r *request) error {
 	return b.makeDocument(ctx, r)
 }
 
-func fileName(title string) string {
+// makeWord menjalankan !word, yaitu !berkas yang hasilnya Word.
+func (b *bot) makeWord(ctx context.Context, r *request) error {
+	if r.kind = asWord; r.args == "" {
+		if doc, title, _ := b.lastDocument(r.key()); doc != "" && (r.source().empty() || ownDocument(r, r.source(), title)) {
+			return b.deliver(ctx, r, "Jadikan Word", doc)
+		}
+	}
+	return b.makeDocument(ctx, r)
+}
+
+func fileName(title, kind string) string {
 	s := strings.Map(func(c rune) rune {
 		if unicode.IsLetter(c) || unicode.IsDigit(c) || c == ' ' || c == '-' {
 			return c
@@ -209,6 +274,9 @@ func fileName(title string) string {
 	s = strings.TrimSpace(clip(strings.Join(strings.Fields(s), " "), 60))
 	if s == "" {
 		s = "Dokumen MhyAi"
+	}
+	if kind == asWord {
+		return s + ".docx"
 	}
 	return s + ".pdf"
 }

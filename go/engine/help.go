@@ -7,7 +7,7 @@ import (
 
 // Orang yang hanya bertanya bot ini bisa apa dijawab langsung dari sini, supaya tidak memakai jatah AI.
 
-const helpText = "Aku bisa bantu tanya jawab, cari info, baca foto dan berkas, bikin PDF, gambar, stiker, pesan suara, dan pengingat.\n\n" +
+const helpText = "Aku bisa bantu tanya jawab, cari info, baca foto dan berkas, bikin PDF dan Word, gambar, stiker, pesan suara, dan pengingat.\n\n" +
 	"Tulis saja maunya apa. Daftar perintahnya ada di *!menu*"
 
 var (

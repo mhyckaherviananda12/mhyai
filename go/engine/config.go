@@ -16,9 +16,9 @@ type config struct {
 	Private   bool   `json:"private"` // hanya pemilik yang dilayani
 	Owner     string `json:"owner"`   // nomor lain yang boleh pakai, dipisah koma
 
-	NoContext     bool `json:"noContext"`     // jangan ingat obrolan sekitar
-	StillReaction bool `json:"stillReaction"` // reaksi loading tidak bergerak
-	DailyLimit    *int `json:"dailyLimit"`    // permintaan AI tiap orang dalam sehari, 0 berarti bebas
+	NoContext  bool   `json:"noContext"`  // jangan ingat obrolan sekitar
+	Reaction   string `json:"reaction"`   // reaksi loading, kosong berarti sekali saja, gerak, atau mati
+	DailyLimit *int   `json:"dailyLimit"` // permintaan AI tiap orang dalam sehari, 0 berarti bebas
 }
 
 var cfgValue atomic.Pointer[config]

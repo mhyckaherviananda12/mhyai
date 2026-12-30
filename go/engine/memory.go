@@ -35,6 +35,7 @@ type memory struct {
 	DocTitle string `json:"docTitle,omitempty"`
 	DocAt    int64  `json:"docAt,omitempty"`
 	DocTurns int    `json:"docTurns,omitempty"`
+	DocKind  string `json:"docKind,omitempty"` // pdf, word, atau keduanya
 
 	// Pesan suara terakhir, supaya bisa diulang atau diubah lewat obrolan.
 	Say *speech `json:"say,omitempty"`
@@ -86,7 +87,7 @@ func (b *bot) past(key string) ([]turn, string) {
 			// Balasan lama yang berawalan perintah jangan sampai ditiru lagi.
 			text = dropCommand("", text)
 			if strings.HasPrefix(text, oldDocMark) {
-				text = "Dokumennya sudah kukirim sebagai PDF."
+				text = "Dokumennya sudah kukirim."
 			}
 		}
 		out = append(out, turn{t.R, clip(text, contextClip)})

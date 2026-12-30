@@ -35,7 +35,7 @@ func costsAI(r *request) bool {
 	switch r.cmd {
 	case "ai":
 		return r.args != "" || r.quoteText != "" || !r.source().empty()
-	case "cari", "rangkum", "berkas", "surat", "gambar", "sgambar":
+	case "cari", "rangkum", "berkas", "surat", "word", "gambar", "sgambar":
 		return true
 	}
 	return strings.HasPrefix(r.cmd, "vn") && (r.args != "" || r.quoteText != "")

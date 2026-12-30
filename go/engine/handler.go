@@ -134,9 +134,10 @@ type request struct {
 	own       media
 	quoted    media
 	quoteText string
-	compose   bool // isi pesan suaranya disusun AI
-	ready     bool // teksnya sudah siap dibacakan apa adanya
-	quotesUs  bool // membalas pesan buatan bot
+	compose   bool   // isi pesan suaranya disusun AI
+	ready     bool   // teksnya sudah siap dibacakan apa adanya
+	quotesUs  bool   // membalas pesan buatan bot
+	kind      string // jenis berkas yang diminta, kosong bila tidak disebut
 	expiry    uint32
 	show      *progress
 }

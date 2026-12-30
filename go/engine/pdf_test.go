@@ -69,15 +69,20 @@ func TestTulisanDalamKalimat(t *testing.T) {
 }
 
 // Tulisan AI yang berantakan tidak boleh membuat PDF gagal atau macet.
-func TestPDFBerantakan(t *testing.T) {
+// messy berisi dokumen yang tidak rapi dari AI. Semuanya tetap harus menjadi berkas yang sah.
+func messy() map[string]string {
 	long := strings.Repeat("kata ", 3000)
-	for name, text := range map[string]string{
+	return map[string]string{
 		"kosong": "", "judul saja": "# ", "emoji": "😀😀", "sampul saja": "# J\n:::sampul\nA\n:::", "pagar terbuka": "# J\n:::kotak\nisi\n\n:::ttd\nA | B",
 		"tabel miring": "# J\n| a | b |\n|---|\n| c |\n||\n| d | e | f |", "tabel tanpa isi": "|---|---|", "sel raksasa": "| a | b |\n|---|---|\n| 1 | " + long + "|",
 		"kotak raksasa": ":::kotak\n" + long + "\n:::", "kata raksasa": strings.Repeat("a", 5000), "bab banyak": "---\ndaftar isi: ya\nnomor awal: romawi\n---\n# J\n" + strings.Repeat("# BAB I\n# ISI\n\n## A\n\nteks\n\n", 60),
 		"pindah halaman": "# J\n\\halaman\n\\halaman\nisi\n\\halaman", "kertas kecil": "---\nkertas: A5\nmargin: 6 6 6 6\nukuran: 20\nkolom: 3\n---\n# Judul yang panjang sekali\n\n" + long[:2000] + "\n\n| satu | dua | tiga |\n|---|---|---|\n| kata panjang | kata | kata |",
 		"ttd aneh": ":::ttd\n|\n\n| |\nNama\n:::", "daftar isi kosong": "---\ndaftar isi: ya\n---\nhalo",
-	} {
+	}
+}
+
+func TestPDFBerantakan(t *testing.T) {
+	for name, text := range messy() {
 		for _, look := range []string{"resmi", "modern", "minimalis"} {
 			opts, body := splitLayout(text)
 			opts["gaya"] = look

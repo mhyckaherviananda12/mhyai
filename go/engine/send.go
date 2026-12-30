@@ -179,18 +179,23 @@ func (b *bot) stickerMessage(ctx context.Context, r *request, webp []byte) (*waE
 	}, nil
 }
 
-func (b *bot) sendPDF(ctx context.Context, r *request, data []byte, pages int, name string) error {
+func (b *bot) sendPDF(ctx context.Context, r *request, data []byte, pages int) error {
+	return b.sendFile(ctx, r, data, pages, "MhyAi "+b.now().In(b.loc).Format("02-01 15.04")+".pdf", "application/pdf")
+}
+
+func (b *bot) sendFile(ctx context.Context, r *request, data []byte, pages int, name, mime string) error {
 	up, err := b.upload(ctx, data, whatsmeow.MediaDocument)
 	if err != nil {
 		return err
 	}
-	if name == "" {
-		name = "MhyAi " + b.now().In(b.loc).Format("02-01 15.04") + ".pdf"
-	}
-	return b.send(ctx, r.info.Chat, &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{
+	m := &waE2E.DocumentMessage{
 		URL: proto.String(up.URL), DirectPath: proto.String(up.DirectPath), MediaKey: up.MediaKey,
 		FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: proto.Uint64(uint64(len(data))),
-		Mimetype: proto.String("application/pdf"), FileName: proto.String(name), Title: proto.String(name),
-		PageCount: proto.Uint32(uint32(pages)), ContextInfo: quoteInfo(r),
-	}})
+		Mimetype: proto.String(mime), FileName: proto.String(name), Title: proto.String(name),
+		ContextInfo: quoteInfo(r),
+	}
+	if pages > 0 {
+		m.PageCount = proto.Uint32(uint32(pages))
+	}
+	return b.send(ctx, r.info.Chat, &waE2E.Message{DocumentMessage: m})
 }

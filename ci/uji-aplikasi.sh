@@ -11,12 +11,12 @@ tunggu_js "Android.selfTestResult() !== ''" 600 >/dev/null
 js "Android.selfTestResult()" > "$OUT/selftest.json"
 catat "Uji diri $(cat "$OUT/selftest.json")"
 nilai() { python3 -c "import json,sys; print(json.load(open('$OUT/selftest.json')).get('$1','tidak ada'))" 2>/dev/null; }
-for k in opus stiker bulat teks gerak foto kecil menu pdf suara tiru rasa simpan bunyi dokumen; do
+for k in opus stiker bulat teks gerak foto kecil menu pdf suara tiru rasa simpan bunyi dokumen word; do
   case "$(nilai $k)" in ok*) lulus "uji diri $k" ;; *) gagal "uji diri $k ($(nilai $k))" ;; esac
 done
 catat "INFO  hapus latar di emulator, $(nilai latar)"
 catat "INFO  server WhatsApp, $(nilai server)"
-for f in tiru0.pcm tiru1.pcm tiru2.pcm tiru3.pcm rasa10.pcm rasa11.pcm rasa12.pcm rasa13.pcm rasa20.pcm rasa21.pcm rasa22.pcm rasa23.pcm suara.ogg stiker.webp bulat.webp teks.webp gerak.webp latar.webp foto.png dokumen.pdf; do
+for f in tiru0.pcm tiru1.pcm tiru2.pcm tiru3.pcm rasa10.pcm rasa11.pcm rasa12.pcm rasa13.pcm rasa20.pcm rasa21.pcm rasa22.pcm rasa23.pcm suara.ogg stiker.webp bulat.webp teks.webp gerak.webp latar.webp foto.png dokumen.pdf rapi.docx; do
   adb exec-out run-as $PKG sh -c "cat files/selftest/$f 2>/dev/null" > "$OUT/$f"
   [ -s "$OUT/$f" ] || rm -f "$OUT/$f"
 done

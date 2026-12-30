@@ -3,10 +3,12 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -80,10 +82,21 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 		data, _, err := buildPDF([][]byte{photo})
 		return data, err
 	})
+	const sample = "---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n"
 	check("dokumen", "rapi.pdf", func() ([]byte, error) {
-		data, pages, _, err := writePDF("---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n")
+		data, pages, _, err := writePDF(sample)
 		if err == nil && pages != 3 {
 			err = fmt.Errorf("halamannya %d", pages)
+		}
+		return data, err
+	})
+	check("word", "rapi.docx", func() ([]byte, error) {
+		data, _, err := writeWord(sample)
+		if err == nil {
+			var text string
+			if text, err = officeContent("docx", data); err == nil && !strings.Contains(text, "Tulisan tebal dan miring") {
+				err = errors.New("isinya hilang")
+			}
 		}
 		return data, err
 	})

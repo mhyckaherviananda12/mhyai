@@ -23,6 +23,7 @@ const menuText = "*MhyAi*\n" +
 	"> ```!cari``` cari info\n" +
 	"> ```!rangkum``` ringkas berkas\n" +
 	"> ```!berkas``` buat PDF\n" +
+	"> ```!word``` buat Word\n" +
 	"> ```!stop``` akhiri obrolan\n" +
 	"> ```!lupa``` hapus ingatan\n" +
 	"\n" +
@@ -81,6 +82,8 @@ func (b *bot) command(cmd string) action {
 		return b.makeDocument
 	case "surat":
 		return b.makeLetter
+	case "word":
+		return b.makeWord
 	}
 	if reMyVoice.MatchString(cmd) {
 		n, _ := strconv.Atoi(cmd[2:])
@@ -219,7 +222,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	system := b.persona(r, summary)
 	// Dokumen buatan bot sendiri tidak perlu diunduh, isinya masih tersimpan.
 	doc, title, fresh := b.lastDocument(r.key())
-	ours := doc != "" && r.own.empty() && m.doc != nil && m.doc.GetFileName() == fileName(title)
+	ours := doc != "" && ownDocument(r, m, title)
 	if ours {
 		m = media{}
 	}
@@ -235,6 +238,9 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		}
 	}
 	if doc != "" && m.empty() {
+		if done, err := b.convert(ctx, r, q); done {
+			return err
+		}
 		s := q
 		skip(&s, reFiller)
 		_, redo := take(&s, reRedo)
@@ -333,7 +339,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		system += " Kamu baru saja mengirim pesan suara berisi ucapan berikut. Bila pesan terakhir penanya, walaupun salah ketik, meminta ucapan itu diubah " +
 			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + "." + b.voiceChoices(r) + " Selain itu jawab seperti biasa.\n\n" + untag(said.Text)
 	} else if doc != "" {
-		system += " Kamu sudah mengirim dokumen PDF berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
+		system += " Kamu sudah mengirim dokumen berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
 			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
 			". Selain itu jawab seperti biasa dan jangan menulis ulang dokumennya.\n\n" + clip(doc, 5000)
 	}
@@ -849,7 +855,7 @@ func (b *bot) finishPDF(ctx context.Context, r *request, s *pdfSession) error {
 	if err != nil {
 		return err
 	}
-	if err := b.sendPDF(ctx, r, data, n, ""); err != nil {
+	if err := b.sendPDF(ctx, r, data, n); err != nil {
 		return err
 	}
 	if n < len(pages) {

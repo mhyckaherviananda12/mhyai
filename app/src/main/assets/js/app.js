@@ -146,24 +146,35 @@
   function showOptions() {
     var c = parse(A ? A.getConfig() : '{}', {});
     $('useContext').checked = !c.noContext;
-    $('moveReaction').checked = !c.stillReaction;
-    showLimit(typeof c.dailyLimit === 'number' ? c.dailyLimit : 20);
+    var limit = typeof c.dailyLimit === 'number' ? c.dailyLimit : 20, reaction = REACTIONS[c.reaction] ? c.reaction : '';
+    chips('dailyLimit', [10, 20, 50, 0], limit, function (n) { return n ? String(n) : 'Bebas'; }, function (n) {
+      return n ? 'Batasnya ' + n + ' permintaan sehari' : 'Tanpa batas harian';
+    });
+    chips('reaction', ['', 'gerak', 'mati'], reaction, function (k) { return REACTIONS[k][0]; }, function (k) { return REACTIONS[k][1]; });
+    $('reactionNote').textContent = REACTIONS[reaction][2];
   }
 
-  // 0 berarti bebas.
-  function showLimit(now) {
-    var box = $('dailyLimit');
+  // Nama, pesan setelah dipilih, dan keterangan tiap pilihan reaksi.
+  var REACTIONS = {
+    '': ['Sekali', 'Reaksi paling banyak sekali', 'Paling banyak satu emoji untuk satu permintaan, dan hanya kalau pengerjaannya lebih dari 3 detik. Jadi notifikasi tidak berisik.'],
+    gerak: ['Bergerak', 'Reaksi bergerak menyala', 'Emojinya bergantian selama dikerjakan. Setiap pergantian bisa memunculkan notifikasi baru.'],
+    mati: ['Mati', 'Reaksi dimatikan', 'Tidak ada emoji sama sekali, langsung jawabannya saja.']
+  };
+
+  // Deretan pilihan yang langsung tersimpan saat ditekan.
+  function chips(key, list, now, name, done) {
+    var box = $(key);
     box.textContent = '';
-    [10, 20, 50, 0].forEach(function (n) {
+    list.forEach(function (value) {
       var chip = document.createElement('button');
-      chip.className = n === now ? 'chip on' : 'chip';
-      chip.textContent = n ? String(n) : 'Bebas';
-      chip.setAttribute('aria-pressed', String(n === now));
+      chip.className = value === now ? 'chip on' : 'chip';
+      chip.textContent = name(value);
+      chip.setAttribute('aria-pressed', String(value === now));
       chip.onclick = function () {
         if (!A) return;
         var c = parse(A.getConfig(), {});
-        c.dailyLimit = n;
-        Native.toast(A.saveConfig(JSON.stringify(c)) ? (n ? 'Batasnya ' + n + ' permintaan sehari' : 'Tanpa batas harian') : 'Pilihan gagal disimpan');
+        c[key] = value;
+        Native.toast(A.saveConfig(JSON.stringify(c)) ? done(value) : 'Pilihan gagal disimpan');
         showOptions();
       };
       box.appendChild(chip);
@@ -505,7 +516,6 @@
   $('resetImg').onclick = function () { A.resetMenuImage(); };
 
   saveOption('useContext', 'noContext', 'Bot memahami obrolan sekitar', 'Dimatikan, catatannya dihapus');
-  saveOption('moveReaction', 'stillReaction', 'Reaksi bergerak menyala', 'Reaksi tidak bergerak');
 
   loadConfig();
   showOptions();

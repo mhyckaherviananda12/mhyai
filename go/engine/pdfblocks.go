@@ -56,7 +56,7 @@ var (
 	reBreak   = regexp.MustCompile(`(?i)^\s*(?:\\?(?:halaman|pagebreak|newpage)|:::\s*halaman(?:\s*baru)?|<!--\s*pagebreak\s*-->|\[halaman baru\])\s*(?::::)?\s*$`)
 	reOpen    = regexp.MustCompile(`^\s*:{3,}\s*([\p{L} ]+?)\s*$`)
 	reClose   = regexp.MustCompile(`^\s*:{3,}\s*$`)
-	reField   = regexp.MustCompile(`^(?:\*\*)?(\p{L}[\p{L}\d /.()-]{0,30}?)(?:\*\*)?\s*:(?:\*\*)?(?:\s+(.*))?$`)
+	reField   = regexp.MustCompile(`^(?:\*\*)?(\p{L}[\p{L}\d /.,()-]{0,30}?)(?:\*\*)?\s*:(?:\*\*)?(?:\s+(.*))?$`)
 	reBR      = regexp.MustCompile(`(?i)<br\s*/?>`)
 	reChapter = regexp.MustCompile(`(?i)^(?:bab\s+[ivxlc\d]+\b|pendahuluan\b)`)
 )

@@ -112,27 +112,37 @@ func TestObrolanModePrivat(t *testing.T) {
 	}
 }
 
-func TestReaksiBergerak(t *testing.T) {
+func TestReaksi(t *testing.T) {
 	r := newRig(t)
 	r.beat = 2 * time.Millisecond
-	run := func() []string {
+	run := func(work time.Duration) []string {
 		r.wa.reactions = nil
 		req := &request{info: r.info(false), cmd: "ai", msg: text("x")}
 		stop := r.loading(t.Context(), req)
 		req.doing("baca")
-		time.Sleep(40 * time.Millisecond)
+		time.Sleep(work)
 		stop()
 		return r.wa.reactions
 	}
-	got := run()
-	if len(got) < 5 || strings.Join(got[:4], "") != "⏳👀⌛📖" || got[len(got)-1] != "" {
+	// Bawaannya satu reaksi yang sesuai pekerjaannya, dan tidak ada sama sekali untuk yang cepat selesai.
+	if got := run(60 * time.Millisecond); strings.Join(got, "|") != "📖|" {
+		t.Fatal(got)
+	}
+	r.beat = time.Hour
+	if got := run(time.Millisecond); len(got) != 0 {
+		t.Fatal(got)
+	}
+	r.beat = 2 * time.Millisecond
+	_ = Configure(`{"groqKey":"g","reaction":"gerak"}`)
+	got := run(40 * time.Millisecond)
+	if len(got) < 5 || strings.Join(got[:4], "") != "⏳📖⌛👀" || got[len(got)-1] != "" {
 		t.Fatal(got)
 	}
 	if len(got) > mostTurns+2 {
 		t.Fatal("reaksinya terlalu banyak", len(got))
 	}
-	_ = Configure(`{"groqKey":"g","stillReaction":true}`)
-	if got := run(); strings.Join(got, "|") != "⏳|" {
+	_ = Configure(`{"groqKey":"g","reaction":"mati"}`)
+	if got := run(40 * time.Millisecond); len(got) != 0 {
 		t.Fatal(got)
 	}
 	for cmd := range map[string]bool{"ai": true, "vn": true, "vn3": true, "berkas": true, "s": true, "qr": true} {

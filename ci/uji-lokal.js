@@ -126,7 +126,12 @@ module.exports = async (page, catat, out) => {
   await page.screenshot({ path: `${out}/hp-atur.png`, fullPage: true });
   cek('mode awal publik, daftar nomor tetap bisa diisi', !(await sembunyi('#ownerBox')) && (await text('#modeNote')).startsWith('Semua orang'));
   const pilihan = () => page.evaluate(() => JSON.parse(window.Android.getConfig()));
-  cek('pilihan obrolan dan reaksi menyala dari awal', await page.$eval('#useContext', e => e.checked) && await page.$eval('#moveReaction', e => e.checked));
+  cek('obrolan sekitar menyala dari awal', await page.$eval('#useContext', e => e.checked));
+  cek('reaksi bawaannya sekali saja', await text('#reaction .chip.on') === 'Sekali' && (await text('#reactionNote')).includes('satu emoji'));
+  await tekan('#reaction .chip:last-child'); await wait(150);
+  cek('reaksi bisa dimatikan', (await pilihan()).reaction === 'mati' && await text('#reaction .chip.on') === 'Mati');
+  await tekan('#reaction .chip:first-child'); await wait(150);
+  cek('reaksi bisa dikembalikan', (await pilihan()).reaction === '');
   await tekan('#useContext'); await wait(150);
   cek('obrolan sekitar bisa dimatikan', (await pilihan()).noContext === true && !(await page.$eval('#useContext', e => e.checked)));
   await tekan('#useContext'); await wait(150);

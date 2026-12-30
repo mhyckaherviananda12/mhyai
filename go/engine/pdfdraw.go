@@ -39,9 +39,22 @@ type sheet struct {
 	found []entry
 	last  int // jumlah halaman dari putaran sebelumnya
 	start int // halaman pertama isi dari putaran sebelumnya
+
+	lead  float64 // tinggi baris dibanding ukuran hurufnya
+	spots []spot  // letak tulisan di sampul, dipakai juga oleh Word
+	band  float64 // tinggi bidang warna di sampul
 }
 
-func writePDF(text string) ([]byte, int, string, error) {
+type spot struct {
+	lines    []string
+	from, to float64
+	look     look
+}
+
+const pdfLead = 1.16
+
+// drawPDF menata seluruh halaman. Diulang sampai nomor halaman dan daftar isinya cocok.
+func drawPDF(text string, lead float64) (*sheet, string, error) {
 	opts, body := splitLayout(clip(text, 60000))
 	l := readLayout(opts, body)
 	var lines []string
@@ -50,18 +63,17 @@ func writePDF(text string) ([]byte, int, string, error) {
 	}
 	l.header, l.footer = printable(l.header), printable(l.footer)
 	blocks := parseBlocks(lines)
-	title := titleOf(blocks)
 	var s *sheet
 	last, start := 0, 0
 	var toc []entry
 	for range 5 {
-		s = &sheet{l: l, last: last, start: start, toc: toc, lines: map[string]float64{}}
+		s = &sheet{l: l, lead: lead, last: last, start: start, toc: toc, lines: map[string]float64{}}
 		if err := s.open(); err != nil {
-			return nil, 0, "", err
+			return nil, "", err
 		}
 		s.draw(blocks)
 		if err := s.pdf.Error(); err != nil {
-			return nil, 0, "", err
+			return nil, "", err
 		}
 		same := s.pdf.PageCount() == last && s.body == start && len(toc) == len(s.found)
 		for i := range s.found {
@@ -71,6 +83,14 @@ func writePDF(text string) ([]byte, int, string, error) {
 			break
 		}
 		last, start, toc = s.pdf.PageCount(), s.body, s.found
+	}
+	return s, titleOf(blocks), nil
+}
+
+func writePDF(text string) ([]byte, int, string, error) {
+	s, title, err := drawPDF(text, pdfLead)
+	if err != nil {
+		return nil, 0, "", err
 	}
 	s.pdf.SetTitle(title, true)
 	s.pdf.SetCreator("MhyAi", true)
@@ -87,12 +107,24 @@ func titleOf(blocks []docBlock) string {
 			return bare(strings.ReplaceAll(b.text, "\n", " "))
 		}
 	}
+	// Surat berkop dinamai menurut perihalnya.
+	for _, b := range blocks {
+		for _, r := range b.rows {
+			if k := strings.ToLower(strings.TrimSpace(r[0])); b.kind == "data" && (k == "perihal" || k == "hal") && bare(r[1]) != "" {
+				if t := bare(r[1]); strings.HasPrefix(strings.ToLower(t), "surat") || strings.HasPrefix(strings.ToLower(t), "undangan") {
+					return t
+				} else {
+					return "Surat " + t
+				}
+			}
+		}
+	}
 	for _, b := range blocks {
 		if b.kind == "sampul" {
 			return bare(strings.TrimLeft(strings.SplitN(b.text, "\n", 2)[0], "# "))
 		}
 		if b.text != "" && b.kind != "ttd" {
-			return bare(strings.SplitN(b.text, "\n", 2)[0])
+			return bare(strings.TrimLeft(strings.SplitN(b.text, "\n", 2)[0], "# "))
 		}
 	}
 	return ""
@@ -115,9 +147,9 @@ func (s *sheet) open() error {
 
 // Ukuran dan halaman
 
-func (s *sheet) lh(size float64) float64 { return size * pt * 1.16 * s.l.space }
+func (s *sheet) lh(size float64) float64 { return size * pt * s.lead * s.l.space }
 
-func (s *sheet) tight(size float64) float64 { return size * pt * 1.16 * math.Min(s.l.space, 1.2) }
+func (s *sheet) tight(size float64) float64 { return size * pt * s.lead * math.Min(s.l.space, 1.2) }
 
 func (s *sheet) bottom() float64 { return s.l.h - s.l.margin[3] }
 
@@ -772,14 +804,18 @@ func (s *sheet) drawContents() {
 	s.gap = line
 }
 
+func (s *sheet) keyWidth(rows [][]string) float64 {
+	key := 0.0
+	for _, r := range rows {
+		key = math.Max(key, s.measure(r[0], "", s.l.size))
+	}
+	return math.Min(key, s.width()*0.45) + 2.5
+}
+
 func (s *sheet) drawFields(rows [][]string) {
 	s.space()
 	size, line := s.l.size, s.lh(s.l.size)
-	key := 0.0
-	for _, r := range rows {
-		key = math.Max(key, s.measure(r[0], "", size))
-	}
-	key = math.Min(key, s.width()*0.45) + 2.5
+	key := s.keyWidth(rows)
 	for _, r := range rows {
 		s.need(line)
 		x, y := s.left(), s.y
@@ -789,8 +825,9 @@ func (s *sheet) drawFields(rows [][]string) {
 	}
 }
 
-// drawSigns menggambar tanda tangan. Kolomnya dipisah garis tegak, baris kosong menjadi ruang tanda tangan.
-func (s *sheet) drawSigns(t string) {
+// signRows memilah tanda tangan menjadi baris dan kolom. Kolomnya dipisah garis tegak, baris tanpa isi menjadi
+// ruang tanda tangan.
+func signRows(t string) ([][]string, int) {
 	lines := strings.Split(t, "\n")
 	cols, blank := 1, false
 	for _, l := range lines {
@@ -798,7 +835,6 @@ func (s *sheet) drawSigns(t string) {
 		blank = blank || strings.Trim(l, "| ") == ""
 	}
 	cols = min(cols, 4)
-	size, line := s.l.size, s.tight(s.l.size)*1.05
 	if !blank && len(lines) > 1 {
 		// AI lupa memberi ruang tanda tangan, jadi disisipkan sebelum nama.
 		at := len(lines) - 1
@@ -810,32 +846,47 @@ func (s *sheet) drawSigns(t string) {
 		}
 		lines = append(lines[:at], append([]string{""}, lines[at:]...)...)
 	}
+	var out [][]string
+	for _, l := range lines {
+		if strings.Trim(l, "| ") == "" {
+			if len(out) == 0 || out[len(out)-1] != nil {
+				out = append(out, nil)
+			}
+			continue
+		}
+		cells := strings.Split(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(l), "||"), "||"), "|")
+		cells = cells[:min(len(cells), cols)]
+		for i := range cells {
+			cells[i] = strings.TrimSpace(cells[i])
+		}
+		out = append(out, cells)
+	}
+	return out, cols
+}
+
+func (s *sheet) drawSigns(t string) {
+	lines, cols := signRows(t)
+	size, line := s.l.size, s.tight(s.l.size)*1.05
 	s.gap = math.Max(s.gap, line)
 	s.space()
 	s.need(line * float64(len(lines)+3))
 	wide := s.width() / float64(cols)
 	from := s.left()
 	if cols == 1 {
-		wide = math.Min(s.width(), math.Max(70, s.width()*0.45))
+		wide = signWidth(s.width())
 		from += s.width() - wide
 	}
-	gapped := false
-	for _, l := range lines {
-		if strings.Trim(l, "| ") == "" {
-			if !gapped {
-				s.y += line * 3.2
-			}
-			gapped = true
+	for _, cells := range lines {
+		if cells == nil {
+			s.y += line * 3.2
 			continue
 		}
-		gapped = false
-		cells := strings.Split(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(l), "||"), "||"), "|")
 		high := 1
-		for i, c := range cells[:min(len(cells), cols)] {
-			if strings.TrimSpace(c) == "" {
+		for i, c := range cells {
+			if c == "" {
 				continue
 			}
-			rows := s.wrap(strings.TrimSpace(c), "", size, wide-4, 0)
+			rows := s.wrap(c, "", size, wide-4, 0)
 			high = max(high, len(rows))
 			for n, r := range rows {
 				s.put(r, from+float64(i)*wide+2, s.y+float64(n)*line, wide-4, line, size, "C")
@@ -845,6 +896,9 @@ func (s *sheet) drawSigns(t string) {
 	}
 	s.gap = line * 0.5
 }
+
+// signWidth adalah lebar tanda tangan yang sendirian di kanan.
+func signWidth(full float64) float64 { return math.Min(full, math.Max(70, full*0.45)) }
 
 func (s *sheet) drawBox(inner []docBlock) {
 	size, line, pad := s.l.size, s.lh(s.l.size), 4.0
@@ -942,7 +996,8 @@ func (s *sheet) drawBox(inner []docBlock) {
 
 var reNumeric = regexp.MustCompile(`^(?:Rp\s?)?[-+]?[\d.,]+\s?%?$|^-$`)
 
-func (s *sheet) drawTable(b docBlock) {
+// tableShape menghitung ukuran huruf, lebar tiap kolom, dan perataannya.
+func (s *sheet) tableShape(b docBlock) (float64, []float64, []string) {
 	cols := 0
 	for _, r := range b.rows {
 		cols = max(cols, len(r))
@@ -953,7 +1008,7 @@ func (s *sheet) drawTable(b docBlock) {
 		size = s.l.size - 0.5
 	}
 	size = math.Max(size, 8)
-	const padX, padY = 1.8, 1.3
+	const padX = 1.8
 	avail := s.width()
 	low, high := make([]float64, cols), make([]float64, cols)
 	sizes := func() (float64, float64) {
@@ -1025,6 +1080,13 @@ func (s *sheet) drawTable(b docBlock) {
 			aligns[i] = "R"
 		}
 	}
+	return size, wide, aligns
+}
+
+func (s *sheet) drawTable(b docBlock) {
+	size, wide, aligns := s.tableShape(b)
+	cols, resmi, avail := len(wide), s.l.look == "resmi", s.width()
+	const padX, padY = 1.8, 1.3
 	line := size * pt * 1.25
 	type cell struct{ rows []row }
 	layoutRow := func(n int) ([]cell, float64) {
@@ -1165,7 +1227,7 @@ func (s *sheet) drawCover(title, t string) {
 		groups[len(groups)-1] = append(groups[len(groups)-1], strings.TrimLeft(l, "# "))
 	}
 	size, line := s.l.size, s.tight(s.l.size)*1.2
-	group := func(g []string, y float64, k look) {
+	place := func(g []string, y float64, k look) {
 		s.y = y
 		if len(g) > 2 && k.align == "C" {
 			// Baris seperti "Disusun oleh" di atas nama tidak ikut disejajarkan.
@@ -1193,6 +1255,10 @@ func (s *sheet) drawCover(title, t string) {
 			s.text(l, k)
 		}
 	}
+	group := func(g []string, y float64, k look) {
+		place(g, y, k)
+		s.spots = append(s.spots, spot{g, y, s.y, k})
+	}
 	tall := func(g []string, k look) float64 {
 		n := 0
 		for _, l := range g {
@@ -1203,8 +1269,7 @@ func (s *sheet) drawCover(title, t string) {
 	if s.l.look == "resmi" {
 		k := look{size: size, line: line, align: "C"}
 		big := look{style: "B", size: size + 4, line: s.tight(size+4) * 1.1, align: "C"}
-		s.y = s.l.margin[1] + 8
-		s.text(title, big)
+		group([]string{title}, s.l.margin[1]+8, big)
 		bold := k
 		bold.style, bold.size = "B", size+2
 		var foot []string
@@ -1249,8 +1314,8 @@ func (s *sheet) drawCover(title, t string) {
 	if len(groups) > 0 && len(groups[0]) > 0 && len(groups) > 1 {
 		s.y -= tall(groups[0], look{size: size + 2, line: line * 1.1}) - line
 	}
-	s.y = math.Max(s.y, s.l.margin[1])
-	s.text(title, k)
+	s.band = band
+	group([]string{title}, math.Max(s.y, s.l.margin[1]), k)
 	if len(groups) > 1 {
 		group(groups[0], s.y+4, look{size: size + 2, line: line * 1.1, align: "L"})
 		groups = groups[1:]
