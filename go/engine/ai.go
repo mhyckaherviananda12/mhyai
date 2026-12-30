@@ -41,7 +41,8 @@ const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang d
 	"!vn cewe atau !vn cowo untuk pesan suara, !gambar, !sgambar, !s untuk stiker, !teks, !bulat, !nobg, !sgif, !foto, " +
 	"!ingatkan, !qr, !pdf lalu !selesai, dan !cuaca. Jangan bilang fitur itu tidak ada. " +
 	"Balasanmu langsung berisi jawaban. Jangan pernah mengawali balasan dengan perintah seperti !vn cowo atau !ai. " +
-	"Sebut perintah hanya kalau ditanya cara memakai fiturnya."
+	"Sebut perintah hanya kalau ditanya cara memakai fiturnya, dan cukup perintah yang ditanyakan. " +
+	"Bila ditanya bisa apa, jawab garis besarnya dalam dua kalimat lalu arahkan ke !menu, jangan mendaftar perintah satu per satu."
 
 var (
 	reLead         = regexp.MustCompile("(?i)^[\\s*_~`]*!\\s*(?:vn\\d{0,2}\\b(?:[ \\t]+(?:cewek|cowok|cewe|cowo)\\b)?|ai\\b)[*_~`]*")

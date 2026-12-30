@@ -306,6 +306,9 @@ func (b *bot) handle(evt *events.Message) {
 		b.extend(key)
 	}
 	// Kalimat biasa seperti "buat stiker ini" diteruskan ke perintahnya.
+	if cmd == "ai" && asksHelp(args) && req.source().empty() && (req.quoteText == "" || req.quotesUs) {
+		cmd, args = "bantuan", ""
+	}
 	ask, own, male, spoken := "", 0, false, false
 	again := false // "ganti suara cowok" tentang pesan suara terakhir, diurus di ask
 	if cmd == "ai" {
@@ -399,7 +402,7 @@ func (b *bot) run(r *request, f action) {
 			_ = b.reply(ctx, r, "Gagal diproses, coba lagi ya.")
 		}
 	}()
-	if r.cmd != "menu" && r.cmd != "stop" && r.cmd != "lupa" {
+	if r.cmd != "menu" && r.cmd != "bantuan" && r.cmd != "stop" && r.cmd != "lupa" {
 		stop := b.loading(ctx, r)
 		defer stop()
 	}

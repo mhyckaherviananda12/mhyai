@@ -57,6 +57,8 @@ func (b *bot) command(cmd string) action {
 		return b.ask
 	case "rangkum":
 		return b.summarize
+	case "bantuan":
+		return func(ctx context.Context, r *request) error { return b.reply(ctx, r, helpText) }
 	case "vn":
 		return b.voice
 	case "gambar", "sgambar":
