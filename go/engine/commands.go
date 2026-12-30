@@ -325,7 +325,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if saidLast {
 		doc = ""
 		system += " Kamu baru saja mengirim pesan suara berisi ucapan berikut. Bila pesan terakhir penanya, walaupun salah ketik, meminta ucapan itu diubah " +
-			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + "." + b.voiceChoices(r) + " Selain itu jawab seperti biasa.\n\n" + said.Text
+			"atau dibuat ulang, jawab hanya dengan satu kata " + reviseWord + "." + b.voiceChoices(r) + " Selain itu jawab seperti biasa.\n\n" + untag(said.Text)
 	} else if doc != "" {
 		system += " Kamu sudah mengirim dokumen PDF berikut kepada penanya. Bila pesan terakhirnya, walaupun salah ketik, meminta dokumen itu diubah, " +
 			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
@@ -449,7 +449,9 @@ func (b *bot) voice(ctx context.Context, r *request) error {
 
 func (b *bot) plainVoice(ctx context.Context, r *request, v voiceRequest) error {
 	return b.speakRequest(ctx, r, v, "Contoh\n!vn cewe halo, lagi apa?\n!vn cowo ceria selamat ulang tahun ya\n!vn cewe jelaskan apa itu pelangi",
-		func(ctx context.Context, text string) ([]byte, int, error) { return speak(ctx, text, v.male, v.style) })
+		func(ctx context.Context, text string) ([]byte, int, error) {
+			return speak(ctx, untag(text), v.male, v.style)
+		})
 }
 
 // ownVoice menjalankan !vn1 dan seterusnya. Suara tiruan hanya boleh dipakai dari akun bot
@@ -477,8 +479,8 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 	v := voiceRequest{text: strings.TrimSpace(r.args), own: n, compose: r.compose || !r.ready && wantsCompose(r.args)}
 	return b.speakRequest(ctx, r, v, "Contoh  "+b.voiceCall(n)+" halo, lagi apa?",
 		func(ctx context.Context, text string) ([]byte, int, error) {
-			if v.compose || r.ready {
-				text = sayable(text)
+			if v.compose || hasMood(text) {
+				text = guessMood(sayable(text))
 			} else {
 				text = punctuate(ctx, text)
 			}
@@ -528,7 +530,7 @@ func (b *bot) composeSpeech(ctx context.Context, r *request, ask string, own int
 	}
 	r.doing("suara")
 	a = plainSpeech(a)
-	b.remember(r.key(), r.info.PushName, q, a)
+	b.remember(r.key(), r.info.PushName, q, untag(a))
 	return a, nil
 }
 
@@ -556,7 +558,7 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	pcm, rate, err := say(ctx, text)
 	if err != nil {
 		logs.add("VN gagal, " + err.Error())
-		return b.reply(ctx, r, explain(err)+"\n\nIni versi teksnya.\n"+text)
+		return b.reply(ctx, r, explain(err)+"\n\nIni versi teksnya.\n"+untag(text))
 	}
 	if err := b.sendVoice(ctx, r, pcm, rate); err != nil {
 		return err

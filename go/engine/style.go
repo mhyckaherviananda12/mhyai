@@ -84,11 +84,15 @@ func (b *bot) voiceStyle(own int) string {
 
 // speechGuide adalah petunjuk menyusun ucapan, ditambah gaya bicara suaranya bila ada.
 func (b *bot) speechGuide(own int) string {
+	guide := speechPrompt
+	if own > 0 {
+		guide += moodCompose
+	}
 	note := b.voiceStyle(own)
 	if note == "" {
-		return speechPrompt
+		return guide
 	}
-	return speechPrompt + " Suara yang membacakan punya catatan gaya bicara berikut. Ikuti tingkat santainya, sapaan, selipan kata, logat, dan panjang kalimatnya secara wajar, " +
+	return guide + " Suara yang membacakan punya catatan gaya bicara berikut. Ikuti tingkat santainya, sapaan, selipan kata, logat, dan panjang kalimatnya secara wajar, " +
 		"jangan semua cirinya dijejalkan sekaligus. Catatan ini hanya soal cara bicara. Bila menyebut nama orang, cukup pakai gayanya. Jangan mengaku sebagai orang itu, jangan mengutip ucapannya, " +
 		"dan jangan mengarang pernyataan, janji, pengakuan, dukungan, atau permintaan uang atas namanya. Catatannya, \"" + note + "\"."
 }

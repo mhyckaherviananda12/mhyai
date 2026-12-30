@@ -68,12 +68,15 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 3004;
     private static final int REQ_MENU = 3005;
     private static final int REQ_SAMPLE = 3006;
+    private static final int REQ_EXTRA = 3007;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private volatile String selfResult = "";
+    private volatile int extraVoice;       // suara yang sedang ditambah contoh ekspresinya
+    private volatile String extraKind = "";
     private volatile byte[] voiceSample; // WAV yang dipilih, belum dikirim
 
     private WebView web;
@@ -311,6 +314,30 @@ public class MainActivity extends Activity {
             });
             return;
         }
+        if (req == REQ_EXTRA) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData();
+            final int n = extraVoice;
+            final String kind = extraKind;
+            callJs("window.onVoiceExtra && window.onVoiceExtra(null)");
+            work.execute(() -> {
+                String err = "";
+                byte[] wav = null;
+                try {
+                    wav = AudioClip.toWav(this, u, 20);
+                } catch (Throwable e) {
+                    err = reason(e);
+                }
+                try {
+                    if (wav != null) Engine.addVoiceSample(engineDir(), n, kind, wav, new MediaTools(this, null));
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onVoiceExtra && window.onVoiceExtra(" + JSONObject.quote(err) + ")";
+                ui.post(() -> callJs(js));
+            });
+            return;
+        }
         if (req == REQ_SAMPLE) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri u = data.getData();
@@ -320,7 +347,7 @@ public class MainActivity extends Activity {
                 long seconds = 0;
                 byte[] wav = null;
                 try {
-                    wav = AudioClip.toWav(this, u, 30);
+                    wav = AudioClip.toWav(this, u, 60);
                     double length = AudioClip.seconds(wav);
                     seconds = Math.round(length);
                     if (length < 9.5) {
@@ -675,6 +702,15 @@ public class MainActivity extends Activity {
                 return String.valueOf(e.getMessage());
             }
         }
+
+        /** Pilih rekaman untuk satu ekspresi, misalnya marah atau ketawa. */
+        @JavascriptInterface public void pickExtra(int n, String kind) {
+            extraVoice = n;
+            extraKind = kind;
+            pickClip(REQ_EXTRA);
+        }
+
+        @JavascriptInterface public void removeExtra(int n, String kind) { Engine.removeVoiceSample(engineDir(), n, kind); }
 
         @JavascriptInterface public String setVoiceStyle(int n, String note) {
             try {

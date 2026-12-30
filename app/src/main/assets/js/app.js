@@ -230,6 +230,7 @@
       item.appendChild(label);
       item.appendChild(remove);
       item.appendChild(styleNote(v));
+      item.appendChild(moodRow(v));
       box.appendChild(item);
     });
   }
@@ -280,6 +281,53 @@
     wrap.appendChild(show);
     return wrap;
   }
+
+  // Contoh ekspresi asli tiap suara. Ketuk untuk menambah, ketuk dua kali pada yang sudah ada untuk menghapus.
+  var MOODS = [['marah', 'Marah'], ['senang', 'Senang'], ['sedih', 'Sedih'], ['lembut', 'Lembut'], ['ketawa', 'Ketawa'], ['napas', 'Hela napas']];
+  var extraArmed = { key: '', at: 0 };
+
+  function moodRow(v) {
+    var wrap = document.createElement('div');
+    var title = document.createElement('p');
+    var row = document.createElement('div');
+    wrap.className = 'style moods';
+    title.className = 'hint';
+    title.textContent = 'Contoh ekspresi, boleh dikosongkan';
+    row.className = 'chips';
+    MOODS.forEach(function (m) {
+      var has = (v.extra || []).indexOf(m[0]) >= 0;
+      var chip = document.createElement('button');
+      chip.className = has ? 'chip on' : 'chip';
+      chip.textContent = m[1];
+      chip.setAttribute('aria-pressed', has ? 'true' : 'false');
+      chip.onclick = function () {
+        if (!has) {
+          Native.toast(m[0] === 'ketawa' || m[0] === 'napas' ? 'Pilih rekaman ' + m[1].toLowerCase() + ' saja, paling lama 6 detik' : 'Pilih rekaman orangnya saat ' + m[0] + ', minimal 4 detik');
+          A.pickExtra(v.n, m[0]);
+          return;
+        }
+        var key = v.n + m[0];
+        if (extraArmed.key !== key || Date.now() - extraArmed.at > 4000) {
+          extraArmed = { key: key, at: Date.now() };
+          Native.toast('Ketuk sekali lagi untuk menghapus contoh ini');
+          return;
+        }
+        A.removeExtra(v.n, m[0]);
+        showVoices();
+      };
+      row.appendChild(chip);
+    });
+    wrap.appendChild(title);
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  // null berarti rekamannya sedang diolah.
+  window.onVoiceExtra = function (err) {
+    if (err === null) { Native.toast('Mengolah rekaman'); return; }
+    Native.toast(err || 'Contoh ekspresi ditambahkan');
+    showVoices();
+  };
 
   window.onVoiceStyle = function (err, n, text) {
     var ask = document.querySelector('[data-ask="' + n + '"]');

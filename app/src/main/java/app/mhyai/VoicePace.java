@@ -60,7 +60,7 @@ final class VoicePace {
     }
 
     /** Nada tiap 10 milidetik dalam semiton, dihitung dari tengah bingkai 40 milidetik. Nol bila tidak bernada. */
-    private static double[] contour(float[] in, int rate) {
+    static double[] contour(float[] in, int rate) {
         int down = rate / 8000, size = 320, hop = 80, low = 8000 / 400, high = 8000 / 65;
         float[] a = new float[in.length / down];
         for (int i = 0; i < a.length; i++) {
@@ -98,7 +98,7 @@ final class VoicePace {
     }
 
     /** Lima titik sebaran nada, atau null bila bagian yang bernada terlalu sedikit. */
-    private static double[] spread(double[] pitch) {
+    static double[] spread(double[] pitch) {
         double[] all = java.util.Arrays.stream(pitch).filter(x -> x != 0).sorted().toArray();
         if (all.length < 15) return null;
         // Bacaan yang jauh dari nada tengah hampir selalu salah satu oktaf.
@@ -204,6 +204,12 @@ final class VoicePace {
         // Pertanyaan ya atau tidak lazimnya naik di ujung. Selain itu ikuti kebiasaan orangnya.
         double goal = style[2] + (chunk.contains("?") && !ASKING.matcher(chunk).find() ? 2 : 0);
         return Double.isNaN(end) ? s : s - 0.01 * Math.min(4, Math.abs(end - goal));
+    }
+
+    /** Nada tengah satu ucapan, atau nilai yang lazim bila tidak terbaca. */
+    static double middle(float[] a, int rate) {
+        double[] s = a.length < rate / 2 ? null : spread(contour(a, rate));
+        return s == null ? 14 : s[2];
     }
 
     static double speed(float[] speech, int rate, String chunk) { return syllables(chunk) / talking(speech, rate); }

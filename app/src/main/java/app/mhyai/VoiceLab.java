@@ -39,7 +39,7 @@ final class VoiceLab {
     static final double SAME = 0.55;
     static final int RATE = AudioClip.RATE;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
-    private static final float TEMPERATURE = 0.3f, END = -6f;
+    private static final float END = -6f;
     /** Langkah tambahan sesudah tanda selesai, karena ekor kata terakhir masih berbunyi. */
     private static final int TAIL = 10;
     /** Detik per huruf paling cepat yang masih wajar. */
@@ -58,8 +58,9 @@ final class VoiceLab {
     };
 
     private final File dir;
+    private final Context context;
 
-    VoiceLab(Context c) { dir = new File(c.getFilesDir(), "mesin-suara"); }
+    VoiceLab(Context c) { context = c; dir = new File(c.getFilesDir(), "mesin-suara"); }
 
     boolean ready() {
         for (String[] m : MODELS) if (!new File(dir, m[0]).exists()) return false;
@@ -183,92 +184,229 @@ final class VoiceLab {
         return learn(VoiceDsp.fromPcm(sampleWav, 44));
     }
 
-    /** Isinya ciri pembicara untuk menilai hasil, contoh suara yang sudah disandikan, lalu catatan gaya bicaranya. */
+    /**
+     * Isinya ciri pembicara untuk menilai hasil, contoh suara yang sudah disandikan, lalu catatan gaya bicaranya.
+     * Dari rekaman yang cukup panjang ikut disimpan bagian paling bertenaga dan paling pelan, dipakai saat emosinya cocok.
+     */
     byte[] learn(float[] sample) throws Exception {
         float[] clean = VoiceDsp.tidy(sample, RATE);
         if (clean.length < RATE) throw new IOException("Suaranya terlalu pelan atau sunyi");
-        float[] prompt = head(clean, PROMPT);
         try (Models m = new Models(0, 2)) {
-            float[] who = person(m, sample), code;
-            try (OnnxTensor in = m.floats(prompt, 1, 1, prompt.length); OrtSession.Result r = m.s[0].run(Collections.singletonMap("audio", in))) {
-                code = output(r, 0);
-            }
-            float[] style = VoicePace.style(sample, RATE);
-            ByteBuffer b = ByteBuffer.allocate((who.length + code.length + style.length) * 4).order(ByteOrder.LITTLE_ENDIAN);
-            b.asFloatBuffer().put(who).put(code).put(style);
-            return b.array();
+            float[] who = person(m, sample), code = encode(m, head(clean, PROMPT)), style = VoicePace.style(sample, RATE);
+            Map<String, byte[]> box = new LinkedHashMap<>();
+            box.put("", bytes(who, code, style));
+            int[] peaks = VoiceMood.peaks(clean, RATE);
+            String[] names = {"kuat", "pelan"};
+            for (int i = 0; i < 2; i++) if (peaks[i] >= 0)
+                box.put(names[i], bytes(encode(m, Arrays.copyOfRange(clean, peaks[i], Math.min(clean.length, peaks[i] + VoiceMood.PIECE * RATE)))));
+            return box.size() == 1 ? box.get("") : VoiceBox.pack(box);
         }
     }
 
-    /** Membacakan teks dengan suara yang sudah dipelajari. Hasilnya PCM 24 kHz. */
-    byte[] speak(String text, byte[] voice) throws Exception {
-        float[] all = new float[voice.length / 4];
-        ByteBuffer.wrap(voice).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(all);
-        // Suara yang ditambahkan sebelum ada catatan gaya tetap bisa dipakai, hanya lajunya memakai perkiraan umum.
-        float[] style = null;
-        if (all.length > PRINT + WIDTH && (all.length - PRINT) % WIDTH == VoicePace.STYLE) {
-            float[] tail = Arrays.copyOfRange(all, all.length - VoicePace.STYLE, all.length);
-            if (VoicePace.isStyle(tail)) { style = tail; all = Arrays.copyOf(all, all.length - VoicePace.STYLE); }
+    private static float[] encode(Models m, float[] audio) throws Exception {
+        try (OnnxTensor in = m.floats(audio, 1, 1, audio.length); OrtSession.Result r = m.s[0].run(Collections.singletonMap("audio", in))) { return output(r, 0); }
+    }
+
+    private static byte[] bytes(float[]... all) {
+        int n = 0;
+        for (float[] a : all) n += a.length;
+        ByteBuffer b = ByteBuffer.allocate(n * 4).order(ByteOrder.LITTLE_ENDIAN);
+        for (float[] a : all) for (float x : a) b.putFloat(x);
+        return b.array();
+    }
+
+    private static float[] floats(byte[] data) {
+        float[] out = new float[data.length / 4];
+        ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(out);
+        return out;
+    }
+
+    /** Satu orang yang suaranya sudah dipelajari. */
+    private static final class Person {
+        final float[] who, code, style;
+
+        Person(byte[] data) throws IOException {
+            float[] all = floats(data), found = null;
+            // Suara yang ditambahkan sebelum ada catatan gaya tetap bisa dipakai, hanya lajunya memakai perkiraan umum.
+            if (all.length > PRINT + WIDTH && (all.length - PRINT) % WIDTH == VoicePace.STYLE) {
+                float[] tail = Arrays.copyOfRange(all, all.length - VoicePace.STYLE, all.length);
+                if (VoicePace.isStyle(tail)) { found = tail; all = Arrays.copyOf(all, all.length - VoicePace.STYLE); }
+            }
+            if ((all.length - PRINT) % WIDTH != 0 || all.length < PRINT + WIDTH)
+                throw new IOException("Suara ini dari versi lama. Hapus di aplikasi MhyAi lalu tambahkan lagi");
+            style = found;
+            who = Arrays.copyOf(all, PRINT);
+            code = Arrays.copyOfRange(all, PRINT, all.length);
         }
-        if ((all.length - PRINT) % WIDTH != 0 || all.length < PRINT + WIDTH)
-            throw new IOException("Suara ini dari versi lama. Hapus di aplikasi MhyAi lalu tambahkan lagi");
-        float[] who = Arrays.copyOf(all, PRINT);
-        String plain = WordPieces.plain(text);
-        if (plain.isEmpty()) throw new IOException("Tidak ada kata yang bisa dibacakan");
+    }
 
-        try (Models m = new Models(1, 2, 3, 4, 5)) {
-            WordPieces words = new WordPieces(read("kamus.model"));
+    /** Contoh suara yang paling cocok untuk satu emosi. Tanpa contoh khusus, dipakai suara biasanya. */
+    private static String sampleFor(Map<String, byte[]> box, VoiceMood mood) {
+        for (String s : mood.samples) if (box.containsKey(s)) return s;
+        return "";
+    }
+
+    private static final java.util.regex.Pattern TAG = java.util.regex.Pattern.compile("\\[([a-z]+)\\]");
+    /** Keras ucapan biasa, supaya beda antara lembut dan marah selalu terdengar. */
+    private static final double LEVEL = 0.1;
+
+    /**
+     * Membacakan teks dengan suara yang sudah dipelajari. Hasilnya PCM 24 kHz. Penanda seperti [marah] berlaku sampai
+     * penanda berikutnya, sedangkan [ketawa], [napas], dan [terkesiap] menjadi bunyi di tempat itu.
+     */
+    byte[] speak(String text, byte[] voice) throws Exception {
+        Map<String, byte[]> box = VoiceBox.open(voice);
+        if (VoiceBox.open(box.get("")).size() > 1) { // contoh emosi buatan pemiliknya membungkus berkas suara aslinya
+            Map<String, byte[]> own = VoiceBox.open(box.remove(""));
+            own.putAll(box);
+            box = own;
+        }
+        Person person = new Person(box.get(""));
+
+        List<String[]> pieces = new ArrayList<>(); // nama emosi atau bunyi, lalu teksnya
+        java.util.regex.Matcher tag = TAG.matcher(text);
+        String mood = "biasa";
+        int at = 0;
+        boolean words = false;
+        for (boolean more = true; more; ) {
+            more = tag.find();
+            String plain = WordPieces.plain(text.substring(at, more ? tag.start() : text.length()));
+            if (!plain.isEmpty()) { pieces.add(new String[]{mood, plain}); words = true; }
+            if (!more) break;
+            at = tag.end();
+            if (VoiceSounds.is(tag.group(1))) pieces.add(new String[]{tag.group(1), null});
+            else mood = tag.group(1);
+        }
+        if (pieces.isEmpty()) throw new IOException("Tidak ada kata yang bisa dibacakan");
+
+        List<VoicePart> parts = new ArrayList<>();
+        List<Double> pause = new ArrayList<>();
+        Map<Integer, String> sounds = new HashMap<>();
+        if (words) try (Models m = new Models(1, 2, 3, 4, 5)) {
+            WordPieces dictionary = new WordPieces(read("kamus.model"));
             byte[] npy = read("awal.npy");
-            float[] prompt = new float[all.length - PRINT + WIDTH];
-            ByteBuffer.wrap(npy, npy.length - WIDTH * 4, WIDTH * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(prompt, 0, WIDTH);
-            System.arraycopy(all, PRINT, prompt, WIDTH, all.length - PRINT);
-
-            List<String> chunks = words.chunks(plain, 50);
-            int tries = plain.length() <= 160 ? 3 : 2;
-            List<VoicePart> parts = new ArrayList<>();
-            double[] pause = new double[chunks.size()];
-            Map<String, OnnxTensor> blank = m.fresh(3, 2);
-            try (OrtSession.Result heard = step(m, new float[0], prompt, blank)) {
-                Map<String, OnnxTensor> ready = next(blank, heard, 2);
-                Random random = new Random();
-                for (int k = 0; k < chunks.size(); k++) {
-                    String chunk = chunks.get(k);
-                    // Hasilnya selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang suara, laju, dan nadanya paling seperti orangnya.
-                    // Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
-                    double least = chunk.length() * SHORTEST;
-                    long[] ids = words.encode(WordPieces.closed(chunk));
-                    List<VoicePart> made = new ArrayList<>();
-                    VoicePart longest = null;
-                    for (int i = 0; i < tries + 3 && made.size() < tries; i++) {
-                        VoicePart p = say(m, ready, ids, least, random);
-                        if (longest == null || p.spoken > longest.spoken) longest = p;
-                        if (p.spoken >= least * RATE) made.add(p);
+            float[] start = floats(Arrays.copyOfRange(npy, npy.length - WIDTH * 4, npy.length));
+            int length = 0;
+            for (String[] p : pieces) if (p[1] != null) length += p[1].length();
+            int tries = length <= 160 ? 3 : 2;
+            Map<String, Voice> voices = new HashMap<>();
+            Random random = new Random();
+            try {
+                for (String[] p : pieces) {
+                    if (p[1] == null) {
+                        if (!pause.isEmpty()) pause.set(pause.size() - 1, 0.16);
+                        sounds.put(parts.size(), p[0]);
+                        parts.add(null);
+                        pause.add(0.2);
+                        continue;
                     }
-                    if (made.isEmpty()) made.add(longest);
-                    double[] lengths = new double[made.size()];
-                    for (int i = 0; i < lengths.length; i++) lengths[i] = made.get(i).spoken;
-                    Arrays.sort(lengths);
-                    double usual = (lengths[(lengths.length - 1) / 2] + lengths[lengths.length / 2]) / 2;
-                    VoicePart best = made.get(0);
-                    double score = -9;
-                    for (VoicePart p : made) {
-                        double s = p.spoken < RATE / 4 ? -5 : VoicePace.score(VoiceDsp.cosine(who, person(m, p.speech())), p.speech(), RATE, chunk, style);
-                        if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
-                        if (s > score) { score = s; best = p; }
+                    VoiceMood feel = VoiceMood.of(p[0]);
+                    String sample = sampleFor(box, feel);
+                    Voice v = voices.get(sample);
+                    if (v == null) {
+                        // Contoh emosi dari pemiliknya berupa ciri suara lengkap, yang dipetik mesin hanya sandinya.
+                        byte[] raw = box.get(sample);
+                        float[] code = sample.isEmpty() ? person.code : sample.equals("kuat") || sample.equals("pelan") ? floats(raw) : new Person(VoiceBox.open(raw).get("")).code;
+                        voices.put(sample, v = new Voice(m, start, code));
                     }
-                    if (best.spoken >= RATE / 4) best = best.pace(RATE, VoicePace.longer(best.speech(), RATE, chunk, style));
-                    int longer = chunk.length() - chunk.replace("~", "").length();
-                    parts.add(longer == 0 ? best : best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?!]?~+")));
-                    boolean whole = chunk.replace("~", "").matches(".*[.?!]");
-                    pause[k] = k + 1 == chunks.size() ? 0.3 : longer > 0 ? (whole ? 0.42 : 0.15) : chunk.endsWith(",") ? 0.2 : 0.42;
-                    // Orang yang bicaranya pelan jedanya lebih panjang, yang cepat lebih rapat.
-                    if (k + 1 < chunks.size() && !chunk.endsWith(",")) pause[k] *= Math.max(0.75, Math.min(1.4, 5.4 / VoicePace.target(chunk, style)));
+                    List<String> chunks = dictionary.chunks(p[1], 50);
+                    float[] style = feel.shift(person.style);
+                    for (int k = 0; k < chunks.size(); k++) {
+                        String chunk = chunks.get(k);
+                        parts.add(best(m, v, dictionary, chunk, tries, random, person, style, feel));
+                        int longer = chunk.length() - chunk.replace("~", "").length();
+                        boolean whole = chunk.replace("~", "").matches(".*[.?!]");
+                        double rest = longer > 0 ? (whole ? 0.42 : 0.15) : chunk.endsWith(",") ? 0.2 : 0.42;
+                        // Orang yang bicaranya pelan jedanya lebih panjang, yang cepat lebih rapat.
+                        if (!chunk.endsWith(",")) rest *= Math.max(0.7, Math.min(1.5, 5.4 / VoicePace.target(chunk, style)));
+                        pause.add(rest);
+                    }
                 }
             } finally {
-                closeAll(blank);
+                for (Voice v : voices.values()) v.close();
             }
-            return VoiceDsp.toPcm(VoicePart.join(parts, pause, RATE));
+        } else for (String[] p : pieces) { sounds.put(parts.size(), p[0]); parts.add(null); pause.add(0.2); }
+
+        // Bunyi dibuat paling akhir, karena warnanya mengikuti ucapan yang sudah jadi.
+        float[] spoken = new float[0];
+        for (VoicePart p : parts) if (p != null && spoken.length < RATE * 6) {
+            float[] more = p.speech();
+            int n = spoken.length;
+            spoken = Arrays.copyOf(spoken, n + more.length);
+            System.arraycopy(more, 0, spoken, n, more.length);
         }
+        double middle = person.style != null && person.style[5] != 0 ? person.style[5] : VoicePace.middle(spoken, RATE);
+        for (Map.Entry<Integer, String> e : sounds.entrySet()) parts.set(e.getKey(), sound(e.getValue(), box, spoken, middle));
+
+        double[] rest = new double[pause.size()];
+        for (int i = 0; i < rest.length; i++) rest[i] = i + 1 == rest.length ? 0.3 : pause.get(i);
+        float[] out = VoicePart.join(parts, rest, RATE);
+        VoiceMood.soften(out);
+        return VoiceDsp.toPcm(out);
+    }
+
+    /** Rekaman ketawa atau napas milik orangnya bila ada, kalau tidak contoh umum yang disesuaikan. */
+    private VoicePart sound(String name, Map<String, byte[]> box, float[] spoken, double middle) throws IOException {
+        float[] a;
+        byte[] own = box.get(name);
+        if (own != null && own.length > 44) a = VoiceDsp.tidy(VoiceDsp.fromPcm(own, 44), RATE);
+        else a = VoiceSounds.fit(VoiceDsp.fromPcm(MediaTools.readAll(context.getAssets().open(VoiceSounds.file(name, middle, new Random()))), 44), spoken, middle, RATE);
+        return VoicePart.clip(VoiceMood.scale(a, RATE, LEVEL * (name.equals("ketawa") ? 0.95 : 0.55)));
+    }
+
+    /** Mesin yang sudah mendengarkan satu contoh suara, siap mengucapkan apa saja. */
+    private static final class Voice implements AutoCloseable {
+        final Map<String, OnnxTensor> blank, ready;
+        final OrtSession.Result heard;
+
+        Voice(Models m, float[] start, float[] code) throws Exception {
+            float[] prompt = Arrays.copyOf(start, WIDTH + code.length);
+            System.arraycopy(code, 0, prompt, WIDTH, code.length);
+            blank = m.fresh(3, 2);
+            OrtSession.Result r = null;
+            try { r = step(m, new float[0], prompt, blank); } finally { if (r == null) closeAll(blank); }
+            heard = r;
+            ready = next(blank, heard, 2);
+        }
+
+        @Override public void close() { heard.close(); closeAll(blank); }
+    }
+
+    /**
+     * Hasil mesin selalu sedikit berbeda, jadi dibuat beberapa kali lalu diambil yang suara, laju, dan nadanya paling seperti
+     * orangnya saat beremosi itu. Yang terlalu pendek berarti terpotong, diganti dengan percobaan tambahan.
+     */
+    private static VoicePart best(Models m, Voice v, WordPieces words, String chunk, int tries, Random random, Person person, float[] style, VoiceMood feel) throws Exception {
+        double least = chunk.length() * SHORTEST;
+        long[] ids = words.encode(WordPieces.closed(chunk));
+        List<VoicePart> made = new ArrayList<>();
+        VoicePart longest = null;
+        for (int i = 0; i < tries + 3 && made.size() < tries; i++) {
+            VoicePart p = say(m, v.ready, ids, least, random, feel.heat);
+            if (longest == null || p.spoken > longest.spoken) longest = p;
+            if (p.spoken >= least * RATE) made.add(p);
+        }
+        if (made.isEmpty()) made.add(longest);
+        double[] lengths = new double[made.size()];
+        for (int i = 0; i < lengths.length; i++) lengths[i] = made.get(i).spoken;
+        Arrays.sort(lengths);
+        double usual = (lengths[(lengths.length - 1) / 2] + lengths[lengths.length / 2]) / 2;
+        VoicePart best = made.get(0);
+        double score = -9;
+        for (VoicePart p : made) {
+            double s = p.spoken < RATE / 4 ? -5 : VoicePace.score(VoiceDsp.cosine(person.who, person(m, p.speech())), p.speech(), RATE, chunk, style);
+            if (p.spoken < usual * 0.75 || p.spoken > usual * 1.3) s -= 1; // kurang kata, atau ada kata yang terulang
+            if (s > score) { score = s; best = p; }
+        }
+        if (best.spoken >= RATE / 4) {
+            best = best.with(feel.apply(best.sound(), RATE, person.style));
+            double pace = VoicePace.longer(best.speech(), RATE, chunk, style);
+            // Suara lama belum punya catatan laju, jadi laju emosinya dipasang langsung.
+            best = best.pace(RATE, person.style == null ? pace / feel.pace : pace);
+        }
+        int longer = chunk.length() - chunk.replace("~", "").length();
+        if (longer > 0) best = best.stretch(RATE, longer * 0.25, chunk.matches(".*[mnglry][,.?!]?~+"));
+        return best.level(RATE, LEVEL * Math.pow(10, feel.loud / 20));
     }
 
     private byte[] read(String name) throws IOException { return MediaTools.readAll(new FileInputStream(new File(dir, name))); }
@@ -282,7 +420,7 @@ final class VoiceLab {
         }
     }
 
-    private static VoicePart say(Models m, Map<String, OnnxTensor> ready, long[] ids, double least, Random random) throws Exception {
+    private static VoicePart say(Models m, Map<String, OnnxTensor> ready, long[] ids, double least, Random random, float heat) throws Exception {
         float[] text;
         try (OnnxTensor in = OnnxTensor.createTensor(m.env, new long[][]{ids}); OrtSession.Result r = m.s[1].run(Collections.singletonMap("token_ids", in))) {
             text = output(r, 0);
@@ -301,7 +439,7 @@ final class VoiceLab {
                 if (end < 0 && k >= least * 12.5 && output(r, 1)[0] > END) end = k;
                 if (end >= 0 && k >= end + TAIL) break;
                 float[] x = new float[LATENT];
-                for (int i = 0; i < LATENT; i++) x[i] = (float) (random.nextGaussian() * Math.sqrt(TEMPERATURE));
+                for (int i = 0; i < LATENT; i++) x[i] = (float) (random.nextGaussian() * Math.sqrt(heat));
                 try (OnnxTensor c = m.floats(output(r, 0), WIDTH); OnnxTensor s = m.floats(new float[]{0}, 1, 1);
                      OnnxTensor t = m.floats(new float[]{1}, 1, 1); OnnxTensor n = m.floats(x, 1, LATENT)) {
                     Map<String, OnnxTensor> in = new HashMap<>();

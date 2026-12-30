@@ -195,19 +195,22 @@ func keepStretch(original, tidy string) string {
 // punctuate meminta AI merapikan tanda baca. Bila AI gagal, lama, atau mengubah isinya, teks asli yang dipakai.
 func punctuate(ctx context.Context, text string) string {
 	plain := sayable(text)
+	guess := guessMood(plain)
 	if len(strings.Fields(plain)) < 3 {
-		return plain
+		return guess
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	a, err := chatAI(ctx, punctuatePrompt, nil, text)
+	a, err := chatAI(ctx, punctuatePrompt+moodRead, nil, text)
 	if err != nil {
-		return plain
+		return guess
 	}
 	tidy := keepStretch(plain, sayable(strings.Trim(strings.TrimSpace(a), "\"“”")))
-	was, now := len(plainWords(plain)), len(plainWords(tidy))
-	if now*4 < was*3 || now*3 > was*4+3 || heardShare(squeezeAll(plain), squeezeAll(tidy)) < 0.6 {
-		return plain
+	// Penanda dan tawa tidak dihitung sebagai kata.
+	before, after := untag(tidyMood(plain)), untag(tidyMood(tidy))
+	was, now := len(plainWords(before)), len(plainWords(after))
+	if now*4 < was*3 || now*3 > was*4+3 || heardShare(squeezeAll(before), squeezeAll(after)) < 0.6 {
+		return guess
 	}
-	return tidy
+	return guessMood(tidy)
 }

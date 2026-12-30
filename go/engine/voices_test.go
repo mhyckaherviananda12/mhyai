@@ -102,7 +102,7 @@ func TestSuaraTiruan(t *testing.T) {
 	// Pemilik bisa memakai, orang lain tidak.
 	h.calls = nil
 	out := r.sayFrom(text("!vn1 sedih, sisa 2 hari"), true)
-	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ciri sedih, sisa dua hari" {
+	if len(out) != 1 || out[0].AudioMessage == nil || len(h.calls) != 1 || h.calls[0] != "ciri [sedih] sedih, sisa dua hari" {
 		t.Fatal(out, h.calls)
 	}
 	if len(requests) > 0 && strings.Contains(requests[len(requests)-1], "tts") {
@@ -164,9 +164,9 @@ func TestSuaraTiruan(t *testing.T) {
 		t.Fatal(got, h.calls)
 	}
 	chatText = "Tidur sana."
-	vn("!vnspesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
-	vn("!spesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
-	vn("! Spesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
+	vn("!vnspesial sedih, sisa 2 hari", "ciri [sedih] sedih, sisa dua hari")
+	vn("!spesial sedih, sisa 2 hari", "ciri [sedih] sedih, sisa dua hari")
+	vn("! Spesial sedih, sisa 2 hari", "ciri [sedih] sedih, sisa dua hari")
 	vn("!ai ceramahin dia pake suara vnspesial", "ciri Tidur sana.")
 	vn("!ai ceramahin dia pake suara spesial", "ciri Tidur sana.")
 	if got := textOfReply(t, r.sayFrom(text("!vnspesial halo"), false)); !strings.Contains(got, "pemilik") {

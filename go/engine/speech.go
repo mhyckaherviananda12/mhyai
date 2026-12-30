@@ -99,7 +99,7 @@ func (b *bot) retell(ctx context.Context, r *request, s speech, ask string) erro
 		return err
 	}
 	s.Text = plainSpeech(a)
-	b.remember(r.key(), r.info.PushName, ask, s.Text)
+	b.remember(r.key(), r.info.PushName, ask, untag(s.Text))
 	return b.respeak(ctx, r, s)
 }
 

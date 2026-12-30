@@ -115,6 +115,24 @@ final class VoicePart {
         return new VoicePart(all, start, from, to + moved, stop + moved);
     }
 
+    float[] sound() { return a; }
+
+    /** Ucapan yang sama dengan bunyi yang sudah diolah, panjangnya harus tetap. */
+    VoicePart with(float[] b) { return new VoicePart(b, start, from, to, stop); }
+
+    /** Samakan keras ucapannya. */
+    VoicePart level(int rate, double want) {
+        double now = VoiceMood.level(speech(), rate);
+        if (now < 1e-5) return this;
+        float[] b = a.clone();
+        float gain = (float) Math.min(8, want / now);
+        for (int i = 0; i < b.length; i++) b[i] *= gain;
+        return with(b);
+    }
+
+    /** Bunyi utuh seperti ketawa, seluruhnya dipakai. */
+    static VoicePart clip(float[] a) { return new VoicePart(a, 0, 0, a.length, a.length); }
+
     float[] speech() { return Arrays.copyOfRange(a, from, to); }
 
     /** Desis latar, diambil dari 0,2 detik paling tenang di semua kalimat. */

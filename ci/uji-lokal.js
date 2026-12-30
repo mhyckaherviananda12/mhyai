@@ -30,6 +30,8 @@ const mock = () => {
     renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, ''), call: name.replace(/^vn/, '') }])); return ''; },
     setVoiceStyle: (n, note) => { const l = JSON.parse(localStorage.getItem('suara')); l[0].style = note; localStorage.setItem('suara', JSON.stringify(l)); return ''; },
     suggestStyle: (n, note) => setTimeout(() => window.onVoiceStyle('', n, note + ', ceria dan penuh sapaan'), 150),
+    pickExtra: (n, kind) => { window.__calls.push('ekspresi ' + kind); setTimeout(() => { const l = JSON.parse(localStorage.getItem('suara')); l[0].extra = [kind]; localStorage.setItem('suara', JSON.stringify(l)); window.onVoiceExtra(''); }, 100); },
+    removeExtra: (n, kind) => { const l = JSON.parse(localStorage.getItem('suara')); delete l[0].extra; localStorage.setItem('suara', JSON.stringify(l)); },
     removeVoice: n => { window.__calls.push('hapus suara ' + n); localStorage.setItem('suara', '[]'); window.onVoiceRemoved(''); },
     askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
@@ -97,6 +99,13 @@ module.exports = async (page, catat, out) => {
   await page.screenshot({ path: `${out}/hp-suara-gaya.png`, fullPage: true });
   await page.$eval('.style .row button:last-child', e => e.click()); await wait(150);
   cek('catatan gaya bicara tersimpan', (await text('#voiceList')).includes('Gaya bicara. kayak penyiar radio, ceria'));
+  await tekan('#voiceList .chip'); await wait(300);
+  cek('contoh ekspresi ditambahkan', (await page.evaluate(() => window.__calls.includes('ekspresi marah'))) && await text('#voiceList .chip.on') === 'Marah');
+  await page.screenshot({ path: `${out}/hp-suara-ekspresi.png`, fullPage: true });
+  await tekan('#voiceList .chip.on'); await wait(100);
+  cek('hapus contoh perlu dua ketukan', await text('#voiceList .chip.on') === 'Marah');
+  await tekan('#voiceList .chip.on'); await wait(100);
+  cek('contoh ekspresi terhapus', !(await page.$('#voiceList .chip.on')));
   await tekan('#voiceList span'); await wait(100);
   await page.$eval('#voiceList input', e => { e.value = 'vnspesial'; });
   await tekan('#voiceList button'); await wait(100);

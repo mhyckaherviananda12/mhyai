@@ -16,6 +16,8 @@ Kemampuan lain
 
 Halaman Suara membuat suara tiruan yang diolah di HP dan dipanggil dengan namanya, misalnya `!budi halo`. Bentuk `!vn1` tetap bisa. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat. Tiap suara bisa diberi catatan gaya bicara yang diikuti AI saat menyusun isi pesan suara.
 
+Ucapannya berekspresi mengikuti isi kalimat. AI memberi penanda `[marah]`, `[senang]`, `[kaget]`, `[sedih]`, `[lembut]`, `[biasa]`, serta bunyi `[ketawa]`, `[napas]`, dan `[terkesiap]`, yang juga bisa ditulis sendiri di pesannya. Nadanya diambil dari bagian rekaman yang emosinya paling dekat, lalu digeser secukupnya. Contoh emosi dan ketawa asli tiap orang bisa ditambahkan di halaman Suara. Contoh bunyi umumnya ada di `app/src/main/assets/bunyi`, sumbernya di `SUMBER.txt`.
+
 Model suaranya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 
 Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab akun yang ditautkan dan nomor yang didaftarkan, jumlahnya bebas.

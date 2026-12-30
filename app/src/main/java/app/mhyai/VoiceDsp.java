@@ -39,7 +39,7 @@ final class VoiceDsp {
         return out;
     }
 
-    private static void fft(double[] re, double[] im) {
+    static void fft(double[] re, double[] im) {
         int n = re.length;
         for (int i = 1, j = 0; i < n; i++) {
             int bit = n >> 1;

@@ -81,12 +81,14 @@ func Voices(dir string) string {
 
 		Call  string `json:"call"`
 		Style string `json:"style,omitempty"`
+
+		Extra []string `json:"extra,omitempty"` // contoh ekspresi yang sudah ditambahkan
 	}
 	list := []row{}
 	saved := loadVoices(dir)
 	calls := voiceCalls(saved)
 	for _, v := range saved {
-		list = append(list, row{v.N, v.Name, v.nick(), calls[v.N], v.Style})
+		list = append(list, row{v.N, v.Name, v.nick(), calls[v.N], v.Style, extrasOf(dir, v.N)})
 	}
 	data, _ := json.Marshal(list)
 	return string(data)
@@ -189,7 +191,7 @@ func speakAs(host Host, dir string, n int, text string) ([]byte, int, error) {
 	if err != nil {
 		return nil, 0, userError("Suara ini dari versi lama. Hapus di aplikasi MhyAi lalu tambahkan lagi.")
 	}
-	pcm, err := host.SpeakAs(stretchAll(text), tone)
+	pcm, err := host.SpeakAs(stretchAll(text), packVoice(dir, n, tone))
 	if err != nil {
 		return nil, 0, hostError(err)
 	}
@@ -204,6 +206,9 @@ func RemoveVoice(dir string, n int) error {
 	for i, v := range list {
 		if v.N == n {
 			_ = os.Remove(toneFile(dir, n))
+			for _, k := range extraKinds {
+				_ = os.Remove(extraFile(dir, n, k))
+			}
 			return saveVoices(dir, append(list[:i], list[i+1:]...))
 		}
 	}

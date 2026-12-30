@@ -27,6 +27,7 @@ final class SelfTestRunner {
             o.put("server", Engine.probe(out.getAbsolutePath()));
             o.put("suara", clips(c));
             o.put("tiru", clone(c, out));
+            o.put("rasa", feel(c, out));
             o.put("simpan", keep(c, tools));
             o.put("bunyi", sound(c, tools));
             return o.toString();
@@ -74,6 +75,35 @@ final class SelfTestRunner {
             String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik, panjang%s",
                     same, differ, own, other, length, took, each);
             return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
+        } catch (Throwable e) {
+            return "galat " + android.util.Log.getStackTraceString(e);
+        }
+    }
+
+    /** Kalimat yang sama harus terdengar lebih tinggi dan keras saat marah, dan bunyi ketawa serta napas ikut masuk. */
+    private static String feel(Context c, File out) {
+        try {
+            VoiceLab lab = new VoiceLab(c);
+            byte[] wav = read(c, "uji-orang1.mp3");
+            byte[] voice = lab.print(wav);
+            java.util.Map<String, byte[]> box = new java.util.LinkedHashMap<>();
+            box.put("", voice);
+            box.put("ketawa", wav); // rekaman apa saja, yang diperiksa jalurnya
+            String say = "Kamu tuh gimana sih, udah dibilangin berkali kali.";
+            String[] texts = {"[marah] " + say, "[lembut] " + say, "[ketawa] Aduh, bisa aja kamu. [napas] [sedih] Ya udah, aku pulang dulu. [terkesiap]", "[napas]"};
+            double[] level = new double[4], pitch = new double[4], length = new double[4];
+            for (int i = 0; i < texts.length; i++) {
+                byte[] pcm = lab.speak(texts[i], voice);
+                try (OutputStream o = new FileOutputStream(new File(out, "rasa" + i + ".pcm"))) { o.write(pcm); }
+                float[] a = VoiceDsp.fromPcm(pcm, 0);
+                level[i] = 20 * Math.log10(VoiceMood.level(a, VoiceLab.RATE) + 1e-9);
+                pitch[i] = VoicePace.middle(a, VoiceLab.RATE);
+                length[i] = a.length / (double) VoiceLab.RATE;
+            }
+            double plain = VoiceDsp.fromPcm(lab.speak("[ketawa]", VoiceBox.pack(box)), 0).length / (double) VoiceLab.RATE;
+            boolean ok = level[0] - level[1] > 6 && pitch[0] - pitch[1] > 1 && length[2] > 3 && length[3] > 0.5 && length[3] < 4 && plain > 2;
+            return (ok ? "ok " : "salah ") + String.format(java.util.Locale.US, "marah lebih keras %.1f dB dan lebih tinggi %.1f seminada, campuran %.1f detik, napas %.1f detik, ketawa sendiri %.1f detik",
+                    level[0] - level[1], pitch[0] - pitch[1], length[2], length[3], plain);
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }
