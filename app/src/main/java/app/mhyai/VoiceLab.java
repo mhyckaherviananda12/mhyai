@@ -254,7 +254,7 @@ final class VoiceLab {
     /** Keras ucapan biasa, supaya beda antara lembut dan marah selalu terdengar. */
     private static final double LEVEL = 0.1;
     /** Turunnya kemiripan yang masih boleh saat nadanya diubah. */
-    private static final double LOSS = 0.03;
+    private static final double LOSS = 0.05;
 
     /** Satu frasa yang siap diucapkan. */
     private static final class Line {
@@ -312,7 +312,7 @@ final class VoiceLab {
                     Voice special = sample == null ? null : voices.get(sample);
                     if (sample != null && special == null)
                         voices.put(sample, special = new Voice(m, start, blend(person.code, new Person(VoiceBox.open(box.get(sample)).get("")).code)));
-                    float[] style = l.feel.shift(person.style);
+                    float[] style = l.feel.tempo(person.style);
                     VoicePart p = best(m, usual, special, dictionary, l.phrase, tries, random, person, style, l.feel);
                     // Dalam satu kalimat, tenaga orang bicara makin turun ke belakang.
                     parts.add(p.level(RATE, LEVEL * Math.pow(10, (l.feel.loud - 0.8 * Math.min(2, after)) / 20)));
@@ -388,7 +388,7 @@ final class VoiceLab {
         if (best.spoken >= RATE / 4) {
             float[] sound = best.sound();
             // Nadanya diubah sebanyak yang masih terdengar seperti orangnya.
-            for (double part = 1; feel != VoiceMood.PLAIN && part > 0.2; part -= 0.35) {
+            for (double part = 1; feel != VoiceMood.PLAIN && part > 0.2; part -= 0.3) {
                 VoicePart p = best.with(feel.apply(sound, RATE, person.style, part));
                 if (VoiceDsp.cosine(person.who, person(m, p.speech())) < alike - LOSS) continue;
                 best = p;

@@ -41,6 +41,13 @@ final class VoicePart {
         Arrays.sort(sorted);
         double quiet = Math.max(top * 4e-4, Math.min(top * 0.01, sorted[n / 10] * 3));
         while (level[from] < quiet) from++;
+        // Decak atau tarikan napas pendek sebelum kata pertama bukan bagian dari ucapannya.
+        for (int i = from; i < Math.min(n, from + 8); i++) {
+            if (level[i] >= quiet) continue;
+            int next = i;
+            while (next < n && level[next] < quiet) next++;
+            if (next - i >= 5 && next < n && next * w < end) { from = next; i = next - 1; } else i = next - 1;
+        }
         int sure = end / w;
         for (int i = Math.max(from, least > 0 ? Math.min(sure, from + (int) (least * 50)) : sure), run = 0; i < n; i++) {
             run = level[i] < quiet ? run + 1 : 0;
@@ -53,6 +60,11 @@ final class VoicePart {
             }
         }
         while (to > from + 1 && level[to - 1] < quiet) to--;
+        // Begitu juga bunyi pendek yang terpisah jauh sesudah kata terakhir.
+        int tick = to, gap;
+        while (tick > from && level[tick - 1] >= quiet) tick--;
+        for (gap = tick; gap > from && level[gap - 1] < quiet; ) gap--;
+        if (to - tick <= 5 && tick - gap >= 8 && gap - from >= 10) { to = gap; stop = tick; }
         return new VoicePart(a, Math.max(0, from - 5) * w, from * w, to * w, stop * w);
     }
 

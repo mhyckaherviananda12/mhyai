@@ -37,14 +37,11 @@ final class VoiceMood {
         }
     }
 
-    /** Catatan gaya orangnya setelah dibawa ke emosi ini, dipakai untuk memilih hasil yang paling pas. */
-    float[] shift(float[] style) {
+    /** Catatan gaya orangnya dengan laju emosi ini. Nadanya tidak ikut digeser, supaya yang dipilih tetap hasil yang paling mirip. */
+    float[] tempo(float[] style) {
         if (style == null || this == PLAIN) return style;
         float[] s = style.clone();
         s[1] *= (float) pace;
-        if (s[5] == 0) return s;
-        float middle = s[5];
-        for (int i = 3; i < 8; i++) s[i] = (float) (middle + pitch + (s[i] - middle) * range);
         return s;
     }
 
@@ -63,9 +60,9 @@ final class VoiceMood {
                 move = style[5] + pitch - mine[2];
                 wide = (style[7] - style[3]) * range / Math.max(1, mine[4] - mine[0]);
             }
-            // Rekaman yang memang emosional boleh lebih jauh dari sasaran, jangan ditarik balik.
-            if (pitch > 0) { move = Math.max(0, move); wide = Math.max(1, wide); }
-            else { move = Math.min(0, move); wide = Math.min(1, wide); }
+            // Selalu ada bedanya sedikit dari ucapan biasa, tetapi tidak pernah jauh.
+            if (pitch > 0) { move = Math.max(pitch / 2, move); wide = Math.max(1, wide); }
+            else { move = Math.min(pitch / 2, move); wide = Math.min(1, wide); }
             move = Math.max(-1.5, Math.min(2.2, move)) * part;
             wide = 1 + (Math.max(0.75, Math.min(1.35, wide)) - 1) * part;
             if (Math.abs(move) > 0.2 || Math.abs(wide - 1) > 0.05) out = bend(a, rate, smooth(tune, mine[2]), mine[2], move, wide, null);

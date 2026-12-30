@@ -85,13 +85,13 @@ final class VoicePhrase {
      * pace adalah laju bicaranya, dipakai bila kebiasaan jedanya belum tercatat.
      */
     double rest(VoiceMood feel, float[] habit, double pace, Random random) {
-        double slow = Math.max(0.8, Math.min(1.3, 5.4 / pace)), brief = 0.26 * slow, full = 0.58 * slow;
+        double slow = Math.max(0.85, Math.min(1.2, 5.4 / pace)), brief = 0.22 * slow, full = 0.52 * slow;
         if (habit != null) { brief = (brief + habit[0]) / 2; full = (full + habit[1]) / 2; }
         double out;
         switch (mark) {
             case ' ': out = brief * 0.7; break;
             case ',': out = brief * (words() < 3 ? 0.8 : words() > 7 ? 1.2 : 1); break;
-            case '\u2026': out = Math.max(0.6, full * 1.15); break;
+            case '\u2026': out = Math.max(0.55, Math.min(0.75, full * 1.2)); break;
             case '!': out = full * 0.9; break;
             case '?': out = full * 1.1; break;
             default: out = full;
