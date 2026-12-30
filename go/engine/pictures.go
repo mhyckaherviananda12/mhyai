@@ -569,7 +569,7 @@ type commonsFile struct{ link, credit string }
 func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 	u := commonsBase + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=960" +
 		"&iiextmetadatafilter=Artist%7CLicenseShortName&gsrsearch=" + url.QueryEscape("filetype:bitmap|drawing "+q)
-	data, err := doRequest(ctx, "Wikimedia Commons", "GET", u, commonsHeaders, nil)
+	data, err := askWiki(ctx, "Wikimedia Commons", u, commonsHeaders)
 	if err != nil {
 		return nil, err
 	}

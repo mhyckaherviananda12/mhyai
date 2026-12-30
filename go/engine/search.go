@@ -87,9 +87,39 @@ func searchNews(ctx context.Context, q string) []hit {
 	return out
 }
 
+// wikiWait adalah jeda sebelum mencoba lagi saat pencarian Wikimedia sibuk.
+var wikiWait = 1500 * time.Millisecond
+
+// askWiki memanggil API Wikimedia. Saat pencariannya sibuk, jawabannya tetap berstatus 200 tetapi berisi galat, jadi dicoba lagi.
+func askWiki(ctx context.Context, service, u string, headers map[string]string) ([]byte, error) {
+	for try := 1; ; try++ {
+		data, err := doRequest(ctx, service, "GET", u, headers, nil)
+		if err != nil {
+			return nil, err
+		}
+		var out struct {
+			Error struct {
+				Code string `json:"code"`
+				Info string `json:"info"`
+			} `json:"error"`
+		}
+		if json.Unmarshal(data, &out) != nil || out.Error.Code == "" {
+			return data, nil
+		}
+		if try == 4 || !strings.Contains(out.Error.Code, "busy") {
+			return nil, userError(service + " menolak, " + clip(out.Error.Info, 120))
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(try) * wikiWait):
+		}
+	}
+}
+
 func searchWiki(ctx context.Context, q string) []hit {
 	u := wikiBase + "?action=query&format=json&generator=search&gsrlimit=2&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=max&inprop=url&gsrsearch=" + url.QueryEscape(q)
-	data, err := doRequest(ctx, "Wikipedia", "GET", u, searchHeaders, nil)
+	data, err := askWiki(ctx, "Wikipedia", u, searchHeaders)
 	if err != nil {
 		logs.add("Pencarian Wikipedia gagal, " + err.Error())
 		return nil

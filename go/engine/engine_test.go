@@ -199,7 +199,7 @@ func newRig(t *testing.T) *rig {
 	h := &fakeHost{webp: tinyWebP, menu: jpg(736, 414)}
 	b := newBot(dir, h, wa)
 	b.ownIDs = func() (types.JID, types.JID) { return me, myLID }
-	b.pause = time.Millisecond
+	b.pause, wikiWait = time.Millisecond, time.Millisecond
 	b.spawn = func(f func()) { f() }
 	b.goNow = func(f func()) { f() }
 	b.loc = time.FixedZone("WIB", 7*3600)

@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -205,7 +204,12 @@ func TestGambarInternetDanIlustrasi(t *testing.T) {
 		}
 		return r.lastDoc(r.key2()), note
 	}
+	busy := 0
 	commons = func(q string) string {
+		// Server yang sibuk menjawab galat dengan status 200, jadi harus dicoba lagi.
+		if busy++; busy%3 == 1 {
+			return `{"error":{"code":"cirrussearch-too-busy-error","info":"Search is currently too busy."}}`
+		}
 		// Kata terakhir membuat pencarian kosong, jadi harus dicoba lagi dengan kata yang lebih sedikit.
 		if strings.Contains(q, "module") || strings.Contains(q, "zzz") {
 			return `{"batchcomplete":""}`
@@ -233,20 +237,8 @@ func TestGambarNyata(t *testing.T) {
 	if os.Getenv("MHYAI_LIVE") == "" {
 		t.Skip("tanpa internet")
 	}
-	commonsBase, wikiBase = realCommons, realWiki
-	const tail = "&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=960"
-	for name, u := range map[string]string{
-		"lengkap":      commonsBase + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=2&gsrsearch=" + url.QueryEscape("filetype:bitmap|drawing solar panel") + tail,
-		"tanpa saring": commonsBase + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=2&gsrsearch=solar+panel" + tail,
-		"saring satu":  commonsBase + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=2&gsrsearch=filetype%3Abitmap+solar+panel" + tail,
-		"daftar":       commonsBase + "?action=query&format=json&list=search&srnamespace=6&srlimit=2&srsearch=solar+panel",
-		"wikipedia":    wikiBase + "?action=query&format=json&generator=search&gsrlimit=2&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=max&inprop=url&gsrsearch=robot",
-	} {
-		for ua, head := range map[string]map[string]string{"pendek": searchHeaders, "lengkap": commonsHeaders} {
-			data, err := doRequest(t.Context(), "Wikimedia", "GET", u, head, nil)
-			t.Logf("NYATA mentah %s UA %s, %v, %d byte, %s", name, ua, err, len(data), clip(strings.Join(strings.Fields(string(data)), " "), 700))
-		}
-	}
+	commonsBase, wikiBase, wikiWait = realCommons, realWiki, 1500*time.Millisecond
+	t.Logf("NYATA gambar pembanding, wikipedia %d hasil", len(searchWiki(t.Context(), "robot")))
 	for _, q := range []string{"solar panel roof", "Siemens S7-300 PLC module rack", "Universitas Negeri Yogyakarta logo"} {
 		files, err := searchCommons(t.Context(), q)
 		t.Logf("NYATA gambar %s, %d hasil, %v", q, len(files), err)
