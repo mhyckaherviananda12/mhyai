@@ -196,7 +196,7 @@
       var item = document.createElement('li');
       var label = document.createElement('span');
       var remove = document.createElement('button');
-      label.textContent = '!vn' + (v.nick || v.n) + '  ' + (v.nick ? 'vn' + v.n : v.name) + '\nKetuk untuk ganti nama';
+      label.textContent = '!' + (v.call || 'vn' + v.n) + '\nKetuk untuk ganti nama';
       remove.className = 'soft';
       remove.textContent = 'Hapus';
       remove.onclick = function () {
@@ -208,7 +208,7 @@
         remove.disabled = true;
         A.removeVoice(v.n);
       };
-      // Ketuk namanya untuk mengganti. Nama itu sekaligus jadi perintah, misalnya !vnspesial.
+      // Ketuk namanya untuk mengganti. Nama itu sekaligus jadi perintah, misalnya !spesial.
       label.onclick = function () {
         var input = document.createElement('input');
         var save = document.createElement('button');
@@ -311,7 +311,8 @@
   window.onVoiceAdded = function (err, n, note) {
     busy = false;
     $('addVoice').textContent = 'Tambah suara';
-    $('voiceMsg').textContent = err || 'Suara jadi. Coba !vn' + n + ' di WhatsApp.' + (note ? ' Cara bicaranya belum tercatat. ' + note : '');
+    var made = parse(A ? A.voices() : '[]', []).filter(function (v) { return v.n === n; })[0];
+    $('voiceMsg').textContent = err || 'Suara jadi. Coba !' + (made && made.call || 'vn' + n) + ' di WhatsApp.' + (note ? ' Cara bicaranya belum tercatat. ' + note : '');
     if (!err) {
       $('voiceName').value = '';
       resetPicks();

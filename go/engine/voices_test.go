@@ -87,12 +87,12 @@ func TestSuaraTiruan(t *testing.T) {
 		if got := textOfReply(t, asFriend("!vn1 kasih nama vnbajakan")); !strings.Contains(got, "pemilik") {
 			t.Fatal(got)
 		}
-		if menu := r.menuFor(&request{info: friend}); !strings.Contains(menu, "!vnakukeren") {
+		if menu := r.menuFor(&request{info: friend}); !strings.Contains(menu, "!akukeren") {
 			t.Fatal(menu)
 		}
 	}
 	_ = Configure(`{"groqKey":"g","geminiKey":"m","owner":"0811 1111 1111"}`)
-	if menu := r.menuFor(&request{info: friend}); strings.Contains(menu, "!vnakukeren") {
+	if menu := r.menuFor(&request{info: friend}); strings.Contains(menu, "!akukeren") {
 		t.Fatal(menu)
 	}
 	if got := textOfReply(t, asFriend("!vn1 halo")); !strings.Contains(got, "pemilik") {
@@ -160,11 +160,13 @@ func TestSuaraTiruan(t *testing.T) {
 
 	// Nama suara menjadi perintahnya.
 	h.calls = nil
-	if got := textOfReply(t, r.sayFrom(text("!vn1 kasih nama vnspesial"), true)); !strings.Contains(got, "!vnspesial") || len(h.calls) != 0 {
+	if got := textOfReply(t, r.sayFrom(text("!vn1 kasih nama vnspesial"), true)); !strings.Contains(got, "dipanggil !spesial.") || len(h.calls) != 0 {
 		t.Fatal(got, h.calls)
 	}
 	chatText = "Tidur sana."
 	vn("!vnspesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
+	vn("!spesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
+	vn("! Spesial sedih, sisa 2 hari", "ciri sedih, sisa dua hari")
 	vn("!ai ceramahin dia pake suara vnspesial", "ciri Tidur sana.")
 	vn("!ai ceramahin dia pake suara spesial", "ciri Tidur sana.")
 	if got := textOfReply(t, r.sayFrom(text("!vnspesial halo"), false)); !strings.Contains(got, "pemilik") {
@@ -176,16 +178,16 @@ func TestSuaraTiruan(t *testing.T) {
 	if got := textOfReply(t, r.sayFrom(text("!vn2 kasih nama spesial"), true)); !strings.Contains(got, "sudah dipakai") {
 		t.Fatal(got)
 	}
-	if got := textOfReply(t, r.sayFrom(text("!ai vnspesial kasih nama vnbaru"), true)); !strings.Contains(got, "!vnbaru") {
+	if got := textOfReply(t, r.sayFrom(text("!ai vnspesial kasih nama vnbaru"), true)); !strings.Contains(got, "dipanggil !baru.") {
 		t.Fatal(got)
 	}
-	if got := textOfReply(t, r.sayFrom(text("!ai ganti nama vnbaru jadi aku keren"), true)); !strings.Contains(got, "!vnakukeren") {
+	if got := textOfReply(t, r.sayFrom(text("!ai ganti nama vnbaru jadi aku keren"), true)); !strings.Contains(got, "dipanggil !akukeren.") {
 		t.Fatal(got)
 	}
 
 	// Menu pemilik memuat suaranya, satu baris pendek. Menu orang lain tidak.
 	mine := r.menuFor(&request{info: r.info(true)})
-	if !strings.Contains(mine, "```!vnakukeren``` vn1") || !strings.Contains(mine, "```!vn2``` suara 2") {
+	if !strings.Contains(mine, "```!akukeren``` suara 1") || !strings.Contains(mine, "```!vn2``` suara 2") {
 		t.Fatal(mine)
 	}
 	for _, line := range strings.Split(mine, "\n") {
@@ -202,5 +204,24 @@ func TestSuaraTiruan(t *testing.T) {
 	}
 	if n, err = add("Baru", 12); err != nil || n != 1 {
 		t.Fatal("nomor kosong dipakai lagi", n, err)
+	}
+}
+
+func TestPanggilanSuara(t *testing.T) {
+	calls := voiceCalls([]myVoice{{N: 1, Name: "Windi"}, {N: 2, Name: "foto"}, {N: 3, Name: "windi"}, {N: 4, Name: "suara 4"}, {N: 5, Name: "vnBudi Santoso"}})
+	for n, want := range map[int]string{1: "windi", 2: "vnfoto", 3: "vn3", 4: "vn4", 5: "budisantoso"} {
+		if calls[n] != want {
+			t.Errorf("suara %d dipanggil %q, harusnya %q", n, calls[n], want)
+		}
+	}
+	r := newRig(t)
+	_ = saveVoices(r.dir, []myVoice{{N: 1, Name: "Windi"}, {N: 2, Name: "foto"}})
+	for in, want := range map[string]string{
+		"!windi halo windi": "!vn1 halo windi", "!WINDI": "!vn1", "!vnwindi halo": "!vn1 halo", "MhyAi, !windi halo": "MhyAi, !vn1 halo",
+		"!foto": "!foto", "!vnfoto halo": "!vn2 halo", "!windia halo": "!windia halo", "windi halo": "windi halo", "!ai halo pake suara windi": "!ai halo pake suara vn1",
+	} {
+		if got := r.numbered(in); got != want {
+			t.Errorf("%q menjadi %q", in, got)
+		}
 	}
 }

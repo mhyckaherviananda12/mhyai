@@ -7,7 +7,8 @@ import (
 	"unicode"
 )
 
-// Nama suara tiruan sekaligus menjadi perintahnya, misalnya suara bernama spesial dipanggil !vnspesial.
+// Nama suara tiruan sekaligus menjadi perintahnya, misalnya suara bernama spesial dipanggil !spesial.
+// Bentuk lamanya, !vnspesial dan !vn1, tetap dikenali.
 
 func voiceName(name string, n int) string {
 	name = strings.Join(strings.Fields(strings.NewReplacer("*", "", "_", " ", "`", "", "~", "").Replace(name)), " ")
@@ -19,7 +20,7 @@ func voiceName(name string, n int) string {
 
 var reTakenNick = regexp.MustCompile(`^(?:suara\d*|cewek?|cowok?|wanita|perempuan|pria|laki.*|nya|in|kan|note|.)$`)
 
-// nick mengembalikan bagian perintah sesudah !vn, atau kosong bila namanya tidak bisa dipakai.
+// nick mengembalikan nama yang bisa dijadikan perintah, atau kosong bila namanya tidak bisa dipakai.
 func (v myVoice) nick() string {
 	s := strings.Map(func(r rune) rune {
 		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
@@ -32,6 +33,34 @@ func (v myVoice) nick() string {
 		return ""
 	}
 	return s
+}
+
+// voiceCalls memetakan nomor suara ke perintahnya tanpa tanda seru. Nama yang sama dengan perintah lain,
+// misalnya foto, tetap memakai awalan vn, dan nama kembar jatuh ke nomornya.
+func voiceCalls(list []myVoice) map[int]string {
+	out, taken := map[int]string{}, map[string]bool{}
+	for _, v := range list {
+		n := v.nick()
+		switch {
+		case n == "" || taken[n]:
+			out[v.N] = "vn" + strconv.Itoa(v.N)
+		case known[n] != "":
+			out[v.N] = "vn" + n
+		default:
+			out[v.N] = n
+		}
+		taken[n] = true
+	}
+	return out
+}
+
+func (b *bot) voiceCall(n int) string {
+	voiceMu.Lock()
+	defer voiceMu.Unlock()
+	if c := voiceCalls(loadVoices(b.dir))[n]; c != "" {
+		return "!" + c
+	}
+	return "!vn" + strconv.Itoa(n)
 }
 
 // RenameVoice mengganti nama suara nomor n.
@@ -57,6 +86,7 @@ func RenameVoice(dir string, n int, name string) error {
 }
 
 var (
+	reNickBare = regexp.MustCompile(`(?i)^(\s*(?:mhyai[\s,.;:-]*)?!\s*)([a-z][a-z0-9]*)`)
 	reNickCall = regexp.MustCompile(`(?i)^(\s*!\s*)vn([a-z][a-z0-9]*)`)
 	reNickWord = regexp.MustCompile(`(?i)\bvn ?([a-z][a-z0-9]*)\b`)
 	reNickSaid = regexp.MustCompile(`(?i)\b((?:pake|pakai|pke|ganti|jadi|ke)\s+suara\s+)([a-z][a-z0-9]*)\b`)
@@ -65,7 +95,7 @@ var (
 	reRenameOf = regexp.MustCompile(`(?i)^(?:tolong\s+)?(?:kasih|kasi|beri|ganti|ubah)\s+nama\s+(?:suara\s+)?vn(\d{1,2})\s+(?:jadi\s+|ke\s+)?([a-z][a-z0-9]*(?: [a-z0-9]+){0,2})[\s.!]*$`)
 )
 
-// numbered mengganti nama suara di pesan menjadi nomornya, sehingga !vnspesial dibaca sebagai !vn1.
+// numbered mengganti nama suara di pesan menjadi nomornya, sehingga !spesial dibaca sebagai !vn1.
 func (b *bot) numbered(text string) string {
 	voiceMu.Lock()
 	list := loadVoices(b.dir)
@@ -92,6 +122,9 @@ func (b *bot) numbered(text string) string {
 		})
 	}
 	// Isi pesan suaranya sendiri tidak disentuh.
+	if m := reNickBare.FindStringSubmatch(text); m != nil && known[strings.ToLower(m[2])] == "" && nicks[strings.ToLower(m[2])] != "" {
+		return swap(reNickBare, text, 1, 2)
+	}
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(text)), "!vn") {
 		return swap(reNickCall, text, 1, 2)
 	}

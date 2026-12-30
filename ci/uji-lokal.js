@@ -26,8 +26,8 @@ const mock = () => {
     voices: () => localStorage.getItem('suara') || '[]',
     pickVoice: () => setTimeout(() => window.onVoiceFile(true, true, 'contoh.m4a', 14), 100),
     voiceReady: () => false,
-    addVoice: (name, learn) => { window.__calls.push('suara ' + name + (learn ? ' pelajari' : '')); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
-    renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, '') }])); return ''; },
+    addVoice: (name, learn) => { window.__calls.push('suara ' + name + (learn ? ' pelajari' : '')); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1', call: (name || 'vn1').toLowerCase() }])); window.onVoiceAdded('', 1); }, 200); },
+    renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, ''), call: name.replace(/^vn/, '') }])); return ''; },
     setVoiceStyle: (n, note) => { const l = JSON.parse(localStorage.getItem('suara')); l[0].style = note; localStorage.setItem('suara', JSON.stringify(l)); return ''; },
     suggestStyle: (n, note) => setTimeout(() => window.onVoiceStyle('', n, note + ', ceria dan penuh sapaan'), 150),
     removeVoice: n => { window.__calls.push('hapus suara ' + n); localStorage.setItem('suara', '[]'); window.onVoiceRemoved(''); },
@@ -88,7 +88,7 @@ module.exports = async (page, catat, out) => {
   await page.screenshot({ path: `${out}/hp-suara.png`, fullPage: true });
   await tekan('#addVoice'); await wait(500);
   cek('nama suara ikut terkirim', await page.evaluate(() => window.__calls.includes('suara Aku')));
-  cek('suara masuk daftar', (await text('#voiceList')).includes('!vn1  Aku') && !(await sembunyi('#voiceGroup')));
+  cek('suara masuk daftar', (await text('#voiceList')).startsWith('!aku') && !(await sembunyi('#voiceGroup')));
   cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih file suara');
   await tekan('#voiceList .note-link'); await wait(100);
   await page.type('#style1', 'kayak penyiar radio');
@@ -100,7 +100,7 @@ module.exports = async (page, catat, out) => {
   await tekan('#voiceList span'); await wait(100);
   await page.$eval('#voiceList input', e => { e.value = 'vnspesial'; });
   await tekan('#voiceList button'); await wait(100);
-  cek('nama suara bisa diganti', (await text('#voiceList')).includes('!vnspesial'));
+  cek('nama suara bisa diganti', (await text('#voiceList')).startsWith('!spesial'));
   await page.screenshot({ path: `${out}/hp-suara-jadi.png`, fullPage: true });
   await tekan('#voiceList button'); await wait(100);
   cek('hapus suara perlu dua ketukan', !(await page.evaluate(() => window.__calls.includes('hapus suara 1'))));

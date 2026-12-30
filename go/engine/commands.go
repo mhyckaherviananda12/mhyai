@@ -108,10 +108,11 @@ func (b *bot) menuFor(r *request) string {
 	list := loadVoices(b.dir)
 	voiceMu.Unlock()
 	lines := ""
+	calls := voiceCalls(list)
 	for _, v := range list {
-		cmd := "!vn" + strconv.Itoa(v.N)
-		if n := v.nick(); n != "" {
-			cmd, v.Name = "!vn"+n, "vn"+strconv.Itoa(v.N)
+		cmd := "!" + calls[v.N]
+		if cmd != "!vn"+strconv.Itoa(v.N) {
+			v.Name = "suara " + strconv.Itoa(v.N)
 		}
 		// Satu baris menu paling panjang 24 huruf.
 		lines += "> ```" + cmd + "``` " + strings.TrimSpace(clip(v.Name, 23-len(cmd))) + "\n"
@@ -466,10 +467,10 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 		if v.nick() == "" {
 			return b.reply(ctx, r, "Namanya sudah diganti, tapi tidak bisa dijadikan perintah. Panggil tetap pakai !vn"+strconv.Itoa(n)+".")
 		}
-		return b.reply(ctx, r, "Oke, suara ini sekarang dipanggil !vn"+v.nick()+". Perintah !vn"+strconv.Itoa(n)+" tetap bisa.")
+		return b.reply(ctx, r, "Oke, suara ini sekarang dipanggil "+b.voiceCall(n)+". Perintah !vn"+strconv.Itoa(n)+" tetap bisa.")
 	}
 	v := voiceRequest{text: strings.TrimSpace(r.args), own: n, compose: r.compose || !r.ready && wantsCompose(r.args)}
-	return b.speakRequest(ctx, r, v, "Contoh  !vn"+strconv.Itoa(n)+" halo, lagi apa?",
+	return b.speakRequest(ctx, r, v, "Contoh  "+b.voiceCall(n)+" halo, lagi apa?",
 		func(ctx context.Context, text string) ([]byte, int, error) {
 			if v.compose || r.ready {
 				text = sayable(text)

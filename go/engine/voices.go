@@ -79,11 +79,14 @@ func Voices(dir string) string {
 		Name string `json:"name"`
 		Nick string `json:"nick,omitempty"`
 
+		Call  string `json:"call"`
 		Style string `json:"style,omitempty"`
 	}
 	list := []row{}
-	for _, v := range loadVoices(dir) {
-		list = append(list, row{v.N, v.Name, v.nick(), v.Style})
+	saved := loadVoices(dir)
+	calls := voiceCalls(saved)
+	for _, v := range saved {
+		list = append(list, row{v.N, v.Name, v.nick(), calls[v.N], v.Style})
 	}
 	data, _ := json.Marshal(list)
 	return string(data)
