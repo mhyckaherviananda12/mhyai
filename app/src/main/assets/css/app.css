@@ -67,6 +67,10 @@ input:focus { border-color: var(--blue); }
 .key input + input { margin-top: 8px; }
 a { color: var(--blue); display: inline-block; padding-top: 12px; text-decoration: none; }
 .inline { display: flex; align-items: center; gap: 12px; }
+.option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.option input { flex: none; margin: 2px 0 0; }
+.option strong { color: #FAFAFA; }
+.option span > strong:first-child { display: block; font-size: 15px; }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--blue); }
 
 .check { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }

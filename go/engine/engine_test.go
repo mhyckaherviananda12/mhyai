@@ -36,6 +36,8 @@ type fakeWA struct {
 	uploads [][]byte
 	files   map[string][]byte
 	n       int
+
+	reactions []string
 }
 
 func (f *fakeWA) SendMessage(_ context.Context, _ types.JID, m *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
@@ -44,6 +46,8 @@ func (f *fakeWA) SendMessage(_ context.Context, _ types.JID, m *waE2E.Message, _
 	f.n++
 	if m.ReactionMessage == nil {
 		f.sent = append(f.sent, m)
+	} else {
+		f.reactions = append(f.reactions, m.ReactionMessage.GetText())
 	}
 	return whatsmeow.SendResponse{ID: fmt.Sprintf("OUT%d", f.n)}, nil
 }

@@ -15,6 +15,9 @@ type config struct {
 	VoiceCowo string `json:"voiceCowo"`
 	Private   bool   `json:"private"` // hanya pemilik yang dilayani
 	Owner     string `json:"owner"`   // nomor lain yang boleh pakai, dipisah koma
+
+	NoContext     bool `json:"noContext"`     // jangan ingat obrolan sekitar
+	StillReaction bool `json:"stillReaction"` // reaksi loading tidak bergerak
 }
 
 var cfgValue atomic.Pointer[config]
@@ -31,6 +34,16 @@ func Configure(jsonText string) error {
 		*p = strings.TrimSpace(*p)
 	}
 	cfgValue.Store(c)
+	if c.NoContext {
+		go func() {
+			st.mu.Lock()
+			b := st.bot
+			st.mu.Unlock()
+			if b != nil {
+				b.forgetRooms()
+			}
+		}()
+	}
 	return nil
 }
 

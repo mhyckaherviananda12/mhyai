@@ -1,29 +1,43 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"regexp"
 	"strings"
 	"time"
 	"unicode"
-
-	"github.com/go-pdf/fpdf"
 )
 
 // Membuat berkas PDF dari permintaan seperti "buatkan surat izin".
 
-const writerPrompt = "Kamu menyusun dokumen siap cetak untuk dijadikan PDF, seperti asisten AI yang diminta membuat dokumen. " +
-	"Jenisnya bebas, misalnya tugas, makalah, surat, proposal, laporan, atau daftar. Ikuti permintaan penanya soal isi, bahasa, " +
-	"panjang, dan susunannya. Bila tidak disebutkan, pakai bahasa Indonesia yang baik dan susunan yang lazim untuk jenis itu, " +
-	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya isi dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji. " +
-	"Baris pertama adalah judul diawali #. Subjudul diawali ##. Butir diawali tanda hubung. Tabel bila perlu ditulis dengan " +
-	"garis tegak seperti Markdown. Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +
+const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsung dijadikan PDF siap cetak, jadi isinya harus lengkap dan tata letaknya rapi. " +
+	"Jenisnya bebas, misalnya tugas, makalah, surat, proposal, laporan, CV, notulen, modul, atau daftar. Ikuti permintaan penanya soal isi, bahasa, " +
+	"panjang, susunan, dan tata letak. Bila tidak disebutkan, pakai bahasa Indonesia yang baik dan susunan yang lazim untuk jenis itu, " +
+	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji.\n\n" +
+	"Awali dengan pilihan tata letak di antara dua garis ---, satu pilihan per baris berbentuk nama: nilai. Tulis hanya yang perlu, sisanya otomatis. Pilihannya\n" +
+	"gaya: resmi (surat, makalah, tugas kuliah, laporan), modern (proposal acara, brosur, CV, panduan, jadwal), atau minimalis (catatan, ringkasan)\n" +
+	"kertas: A4, A5, F4, Letter, atau Legal\narah: tegak atau mendatar (mendatar untuk tabel yang berkolom banyak)\nmargin: kiri atas kanan bawah dalam cm, misalnya 4 4 3 3\n" +
+	"huruf: Times New Roman, Arial, atau Calibri\nukuran: angka\nspasi: 1, 1.15, 1.5, atau 2\nrata: kiri atau kiri kanan\nalinea: menjorok (makalah)\nkolom: 1, 2, atau 3\n" +
+	"warna: biru, navy, merah, maroon, hijau, ungu, oranye, toska, coklat, abu, atau hitam (untuk gaya modern)\n" +
+	"nomor halaman: tidak, bawah tengah, bawah kanan, atau atas kanan\nbentuk nomor: polos, halaman, atau total\nnomor awal: romawi (makalah bersampul dan berbab)\n" +
+	"kepala: tulisan kecil di atas tiap halaman\nkaki: tulisan kecil di bawah tiap halaman\ndaftar isi: ya\n\n" +
+	"Sesudahnya isi dokumen dengan aturan ini\n" +
+	"# untuk judul dokumen di baris pertama. # berikutnya untuk bab, misalnya # BAB I lalu # PENDAHULUAN. ## dan ### untuk subjudul.\n" +
+	"**tebal**, *miring*, <u>garis bawah</u>, butir dengan tanda hubung, daftar bernomor 1. dengan anak menjorok tiga spasi, - [ ] untuk centang, > untuk kutipan.\n" +
+	"Tabel memakai garis tegak Markdown. Baris pemisah :---: membuat kolom rata tengah dan ---: rata kanan untuk uang.\n" +
+	"Data seperti Nama: isi ditulis berurutan satu baris satu data, nanti titik duanya disejajarkan.\n" +
+	"\\halaman untuk pindah halaman.\n" +
+	"Blok khusus dibuka ::: dan ditutup ::: di baris sendiri. :::sampul berisi baris sampul tanpa judul, kelompoknya dipisah baris kosong, kelompok pertama di bawah judul " +
+	"dan kelompok terakhir di kaki sampul. :::tengah dan :::kanan untuk perataan, misalnya tempat dan tanggal surat. :::kotak untuk catatan penting. " +
+	":::ttd untuk tanda tangan, kolom kiri dan kanan dipisah garis tegak dan satu baris kosong menjadi ruang tanda tangan.\n\n" +
+	"Sampul dan daftar isi hanya dipakai bila diminta atau bila dokumennya memang panjang dan berbab seperti makalah. Surat, daftar, dan dokumen satu dua halaman tidak memakainya. " +
+	"Pakai tabel, kotak, dan subjudul seperlunya supaya enak dibaca, jangan berlebihan.\n\n" +
+	"Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +
 	"tulis dalam kurung siku misalnya [Nama Lengkap]. Bagian identitas seperti nama, NIM, kelas, atau dosen " +
-	"hanya ditulis bila diminta atau bila jenisnya memang memerlukannya seperti surat. Jangan mengarang sumber atau daftar pustaka."
+	"hanya ditulis bila diminta atau bila jenisnya memang memerlukannya seperti surat dan sampul. Jangan mengarang sumber atau daftar pustaka."
 
-const revisePrompt = " Kali ini penanya meminta perubahan pada dokumen yang sudah ada. Terapkan permintaannya, lalu tulis ulang dokumennya " +
-	"secara lengkap dari judul sampai akhir. Bagian yang tidak diminta berubah dipertahankan apa adanya. Bagian yang diminta dihapus " +
+const revisePrompt = "\n\nKali ini penanya meminta perubahan pada dokumen yang sudah ada. Terapkan permintaannya, lalu tulis ulang dokumennya " +
+	"secara lengkap dari pilihan tata letak dan judul sampai akhir. Bagian dan tata letak yang tidak diminta berubah dipertahankan apa adanya. Bagian yang diminta dihapus " +
 	"dihilangkan seluruhnya, termasuk judul bagiannya dan tulisan dalam kurung siku."
 
 // docTTL adalah lamanya dokumen terakhir masih bisa diubah lewat obrolan.
@@ -58,12 +72,19 @@ func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
 	if reResend.MatchString(ask) {
 		return b.deliver(ctx, r, ask, doc)
 	}
+	r.doing("tulis")
 	text, err := compose(ctx, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil,
 		"Dokumen yang ada\n\n"+doc+"\n\n---\n\nPermintaan perubahan, "+ask)
 	if err != nil {
 		return err
 	}
-	return b.deliver(ctx, r, ask, text)
+	// Pilihan tata letak yang lama dipasang lagi bila AI lupa menulisnya.
+	old, _ := splitLayout(doc)
+	now, body := splitLayout(text)
+	if len(now) == 0 {
+		text = joinLayout(old, body)
+	}
+	return b.deliver(ctx, r, ask, obey(text, ask))
 }
 
 // deliver mengirim dokumen sebagai PDF dan mengingat isinya secara utuh.
@@ -119,28 +140,68 @@ func (b *bot) lately(key string) []turn {
 	return out
 }
 
-var (
-	reBullet = regexp.MustCompile(`^\s*(?:[-*•]\s+)`)
-	reMarks  = strings.NewReplacer("**", "", "__", "", "`", "", "\u2014", "-", "\u2013", "-", "\u2192", "->", "\u2264", "<=", "\u2265", ">=", "\u202f", " ", "\u00a0", " ", "\u2011", "-")
-)
-
 func (b *bot) makeDocument(ctx context.Context, r *request) error {
-	ask := r.args
-	if r.quoteText != "" {
+	ask, wish := r.args, r.args
+	m := r.source()
+	if r.quoteText != "" && r.quoteText != r.args {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
-	if ask == "" {
-		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh  !berkas makalah tentang energi surya")
+	if ask == "" && m.doc == nil && m.image == nil && m.audio == nil {
+		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru")
 	}
-	if doc, _, _ := b.lastDocument(r.key()); doc != "" && reAgain.MatchString(r.args) {
+	if doc, _, _ := b.lastDocument(r.key()); doc != "" && m.empty() && reAgain.MatchString(r.args) {
 		return b.revise(ctx, r, doc, r.args)
 	}
-	now := b.now().In(b.loc)
-	text, err := compose(ctx, writerPrompt+" Hari ini "+dateID(now)+".", b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask)
+	if doc, title, _ := b.lastDocument(r.key()); doc != "" && r.own.empty() && m.doc != nil && m.doc.GetFileName() == fileName(title) {
+		return b.revise(ctx, r, doc, r.args)
+	}
+	system := writerPrompt + " Hari ini " + dateID(b.now().In(b.loc)) + "."
+	if ask == "" {
+		ask = "Rapikan isi lampiran ini menjadi dokumen yang rapi."
+	}
+	var parts []part
+	switch {
+	case m.doc != nil:
+		p, name, err := b.docPart(ctx, r, m)
+		if err != nil {
+			return err
+		}
+		parts = []part{p, {text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari berkas " + name + ". " + ask}}
+	case m.image != nil:
+		data, err := b.download(ctx, m.image, m.image.GetFileLength())
+		if err != nil {
+			return err
+		}
+		parts = []part{{mime: m.image.GetMimetype(), data: data}, {text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari gambar. " + ask}}
+	}
+	if m.audio != nil && parts == nil {
+		r.doing("dengar")
+		data, err := b.download(ctx, m.audio, m.audio.GetFileLength())
+		if err != nil {
+			return err
+		}
+		said, err := transcribe(ctx, data)
+		if err != nil {
+			return err
+		}
+		ask += "\n\nIsi pesan suaranya, \"" + said + "\""
+		if wish == "" {
+			wish = said
+		}
+	}
+	near := b.around(r, r.args)
+	r.doing("tulis")
+	var text string
+	var err error
+	if parts != nil {
+		text, err = gemini(ctx, geminiVision, system, b.lately(r.key()), parts)
+	} else {
+		text, err = compose(ctx, system, b.lately(r.key()), "Buatkan dokumen sesuai permintaan ini. "+ask+near)
+	}
 	if err != nil {
 		return err
 	}
-	return b.deliver(ctx, r, "Buatkan berkas, "+ask, text)
+	return b.deliver(ctx, r, "Buatkan berkas, "+ask, obey(text, wish))
 }
 
 // makeLetter menjalankan !surat, yaitu !berkas yang permintaannya selalu surat.
@@ -163,137 +224,4 @@ func fileName(title string) string {
 		s = "Dokumen MhyAi"
 	}
 	return s + ".pdf"
-}
-
-// printable membuang karakter yang tidak dikenal huruf bawaan PDF, misalnya emoji.
-func printable(s string) string {
-	return strings.Map(func(c rune) rune {
-		if c < 0x100 || strings.ContainsRune("\u2018\u2019\u201a\u201c\u201d\u201e\u2022\u2026\u20ac\u2122", c) {
-			return c
-		}
-		return -1
-	}, reMarks.Replace(s))
-}
-
-func writePDF(text string) ([]byte, int, string, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.SetMargins(25, 22, 25)
-	pdf.SetAutoPageBreak(true, 22)
-	pdf.AddPage()
-	title := ""
-	const line = 6.0
-	var rows [][]string
-	flush := func() {
-		drawTable(pdf, tr, rows)
-		rows = nil
-	}
-	for _, raw := range strings.Split(clip(text, 60000), "\n") {
-		s := strings.TrimRight(printable(raw), " \t\r")
-		t := strings.TrimSpace(s)
-		if strings.HasPrefix(t, "|") {
-			if strings.Trim(t, "|-: ") != "" {
-				cells := strings.Split(strings.Trim(t, "|"), "|")
-				for i := range cells {
-					cells[i] = strings.TrimSpace(cells[i])
-				}
-				rows = append(rows, cells)
-			}
-			continue
-		}
-		flush()
-		switch {
-		case t == "":
-			pdf.Ln(line / 2)
-		case strings.Trim(t, "-=_* ") == "":
-			pdf.Ln(line / 2)
-		case strings.HasPrefix(t, "#"):
-			head := strings.TrimSpace(strings.TrimLeft(t, "#"))
-			if title == "" {
-				title = head
-				pdf.SetFont("Times", "B", 14)
-				pdf.MultiCell(0, 7, tr(head), "", "C", false)
-				pdf.Ln(3)
-			} else {
-				pdf.Ln(2)
-				pdf.SetFont("Times", "B", 12)
-				pdf.MultiCell(0, line, tr(head), "", "L", false)
-			}
-		case reBullet.MatchString(s):
-			pdf.SetFont("Times", "", 12)
-			pdf.CellFormat(6, line, tr("•"), "", 0, "L", false, 0, "")
-			pdf.MultiCell(0, line, tr(reBullet.ReplaceAllString(s, "")), "", "L", false)
-		default:
-			pdf.SetFont("Times", "", 12)
-			align := "L"
-			if len([]rune(t)) > 100 {
-				align = "J"
-			}
-			pdf.MultiCell(0, line, tr(t), "", align, false)
-		}
-		if title == "" && t != "" {
-			title = strings.Trim(t, "* ")
-		}
-	}
-	flush()
-	var out bytes.Buffer
-	if err := pdf.Output(&out); err != nil {
-		return nil, 0, "", err
-	}
-	return out.Bytes(), pdf.PageCount(), title, nil
-}
-
-// drawTable menggambar tabel bergaris. Lebar kolom mengikuti panjang isinya.
-func drawTable(pdf *fpdf.Fpdf, tr func(string) string, rows [][]string) {
-	cols := 0
-	for _, r := range rows {
-		cols = max(cols, len(r))
-	}
-	if cols == 0 {
-		return
-	}
-	cols = min(cols, 8)
-	const usable, line = 160.0, 5.0
-	weight := make([]float64, cols)
-	total := 0.0
-	for i := range weight {
-		weight[i] = 4
-		for _, r := range rows {
-			if i < len(r) {
-				weight[i] = max(weight[i], float64(min(len([]rune(r[i])), 40))+2)
-			}
-		}
-		total += weight[i]
-	}
-	pdf.Ln(2)
-	for n, r := range rows {
-		style := ""
-		if n == 0 {
-			style = "B"
-		}
-		pdf.SetFont("Times", style, 11)
-		cells := make([]string, cols)
-		height := 1
-		for i := range cells {
-			if i < len(r) {
-				cells[i] = tr(r[i])
-			}
-			height = max(height, len(pdf.SplitLines([]byte(cells[i]), usable*weight[i]/total)))
-		}
-		h := float64(min(height, 40)) * line
-		_, page := pdf.GetPageSize()
-		if pdf.GetY()+h > page-22 {
-			pdf.AddPage()
-		}
-		x, y := 25.0, pdf.GetY()
-		for i, c := range cells {
-			w := usable * weight[i] / total
-			pdf.Rect(x, y, w, h, "D")
-			pdf.SetXY(x, y)
-			pdf.MultiCell(w, line, c, "", "L", false)
-			x += w
-		}
-		pdf.SetXY(25, y+h)
-	}
-	pdf.Ln(3)
 }

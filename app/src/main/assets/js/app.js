@@ -143,6 +143,22 @@
     $('modeNote').textContent = priv ? 'Cuma kamu dan nomor di daftar yang dijawab. Yang lain diabaikan.' : 'Semua orang yang mengirim perintah akan dijawab. Suara buatanmu tetap khusus kamu dan nomor di daftar.';
   }
 
+  function showOptions() {
+    var c = parse(A ? A.getConfig() : '{}', {});
+    $('useContext').checked = !c.noContext;
+    $('moveReaction').checked = !c.stillReaction;
+  }
+
+  function saveOption(id, key, on, off) {
+    $(id).onchange = function () {
+      if (!A) return;
+      var c = parse(A.getConfig(), {});
+      c[key] = !$(id).checked;
+      Native.toast(A.saveConfig(JSON.stringify(c)) ? ($(id).checked ? on : off) : 'Pilihan gagal disimpan');
+      showOptions();
+    };
+  }
+
   function saveAccess(change, message) {
     var c = parse(A.getConfig(), {});
     change(c);
@@ -356,7 +372,11 @@
   $('pickImg').onclick = function () { A.pickMenuImage(); };
   $('resetImg').onclick = function () { A.resetMenuImage(); };
 
+  saveOption('useContext', 'noContext', 'Bot memahami obrolan sekitar', 'Dimatikan, catatannya dihapus');
+  saveOption('moveReaction', 'stillReaction', 'Reaksi bergerak menyala', 'Reaksi tidak bergerak');
+
   loadConfig();
+  showOptions();
   showAccess();
   if (A) missingKeys();
   showImage();

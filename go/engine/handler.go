@@ -61,6 +61,11 @@ type bot struct {
 	folding   map[string]bool
 	forgotten map[string]int
 
+	roomMu    sync.Mutex
+	rooms     map[string]*room
+	roomsGone bool
+
+	beat    time.Duration // jeda antar reaksi loading
 	pdfs    map[string]*pdfSession
 	sent    map[types.MessageID]bool
 	sentLog []types.MessageID
@@ -79,6 +84,8 @@ func newBot(dir string, host Host, wa waClient) *bot {
 		folding:   map[string]bool{},
 		forgotten: map[string]int{},
 		pdfs:      map[string]*pdfSession{},
+		rooms:     map[string]*room{},
+		beat:      beatFast,
 		sent:      map[types.MessageID]bool{},
 	}
 	b.spawn = func(f func()) {
@@ -97,6 +104,9 @@ func newBot(dir string, host Host, wa waClient) *bot {
 	b.goNow = func(f func()) { go f() }
 	b.remind.path = filepath.Join(dir, "reminders.json")
 	b.remind.load()
+	if cfg().NoContext {
+		b.forgetRooms()
+	}
 	return b
 }
 
@@ -125,6 +135,7 @@ type request struct {
 	ready     bool // teksnya sudah siap dibacakan apa adanya
 	quotesUs  bool // membalas pesan buatan bot
 	expiry    uint32
+	show      *progress
 }
 
 // key menandai satu orang di satu obrolan.
@@ -226,6 +237,10 @@ func (b *bot) member(info types.MessageInfo) bool {
 func (b *bot) handle(evt *events.Message) {
 	info := evt.Info
 	msg := evt.Message
+	if p := msg.GetProtocolMessage(); p != nil && p.GetType() == waE2E.ProtocolMessage_REVOKE {
+		b.unhear(info, p.GetKey().GetID())
+		return
+	}
 	if msg == nil || info.Chat == types.StatusBroadcastJID || info.Chat.Server == types.NewsletterServer ||
 		info.Chat.Server == types.BroadcastServer || info.Edit != "" || evt.IsViewOnce || viewOnce(msg) {
 		return
@@ -236,7 +251,11 @@ func (b *bot) handle(evt *events.Message) {
 	b.mu.Lock()
 	mine := b.sent[info.ID]
 	b.mu.Unlock()
-	if mine || !b.allowed(info) {
+	if mine {
+		return
+	}
+	b.hear(info, msg)
+	if !b.allowed(info) {
 		return
 	}
 	ci := contextOf(msg)
@@ -330,6 +349,7 @@ func (b *bot) handle(evt *events.Message) {
 	case "lupa":
 		b.hangUp(key)
 		b.forget(key)
+		b.forgetRoom(info.Chat)
 		b.spawn(func() { b.run(req, b.say("Sudah. Ingatanku tentang obrolan kita di sini sudah kuhapus.")) })
 	case "pdf":
 		b.startPDF(key, req)
@@ -370,9 +390,9 @@ func (b *bot) run(r *request, f action) {
 			_ = b.reply(ctx, r, "Gagal diproses, coba lagi ya.")
 		}
 	}()
-	slow := r.cmd != "menu" && r.cmd != "stop" && r.cmd != "lupa"
-	if slow {
-		b.react(ctx, r, "⏳")
+	if r.cmd != "menu" && r.cmd != "stop" && r.cmd != "lupa" {
+		stop := b.loading(ctx, r)
+		defer stop()
 	}
 	err := f(ctx, r)
 	b.extend(r.key()) // tiga menit dihitung sejak balasan terkirim
@@ -381,9 +401,6 @@ func (b *bot) run(r *request, f action) {
 		if e := b.reply(ctx, r, explain(err)); e != nil {
 			logs.add("Balasan tidak terkirim, " + e.Error())
 		}
-	}
-	if slow {
-		b.react(ctx, r, "")
 	}
 }
 

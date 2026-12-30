@@ -10,7 +10,9 @@ Kemampuan lain
 - Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`
-- `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF
+- `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF. Gaya, kertas, huruf, spasi, margin, kolom, warna, sampul, daftar isi, dan nomor halaman mengikuti permintaan
+- Obrolan orang lain di tempat yang sama dipahami bila ditanya, dan `!rangkum` tanpa lampiran meringkas obrolan itu. Catatannya paling banyak 80 pesan selama 3 hari, disimpan di HP, dan bisa dimatikan di Pengaturan
+- Reaksi loading berganti sesuai pekerjaan yang sedang dilakukan
 
 Halaman Suara membuat `!vn1`, `!vn2`, dan seterusnya dari suara tiruan yang diolah di HP. Setiap suara cukup memakai satu berkas rekaman contoh minimal 10 detik. Perintahnya hanya bisa dipakai dari nomor bot sendiri dan nomor di daftar privat. Laju bicaranya mengikuti rekaman contoh tiap orang, lalu sedikit menyesuaikan isi kalimat.
 
@@ -21,6 +23,7 @@ Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab a
 Susunan folder
 
 - `go/engine` berisi mesin bot (pustaka whatsmeow) beserta ujinya
+- `go/engine/huruf` berisi huruf untuk PDF, yaitu potongan Liberation Serif, Liberation Sans, dan Carlito yang diganti namanya (SIL OFL 1.1)
 - `app` berisi aplikasi Android
 - `ci` berisi uji layar dan uji emulator
 

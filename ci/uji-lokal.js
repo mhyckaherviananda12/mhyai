@@ -107,6 +107,12 @@ module.exports = async (page, catat, out) => {
   await tekan('#navSet'); await wait(300);
   await page.screenshot({ path: `${out}/hp-atur.png`, fullPage: true });
   cek('mode awal publik, daftar nomor tetap bisa diisi', !(await sembunyi('#ownerBox')) && (await text('#modeNote')).startsWith('Semua orang'));
+  const pilihan = () => page.evaluate(() => JSON.parse(window.Android.getConfig()));
+  cek('pilihan obrolan dan reaksi menyala dari awal', await page.$eval('#useContext', e => e.checked) && await page.$eval('#moveReaction', e => e.checked));
+  await tekan('#useContext'); await wait(150);
+  cek('obrolan sekitar bisa dimatikan', (await pilihan()).noContext === true && !(await page.$eval('#useContext', e => e.checked)));
+  await tekan('#useContext'); await wait(150);
+  cek('obrolan sekitar bisa dinyalakan lagi', (await pilihan()).noContext === false);
   await tekan('#modePrivate'); await wait(200);
   cek('mode privat tersimpan', !(await sembunyi('#ownerBox')) && await page.evaluate(() => JSON.parse(window.Android.getConfig()).private === true));
   const owner = () => page.evaluate(() => JSON.parse(window.Android.getConfig()).owner || '');

@@ -80,6 +80,13 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 		data, _, err := buildPDF([][]byte{photo})
 		return data, err
 	})
+	check("dokumen", "rapi.pdf", func() ([]byte, error) {
+		data, pages, _, err := writePDF("---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n")
+		if err == nil && pages != 3 {
+			err = fmt.Errorf("halamannya %d", pages)
+		}
+		return data, err
+	})
 	check("latar", "latar.webp", tagged(func() ([]byte, error) { return host.RemoveBackground(photo) }))
 	b, _ := json.Marshal(out)
 	return string(b)

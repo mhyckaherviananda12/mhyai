@@ -115,7 +115,7 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 	}
 
 	// Dengan lampiran, permintaannya tentang lampiran itu, jadi dibiarkan ke AI.
-	if kind, ok := documentRequest(s); ok && !picture && m.doc == nil {
+	if kind, ok := documentRequest(s); ok && fromMaterial(s, m) {
 		return "berkas", kind, true
 	}
 	if _, yes := take(&s, reSearch); yes {
@@ -186,6 +186,32 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+var reWork = words(`kerjakan|kerjain|jawab(?:in|kan)?|ketik(?:in|kan)?|salin|tulis(?:in|kan)?|selesaikan|soal`)
+
+// fromMaterial menentukan apakah lampirannya bahan untuk dokumen baru. Foto yang cuma minta dijadikan
+// PDF bukan bahan tulisan, jadi dibiarkan.
+func fromMaterial(s string, m media) bool {
+	if m.video != nil || m.sticker != nil {
+		return false
+	}
+	if m.image == nil {
+		return true
+	}
+	rest := s
+	if _, yes := take(&rest, reWork); yes {
+		return true
+	}
+	if _, yes := take(&rest, reWrite); !yes {
+		return false
+	}
+	word, _ := take(&rest, reDocument)
+	switch strings.TrimSuffix(word, "nya") {
+	case "", "pdf", "file", "berkas", "dokumen":
+		return false
+	}
+	return true
 }
 
 // documentRequest mengenali permintaan membuat berkas, misalnya "buatkan surat izin".
