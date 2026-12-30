@@ -78,7 +78,19 @@ func messy() map[string]string {
 		"kotak raksasa": ":::kotak\n" + long + "\n:::", "kata raksasa": strings.Repeat("a", 5000), "bab banyak": "---\ndaftar isi: ya\nnomor awal: romawi\n---\n# J\n" + strings.Repeat("# BAB I\n# ISI\n\n## A\n\nteks\n\n", 60),
 		"pindah halaman": "# J\n\\halaman\n\\halaman\nisi\n\\halaman", "kertas kecil": "---\nkertas: A5\nmargin: 6 6 6 6\nukuran: 20\nkolom: 3\n---\n# Judul yang panjang sekali\n\n" + long[:2000] + "\n\n| satu | dua | tiga |\n|---|---|---|\n| kata panjang | kata | kata |",
 		"ttd aneh": ":::ttd\n|\n\n| |\nNama\n:::", "daftar isi kosong": "---\ndaftar isi: ya\n---\nhalo",
+		"gambar aneh": "# J\n\n:::sampul\n![logo](foto 3)\n![](foto 9)\n\n![x](foto 1 | besar)\nNama: A\nNIM: B\n:::\n\n![]()\n![](foto 1)\n- ![x](foto 2) ![y](foto 3) ![z](foto 1) ![w](foto 2)\n\n| ![a](foto 1) | b |\n|---|---|\n| c | ![d **e**](foto 2) |\n\n" +
+			":::kotak\n![b](foto 1)\n:::\n\n:::kanan\nTeks\n![c](foto 3 | besar)\n:::\n\n# ![judul](foto 1)\n\nteks ![gambar 3. " + long[:600] + "](foto 1) lanjut",
 	}
+}
+
+// oddArt berisi gambar dengan bentuk yang ekstrem.
+func oddArt() gallery {
+	out := gallery{}
+	for key, size := range map[string][2]int{"foto 1": {1500, 4}, "foto 2": {4, 1500}, "foto 3": {1, 1}} {
+		p, _ := shrink(jpg(size[0], size[1]), pictureMax)
+		out[key] = p
+	}
+	return out
 }
 
 func TestPDFBerantakan(t *testing.T) {
@@ -86,7 +98,7 @@ func TestPDFBerantakan(t *testing.T) {
 		for _, look := range []string{"resmi", "modern", "minimalis"} {
 			opts, body := splitLayout(text)
 			opts["gaya"] = look
-			data, pages, _, err := writePDF(joinLayout(opts, body))
+			data, pages, _, err := writePDF(joinLayout(opts, body), oddArt())
 			if err != nil || pages < 1 || pages > 200 || !bytes.HasPrefix(data, []byte("%PDF")) || bytes.Contains(data, []byte("NaN")) {
 				t.Fatal(name, look, pages, err)
 			}

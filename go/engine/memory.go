@@ -36,6 +36,7 @@ type memory struct {
 	DocAt    int64  `json:"docAt,omitempty"`
 	DocTurns int    `json:"docTurns,omitempty"`
 	DocKind  string `json:"docKind,omitempty"` // pdf, word, atau keduanya
+	DocArt   string `json:"docArt,omitempty"`  // simpanan gambarnya
 
 	// Pesan suara terakhir, supaya bisa diulang atau diubah lewat obrolan.
 	Say *speech `json:"say,omitempty"`
@@ -172,6 +173,10 @@ func (b *bot) forget(key string) {
 	defer b.memMu.Unlock()
 	b.forgotten[key]++
 	_ = os.Remove(b.memoryPath(key))
+	b.sweepArt(b.artOwner(key), "")
+	b.mu.Lock()
+	delete(b.photos, key)
+	b.mu.Unlock()
 }
 
 // persona menambahkan tanggal, nama penanya, dan catatan ingatan ke petunjuk AI.

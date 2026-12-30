@@ -82,16 +82,23 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 		data, _, err := buildPDF([][]byte{photo})
 		return data, err
 	})
-	const sample = "---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n"
+	art := gallery{}
+	if p, err := shrink(photo, pictureMax); err == nil {
+		art["foto 1"] = p
+	}
+	const sample = "---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n![Foto uji](foto 1 | kecil)\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n"
 	check("dokumen", "rapi.pdf", func() ([]byte, error) {
-		data, pages, _, err := writePDF(sample)
+		if len(art) == 0 {
+			return nil, errors.New("fotonya tidak terbaca")
+		}
+		data, pages, _, err := writePDF(sample, art)
 		if err == nil && pages != 3 {
 			err = fmt.Errorf("halamannya %d", pages)
 		}
 		return data, err
 	})
 	check("word", "rapi.docx", func() ([]byte, error) {
-		data, _, err := writeWord(sample)
+		data, _, err := writeWord(sample, art)
 		if err == nil {
 			var text string
 			if text, err = officeContent("docx", data); err == nil && !strings.Contains(text, "Tulisan tebal dan miring") {

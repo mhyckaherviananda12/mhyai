@@ -35,7 +35,7 @@ func printable(s string) string {
 }
 
 type docBlock struct {
-	kind   string // judul, bab, sub, teks, butir, nomor, centang, kutip, tabel, data, garis, halaman, ttd, kotak, sampul, rata, celah
+	kind   string // judul, bab, sub, teks, butir, nomor, centang, kutip, tabel, data, garis, halaman, ttd, kotak, sampul, rata, gambar, celah
 	text   string
 	mark   string
 	level  int
@@ -43,6 +43,7 @@ type docBlock struct {
 	rows   [][]string
 	aligns []string
 	inner  []docBlock
+	pics   []docPic
 	done   bool
 }
 
@@ -97,6 +98,16 @@ func parseBlocks(lines []string) []docBlock {
 			out = append(out, docBlock{kind: "halaman"})
 			continue
 		}
+		if !strings.HasPrefix(t, "|") {
+			if rest, pics := takePics(raw); len(pics) > 0 {
+				// Tulisan di baris yang sama didahulukan, lalu gambarnya.
+				if strings.TrimSpace(rest) != "" {
+					out = append(out, parseBlocks([]string{rest})...)
+				}
+				out, depth = append(out, docBlock{kind: "gambar", pics: pics}), nil
+				continue
+			}
+		}
 		if m := reOpen.FindStringSubmatch(t); m != nil {
 			var inner []string
 			for i++; i < len(lines) && !reClose.MatchString(lines[i]); i++ {
@@ -114,6 +125,22 @@ func parseBlocks(lines []string) []docBlock {
 				inner = inner[:len(inner)-1]
 			}
 			kind := strings.ToLower(m[1])
+			// Gambar di dalam kotak atau blok perataan dipasang sesudahnya. Di sampul tempatnya sudah pasti.
+			var pics []docPic
+			if !strings.HasPrefix(kind, "sampul") && !strings.HasPrefix(kind, "cover") {
+				var rest []string
+				for _, l := range inner {
+					left, p := takePics(l)
+					if pics = append(pics, p...); len(p) == 0 || strings.TrimSpace(left) != "" {
+						rest = append(rest, left)
+					}
+				}
+				inner = rest
+			}
+			if len(pics) > 0 && strings.TrimSpace(strings.Join(inner, "")) == "" {
+				out, depth = append(out, docBlock{kind: "gambar", pics: pics}), nil
+				continue
+			}
 			b := docBlock{text: strings.Join(inner, "\n")}
 			switch {
 			case len(inner) == 0:
@@ -129,10 +156,16 @@ func parseBlocks(lines []string) []docBlock {
 			case strings.HasPrefix(kind, "kanan"):
 				b.kind, b.align = "rata", "R"
 			default:
+				b.kind = ""
 				out = append(out, parseBlocks(inner)...)
-				continue
 			}
-			out, depth = append(out, b), nil
+			if b.kind != "" {
+				out = append(out, b)
+			}
+			if len(pics) > 0 {
+				out = append(out, docBlock{kind: "gambar", pics: pics})
+			}
+			depth = nil
 			continue
 		}
 		if reClose.MatchString(t) || strings.HasPrefix(t, "```") {
@@ -163,8 +196,12 @@ func parseBlocks(lines []string) []docBlock {
 		}
 		if strings.HasPrefix(t, "|") && strings.Count(t, "|") > 1 {
 			b := docBlock{kind: "tabel"}
+			var pics []docPic
 			for ; i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), "|"); i++ {
-				cells, line := cellsOf(lines[i]), true
+				// Gambar di dalam sel dipasang sesudah tabelnya, di selnya tinggal keterangannya.
+				_, found := takePics(lines[i])
+				pics = append(pics, found...)
+				cells, line := cellsOf(rePic.ReplaceAllString(lines[i], "$1")), true
 				for _, c := range cells {
 					line = line && reSplit.MatchString(c)
 				}
@@ -191,6 +228,9 @@ func parseBlocks(lines []string) []docBlock {
 			i--
 			if len(b.rows) > 0 {
 				out, depth = append(out, b), nil
+			}
+			if len(pics) > 0 {
+				out = append(out, docBlock{kind: "gambar", pics: pics})
 			}
 			continue
 		}

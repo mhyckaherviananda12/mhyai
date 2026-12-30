@@ -249,6 +249,9 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 			return b.revise(ctx, r, doc, change)
 		}
 	}
+	if doc != "" && (m.empty() || m.image != nil) && wantsPicture(q, m.image != nil) {
+		return b.revise(ctx, r, doc, change)
+	}
 	switch {
 	case m.image != nil || m.sticker != nil:
 		r.doing("lihat")
@@ -595,6 +598,7 @@ func (b *bot) draw(ctx context.Context, r *request) error {
 		return err
 	}
 	if r.cmd == "gambar" {
+		b.keepPhoto(r.key(), photo{data: img}) // supaya "masukin gambar tadi" bisa
 		return b.sendImage(ctx, r, img, "🎨 "+clip(prompt, 500))
 	}
 	webp, err := b.host.Sticker(img, "", "", false)

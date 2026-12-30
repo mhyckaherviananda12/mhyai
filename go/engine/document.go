@@ -29,7 +29,12 @@ const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsun
 	"\\halaman untuk pindah halaman.\n" +
 	"Blok khusus dibuka ::: dan ditutup ::: di baris sendiri. :::sampul berisi baris sampul tanpa judul, kelompoknya dipisah baris kosong, kelompok pertama di bawah judul " +
 	"dan kelompok terakhir di kaki sampul. :::tengah dan :::kanan untuk perataan, misalnya tempat dan tanggal surat. :::kotak untuk catatan penting. " +
-	":::ttd untuk tanda tangan, kolom kiri dan kanan dipisah garis tegak dan satu baris kosong menjadi ruang tanda tangan.\n\n" +
+	":::ttd untuk tanda tangan, kolom kiri dan kanan dipisah garis tegak dan satu baris kosong menjadi ruang tanda tangan.\n" +
+	"Gambar ditulis di baris sendiri berbentuk ![keterangan singkat](sumber), tepat sesudah paragraf yang membahasnya atau di tempat yang diminta. " +
+	"Sumbernya foto 1 untuk foto kiriman penanya, cari diikuti dua sampai empat kata kunci bahasa Inggris untuk foto asli dari internet, misalnya cari siemens s7-300 plc, " +
+	"atau buat diikuti deskripsi bahasa Inggris untuk ilustrasi buatan AI. Dua atau tiga gambar di satu baris akan berdampingan. Ukurannya bisa diatur dengan | kecil atau | besar di akhir sumber. " +
+	"Benda, tempat, dan peristiwa nyata pakai cari, bukan buat. Keterangan ilustrasi buatan AI diakhiri kata (ilustrasi AI). Nomor gambar ditambahkan otomatis. " +
+	"Logo di sampul ditulis sebagai satu kelompok di dalam :::sampul. Pakai cari dan buat hanya bila penanya meminta gambar, dan secukupnya.\n\n" +
 	"Sampul dan daftar isi hanya dipakai bila diminta atau bila dokumennya memang panjang dan berbab seperti makalah. Surat, daftar, dan dokumen satu dua halaman tidak memakainya. " +
 	"Pakai tabel, kotak, dan subjudul seperlunya supaya enak dibaca, jangan berlebihan.\n\n" +
 	"Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +
@@ -67,6 +72,12 @@ func (b *bot) lastDocument(key string) (doc, title string, fresh bool) {
 	return m.Doc, m.DocTitle, len(m.Turns) == m.DocTurns
 }
 
+func (b *bot) lastArt(key string) string {
+	b.memMu.Lock()
+	defer b.memMu.Unlock()
+	return b.loadMemory(key).DocArt
+}
+
 // ownDocument menandai lampiran yang sebenarnya dokumen buatan bot sendiri.
 func ownDocument(r *request, m media, title string) bool {
 	if !r.own.empty() || m.doc == nil {
@@ -88,23 +99,32 @@ func (b *bot) convert(ctx context.Context, r *request, ask string) (bool, error)
 		return false, nil
 	}
 	r.doing("tulis")
+	r.art = b.lastArt(r.key())
 	return true, b.deliver(ctx, r, ask, doc)
 }
 
 // revise mengubah dokumen terakhir lalu mengirimnya lagi.
 func (b *bot) revise(ctx context.Context, r *request, doc, ask string) error {
 	b.memMu.Lock()
-	r.kind = b.loadMemory(r.key()).DocKind
+	m := b.loadMemory(r.key())
 	b.memMu.Unlock()
+	if r.kind, r.art = m.DocKind, m.DocArt; r.art == "" {
+		r.art = b.newArt(r.key())
+	}
 	if reResend.MatchString(ask) || onlyKind(ask) {
 		return b.deliver(ctx, r, ask, doc)
 	}
-	r.doing("tulis")
-	text, err := chatAI(ctx, jobWrite, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil,
-		"Dokumen yang ada\n\n"+doc+"\n\n---\n\nPermintaan perubahan, "+ask)
+	photos, from, to, err := b.photoParts(ctx, r, ask)
 	if err != nil {
 		return err
 	}
+	r.doing("tulis")
+	photos = append(photos, part{text: "Dokumen yang ada\n\n" + doc + "\n\n---\n\nPermintaan perubahan, " + ask + photoNote(from, to)})
+	text, err := runAI(ctx, jobWrite, writerPrompt+revisePrompt+" Hari ini "+dateID(b.now().In(b.loc))+".", nil, photos)
+	if err != nil {
+		return err
+	}
+	text = addUnused(text, ask, from, to)
 	// Pilihan tata letak yang lama dipasang lagi bila AI lupa menulisnya.
 	old, _ := splitLayout(doc)
 	now, body := splitLayout(text)
@@ -124,8 +144,12 @@ func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
 	if kind == "" {
 		kind = asPDF
 	}
+	if r.art == "" {
+		r.art = b.newArt(key)
+	}
+	text, art, missing := b.illustrate(ctx, r, text)
 	if kind != asWord {
-		data, pages, name, err := writePDF(text)
+		data, pages, name, err := writePDF(text, art)
 		if err != nil {
 			return err
 		}
@@ -135,7 +159,7 @@ func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
 		title = name
 	}
 	if kind != asPDF {
-		data, name, err := writeWord(text)
+		data, name, err := writeWord(text, art)
 		if err != nil {
 			return err
 		}
@@ -147,11 +171,19 @@ func (b *bot) deliver(ctx context.Context, r *request, ask, text string) error {
 	b.remember(key, r.info.PushName, ask, "Dokumen \""+title+"\" sudah kukirim sebagai "+kindName(kind)+".")
 	b.memMu.Lock()
 	m := b.loadMemory(key)
-	m.Doc, m.DocTitle, m.DocAt, m.DocTurns, m.DocKind = clip(text, 60000), title, b.now().Unix(), len(m.Turns), kind
+	m.Doc, m.DocTitle, m.DocAt, m.DocTurns, m.DocKind, m.DocArt = clip(text, 60000), title, b.now().Unix(), len(m.Turns), kind, r.art
 	b.saveMemory(key, m)
 	b.memMu.Unlock()
-	if reBlank.MatchString(text) {
-		return b.reply(ctx, r, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya, atau minta dihapus, nanti berkasnya kukirim lagi.")
+	b.sweepArt(b.artOwner(key), r.art)
+	var notes []string
+	if len(missing) > 0 {
+		notes = append(notes, "Gambar yang tidak berhasil didapat dan kulewati, yaitu "+strings.Join(missing, ", ")+". Kamu bisa kirim fotonya sendiri lalu minta dimasukkan.")
+	}
+	if reBlank.MatchString(rePic.ReplaceAllString(text, "")) {
+		notes = append(notes, "Bagian dalam kurung siku belum kuketahui. Sebutkan datanya, atau minta dihapus, nanti berkasnya kukirim lagi.")
+	}
+	if len(notes) > 0 {
+		return b.reply(ctx, r, strings.Join(notes, "\n\n"))
 	}
 	return nil
 }
@@ -184,7 +216,7 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
 	if ask == "" && m.doc == nil && m.image == nil && m.audio == nil {
-		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru\n!word surat izin tidak masuk kuliah")
+		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru\n!word surat izin tidak masuk kuliah\n!word laporan praktikum, masukin foto tadi di bagian hasil")
 	}
 	if doc, _, _ := b.lastDocument(r.key()); doc != "" && m.empty() && reAgain.MatchString(r.args) {
 		return b.revise(ctx, r, doc, r.args)
@@ -199,19 +231,20 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 		ask = "Salin seluruh isi lampiran ini apa adanya menjadi dokumen yang rapi, tanpa meringkas."
 	}
 	var parts []part
+	r.art = b.newArt(r.key())
+	photos, from, to, err := b.photoParts(ctx, r, r.args)
+	if err != nil {
+		return err
+	}
 	switch {
 	case m.doc != nil:
 		p, name, err := b.docPart(ctx, r, m)
 		if err != nil {
 			return err
 		}
-		parts = []part{p, {text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari berkas " + name + ". " + ask}}
-	case m.image != nil:
-		data, err := b.download(ctx, m.image, m.image.GetFileLength())
-		if err != nil {
-			return err
-		}
-		parts = []part{{mime: m.image.GetMimetype(), data: data}, {text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari gambar. " + ask}}
+		parts = append(photos, p, part{text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari berkas " + name + ". " + ask + photoNote(from, to)})
+	case len(photos) > 0:
+		parts = append(photos, part{text: "Buatkan dokumen sesuai permintaan ini. " + ask + photoNote(from, to)})
 	}
 	if m.audio != nil && parts == nil {
 		r.doing("dengar")
@@ -231,7 +264,6 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	near := b.around(r, r.args)
 	r.doing("tulis")
 	var text string
-	var err error
 	if parts != nil {
 		text, err = runAI(ctx, jobWrite, system, b.lately(r.key()), parts)
 	} else {
@@ -243,7 +275,7 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if k := fileKind(wish); k != "" {
 		r.kind = k
 	}
-	return b.deliver(ctx, r, "Buatkan berkas, "+ask, obey(text, wish))
+	return b.deliver(ctx, r, "Buatkan berkas, "+ask, addUnused(obey(text, wish), r.args, from, to))
 }
 
 // makeLetter menjalankan !surat, yaitu !berkas yang permintaannya selalu surat.
@@ -258,6 +290,7 @@ func (b *bot) makeLetter(ctx context.Context, r *request) error {
 func (b *bot) makeWord(ctx context.Context, r *request) error {
 	if r.kind = asWord; r.args == "" {
 		if doc, title, _ := b.lastDocument(r.key()); doc != "" && (r.source().empty() || ownDocument(r, r.source(), title)) {
+			r.art = b.lastArt(r.key())
 			return b.deliver(ctx, r, "Jadikan Word", doc)
 		}
 	}

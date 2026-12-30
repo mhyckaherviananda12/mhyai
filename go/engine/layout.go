@@ -28,6 +28,36 @@ type layout struct {
 	indent  bool
 	align   string // J, L, C, atau kosong
 	upper   bool
+	english bool
+	figures bool // keterangan gambarnya bernomor
+}
+
+var reEnglish = regexp.MustCompile(`(?i)\b(?:the|of|and|is|for|with|this|that)\b`)
+var reIndonesian = regexp.MustCompile(`(?i)\b(?:yang|dan|di|untuk|dengan|ini|adalah|pada|dari)\b`)
+var reFigureTold = regexp.MustCompile(`(?i)\b(?:gambar|figure)\s+\d`)
+
+func (l layout) contentsTitle() string {
+	switch {
+	case l.look == "resmi" && l.english:
+		return "TABLE OF CONTENTS"
+	case l.look == "resmi":
+		return "DAFTAR ISI"
+	case l.english:
+		return "Contents"
+	}
+	return "Daftar Isi"
+}
+
+// caption menyusun keterangan gambar ke n.
+func (l layout) caption(text string, n int) (label, rest string) {
+	rest = strings.TrimSpace(reFigure.ReplaceAllString(text, ""))
+	if !l.figures || rest == "" {
+		return "", rest
+	}
+	if l.english {
+		return "Figure " + strconv.Itoa(n) + ". ", rest
+	}
+	return "Gambar " + strconv.Itoa(n) + ". ", rest
 }
 
 var papers = map[string][2]float64{
@@ -350,5 +380,7 @@ func readLayout(opts map[string]string, body string) layout {
 	default:
 		l.align = "L"
 	}
+	l.english = len(reEnglish.FindAllString(body, 400)) > 2*len(reIndonesian.FindAllString(body, 400))
+	l.figures = l.look == "resmi" || reFigureTold.MatchString(rePic.ReplaceAllString(body, ""))
 	return l
 }

@@ -67,6 +67,12 @@ func wordParts(t *testing.T, data []byte) map[string]string {
 	out := map[string]string{}
 	for _, f := range z.File {
 		body := string(zipEntry(f))
+		if strings.HasSuffix(f.Name, ".jpeg") {
+			if !strings.HasPrefix(body, "\xff\xd8") {
+				t.Fatal(f.Name)
+			}
+			continue
+		}
 		d := xml.NewDecoder(strings.NewReader(body))
 		for {
 			if _, err := d.Token(); err == io.EOF {
@@ -81,8 +87,8 @@ func wordParts(t *testing.T, data []byte) map[string]string {
 }
 
 func TestWordLengkap(t *testing.T) {
-	data, title, err := writeWord("---\ngaya: resmi\nspasi: 1.5\nmargin: 4 4 3 3\nnomor awal: romawi\ndaftar isi: ya\nkepala: Makalah & Tugas\n---\n# Energi <Surya>\n\n:::sampul\nMakalah\n\nNama: Budi\nNIM: 123\n\nUNIVERSITAS CONTOH\n:::\n\n# KATA PENGANTAR\n\nTerima kasih.\n\n" +
-		"# BAB I\n# PENDAHULUAN\n\n## A. Latar\n\nTulisan **tebal** dan *miring* √2 ≤ 3.\n\n1. satu\n   a. anak\n2. dua\n\n## B. Data\n\n1. mulai lagi\n\n| No | Nama |\n|---|---|\n| 1 | A & B |\n\n- [x] selesai\n\n:::ttd\nKetua | Sekretaris\n\nAndi | Siti\n:::\n")
+	data, title, err := writeWord("---\ngaya: resmi\nspasi: 1.5\nmargin: 4 4 3 3\nnomor awal: romawi\ndaftar isi: ya\nkepala: Makalah & Tugas\n---\n# Energi <Surya>\n\n:::sampul\nMakalah\n\nNama: Budi\nNIM: 123\n\nUNIVERSITAS CONTOH\n:::\n\n# KATA PENGANTAR\n\nTerima kasih.\n\n"+
+		"# BAB I\n# PENDAHULUAN\n\n## A. Latar\n\nTulisan **tebal** dan *miring* √2 ≤ 3.\n\n1. satu\n   a. anak\n2. dua\n\n## B. Data\n\n1. mulai lagi\n\n| No | Nama |\n|---|---|\n| 1 | A & B |\n\n- [x] selesai\n\n:::ttd\nKetua | Sekretaris\n\nAndi | Siti\n:::\n", nil)
 	if err != nil || title != "Energi <Surya>" {
 		t.Fatal(title, err)
 	}
@@ -126,7 +132,7 @@ func TestWordBerantakan(t *testing.T) {
 		}
 	}
 	for i, s := range texts {
-		data, _, err := writeWord(s)
+		data, _, err := writeWord(s, oddArt())
 		if err != nil {
 			t.Fatal(i, err)
 		}

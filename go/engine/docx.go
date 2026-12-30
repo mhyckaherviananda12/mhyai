@@ -6,7 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"math"
-	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -115,6 +115,9 @@ type wordDoc struct {
 	marks   int
 	section wordSection
 	before  map[string]float64 // jarak bawaan tiap gaya
+	media   []string           // kunci gambar yang dipakai, urutannya menjadi nama berkasnya
+	figures int
+	drawn   int
 }
 
 // Tulisan
@@ -464,6 +467,8 @@ func (d *wordDoc) block(b docBlock) {
 		d.note(b.inner)
 	case "tabel":
 		d.grid(b)
+	case "gambar":
+		d.pictures(b.pics)
 	}
 }
 
@@ -562,6 +567,70 @@ func (d *wordDoc) fields(rows [][]string) {
 	for _, r := range rows {
 		d.add(wordPara{runs: d.runs(r[0], "", "", 0) + tabRun + run(":", "") + tabRun + d.runs(r[1], "", "", 0), align: "L",
 			left: key + 3.5, hang: key + 3.5, tabs: []wordTab{{at: key, kind: "left"}, {at: key + 3.5, kind: "left"}}})
+	}
+}
+
+// Gambar
+
+func (d *wordDoc) drawing(key, alt string, w, h float64) string {
+	n := slices.Index(d.media, key)
+	if n < 0 {
+		d.media = append(d.media, key)
+		n = len(d.media) - 1
+	}
+	d.drawn++
+	cx, cy := int(w*36000), int(h*36000)
+	name := fmt.Sprintf(`id="%d" name="Gambar %d" descr="%s"`, d.drawn, d.drawn, escape(alt))
+	return fmt.Sprintf(`<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/><wp:docPr %s/>`, cx, cy, name) +
+		`<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">` +
+		`<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr ` + name + `/><pic:cNvPicPr/></pic:nvPicPr>` +
+		fmt.Sprintf(`<pic:blipFill><a:blip r:embed="media%d"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>`, n+1, cx, cy) +
+		`</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+}
+
+func (d *wordDoc) pictures(pics []docPic) {
+	for _, r := range d.l.picRows(pics, d.s.art, d.inner) {
+		var images, captions []wordPara
+		for i, p := range r.pics {
+			label, text := d.l.caption(p.caption, d.figures+1)
+			c := wordPara{style: "Caption"}
+			if text != "" {
+				d.figures++
+				if label != "" {
+					// Nomornya milik Word, jadi ikut bergeser bila ada gambar yang ditambah.
+					word, _, _ := strings.Cut(label, " ")
+					c.runs = run(word+" ", "") + field("SEQ "+word+` \* ARABIC`, strconv.Itoa(d.figures), "") + run(". ", "")
+				}
+				c.runs += d.runs(text, "", "", 0)
+			}
+			images = append(images, wordPara{runs: d.drawing(p.key, bare(p.caption), r.wide[i], r.high), align: "C", mult: 1, keep: text != ""})
+			captions = append(captions, c)
+		}
+		d.gap = math.Max(d.gap, 2.5)
+		if len(images) == 1 {
+			d.add(images[0])
+			if captions[0].runs != "" {
+				d.gap = 1.5
+				d.add(captions[0])
+			}
+		} else {
+			widths := make([]float64, len(images))
+			for i := range widths {
+				widths[i] = r.room + r.space
+			}
+			var cells strings.Builder
+			for i := range images {
+				body := d.xml(&images[i])
+				if captions[i].runs != "" {
+					captions[i].before = 1.5
+					body += d.xml(&captions[i])
+				}
+				cells.WriteString(cellXML(widths[i], "", body))
+			}
+			d.table(tableXML(fmt.Sprintf(`<w:tblInd w:w="%d" w:type="dxa"/><w:tblLayout w:type="fixed"/>`, -tw(r.space/2))+margins(0, r.space/2, 0, r.space/2), widths) +
+				"<w:tr><w:trPr><w:cantSplit/></w:trPr>" + cells.String() + "</w:tr></w:tbl>")
+		}
+		d.gap = d.line() * 0.5
 	}
 }
 
@@ -761,11 +830,23 @@ func (d *wordDoc) cover(title string) {
 		d.gap = math.Max(0, p.from-y)
 		y = p.to
 		put := func(t string) {
+			if _, pics := takePics(t); len(pics) > 0 {
+				if p, ok := d.s.art[pics[0].key]; ok {
+					w, h := l.coverFit(p, pics[0].size, l.w-l.margin[0]-l.margin[2])
+					d.add(wordPara{runs: d.drawing(pics[0].key, bare(pics[0].caption), w, h), align: k.align, mult: 1})
+					d.gap = coverGap
+				}
+				return
+			}
 			q := wordPara{runs: d.runs(t, k.style, color, k.size), align: k.align, exact: k.line}
 			if bare(t) == title {
 				q.style = "Title"
 			}
 			d.add(q)
+		}
+		for len(g) > 0 && strings.HasPrefix(g[0], "![") {
+			put(g[0])
+			g = g[1:]
 		}
 		if len(g) > 2 && k.align == "C" {
 			if _, n := fields(g[1:]); n == len(g)-1 {
@@ -834,16 +915,8 @@ func (d *wordDoc) contents(heads []entry) {
 			high = max(high, e.level)
 		}
 	}
-	words, look := "Daftar Isi", wordPara{style: "TOCHeading"}
-	if d.l.look == "resmi" {
-		words = "DAFTAR ISI"
-	}
-	if d.lang == "en-US" {
-		words = strings.NewReplacer("DAFTAR ISI", "TABLE OF CONTENTS", "Daftar Isi", "Contents").Replace(words)
-	}
 	d.gap = math.Max(d.gap, 2)
-	look.runs = run(words, "")
-	d.add(look)
+	d.add(wordPara{style: "TOCHeading", runs: run(d.l.contentsTitle(), "")})
 	if len(list) == 0 {
 		return
 	}
@@ -961,6 +1034,7 @@ func (d *wordDoc) styles() string {
 				fmt.Sprintf(`<w:ind w:left="%d" w:right="%d"/>`, tw(at), tw(8))+`<w:jc w:val="left"/>`, text)
 	}
 	style("ListParagraph", "List Paragraph", "Normal", "", "<w:qFormat/>", "", "")
+	style("Caption", "caption", "Normal", "Normal", "<w:qFormat/>", auto(small, 0)+`<w:jc w:val="center"/>`, sizes(size-1))
 	style("Quote", "Quote", "Normal", "Normal", "<w:qFormat/>", "", "<w:i/><w:iCs/>")
 	tiny := math.Min(9.5, size-1.5)
 	if l.look == "resmi" {
@@ -1092,15 +1166,12 @@ func (d *wordDoc) section0() wordSection {
 	return wordSection{first: d.l.look == "modern" && d.s.cover == 0}
 }
 
-var reEnglish = regexp.MustCompile(`(?i)\b(?:the|of|and|is|for|with|this|that)\b`)
-var reIndonesian = regexp.MustCompile(`(?i)\b(?:yang|dan|di|untuk|dengan|ini|adalah|pada|dari)\b`)
-
 // writeWord menghasilkan berkas Word beserta judulnya.
-func writeWord(text string) ([]byte, string, error) {
+func writeWord(text string, art gallery) ([]byte, string, error) {
 	text = clip(text, 60000)
 	opts, body := splitLayout(text)
 	l := readLayout(opts, body)
-	s, title, err := drawPDF(text, wordLead[l.font])
+	s, title, err := drawPDF(text, wordLead[l.font], art)
 	if err != nil {
 		return nil, "", err
 	}
@@ -1109,7 +1180,7 @@ func writeWord(text string) ([]byte, string, error) {
 	if own := ownFonts[strings.ToLower(strings.TrimSpace(opts["huruf"]))]; own != "" {
 		d.face = own
 	}
-	if len(reEnglish.FindAllString(body, 400)) > 2*len(reIndonesian.FindAllString(body, 400)) {
+	if l.english {
 		d.lang = "en-US"
 	}
 	var lines []string
@@ -1150,6 +1221,11 @@ func writeWord(text string) ([]byte, string, error) {
 			link(part+"First", part, part+"2.xml")
 		}
 	}
+	for i, key := range d.media {
+		name := "media/gambar" + strconv.Itoa(i+1) + ".jpeg"
+		add("word/"+name, "", string(art[key].data))
+		link("media"+strconv.Itoa(i+1), "image", name)
+	}
 	const rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
 	add("word/_rels/document.xml.rels", "", xmlHead+rels+links+`</Relationships>`)
 	now := time.Now().UTC().Format("2006-01-02T15:04:05Z")
@@ -1157,7 +1233,7 @@ func writeWord(text string) ([]byte, string, error) {
 		escape(title)+`</dc:title><dc:creator>MhyAi</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">`+now+`</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">`+now+`</dcterms:modified></cp:coreProperties>`)
 	add("_rels/.rels", "", xmlHead+rels+`<Relationship Id="doc" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>`+
 		`<Relationship Id="core" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`)
-	add("[Content_Types].xml", "", xmlHead+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`+types+`</Types>`)
+	add("[Content_Types].xml", "", xmlHead+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>`+types+`</Types>`)
 	if err := z.Close(); err != nil {
 		return nil, "", err
 	}

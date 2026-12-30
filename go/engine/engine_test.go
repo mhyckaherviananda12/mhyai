@@ -117,10 +117,14 @@ func jpg(w, h int) []byte {
 var tinyWebP, _ = base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 
 var requests []string
+var requestMu sync.Mutex
 
 // apiHook membelokkan jawaban API di satu uji. Status 0 berarti jawaban biasa.
 var apiHook func(path, body string) (int, string)
 var ttsStatus = 200
+
+// commons meniru pencarian Wikimedia Commons.
+var commons func(q string) string
 var chatText = "**Halo** dari Groq"
 var heardText = "besok kuliah jam berapa"
 
@@ -130,7 +134,9 @@ var ttsGone bool
 func fakeAPIs(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		requestMu.Lock()
 		requests = append(requests, r.URL.Path+" "+string(body))
+		requestMu.Unlock()
 		p := r.URL.Path
 		if apiHook != nil {
 			if status, answer := apiHook(p, string(body)); status != 0 {
@@ -160,6 +166,8 @@ func fakeAPIs(t *testing.T) {
 				answer = "Jawaban Gemini"
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]string{"text": answer}}}}}})
+		case strings.HasSuffix(p, "/commons") && commons != nil:
+			fmt.Fprint(w, commons(r.URL.Query().Get("gsrsearch")))
 		case strings.Contains(p, "flux"):
 			fmt.Fprintf(w, `{"result":{"image":"%s"},"success":true}`, base64.StdEncoding.EncodeToString(jpg(64, 64)))
 		case strings.HasSuffix(p, "/search"):
@@ -171,7 +179,7 @@ func fakeAPIs(t *testing.T) {
 		}
 	}))
 	t.Cleanup(s.Close)
-	groqBase, geminiBase, cfBase, geoBase, weatherBase = s.URL, s.URL, s.URL, s.URL, s.URL
+	groqBase, geminiBase, cfBase, geoBase, weatherBase, commonsBase = s.URL, s.URL, s.URL, s.URL, s.URL, s.URL+"/commons"
 	requests, ttsStatus, ttsGone, apiHook = nil, 200, false, nil
 	_ = Configure(`{"groqKey":"g","geminiKey":"m","cfAccount":"a","cfToken":"t"}`)
 }
@@ -191,6 +199,7 @@ func newRig(t *testing.T) *rig {
 	h := &fakeHost{webp: tinyWebP, menu: jpg(736, 414)}
 	b := newBot(dir, h, wa)
 	b.ownIDs = func() (types.JID, types.JID) { return me, myLID }
+	b.pause = time.Millisecond
 	b.spawn = func(f func()) { f() }
 	b.goNow = func(f func()) { f() }
 	b.loc = time.FixedZone("WIB", 7*3600)

@@ -125,7 +125,7 @@ func TestIngatanDanLupa(t *testing.T) {
 	}
 }
 
-var realNews, realWiki = newsBase, wikiBase
+var realNews, realWiki, realCommons = newsBase, wikiBase, commonsBase
 
 func fakeSearch(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
@@ -229,7 +229,7 @@ func TestBuatBerkas(t *testing.T) {
 			t.Fatal(q)
 		}
 	}
-	data, pages, title, err := writePDF("# SURAT IZIN 😀\n\nKepada Yth. “Dosen”\n- satu — dua\n" + "\n| No | Nama kegiatan | Keterangan |\n|---|---|---|\n| 1 | Praktikum | " + strings.Repeat("isi sel yang panjang ", 12) + "|\n| 2 | Ujian | selesai |\n\n" + strings.Repeat("Paragraf panjang sekali. ", 600))
+	data, pages, title, err := writePDF("# SURAT IZIN 😀\n\nKepada Yth. “Dosen”\n- satu — dua\n"+"\n| No | Nama kegiatan | Keterangan |\n|---|---|---|\n| 1 | Praktikum | "+strings.Repeat("isi sel yang panjang ", 12)+"|\n| 2 | Ujian | selesai |\n\n"+strings.Repeat("Paragraf panjang sekali. ", 600), nil)
 	if err != nil || pages < 2 || title != "SURAT IZIN" || !bytes.HasPrefix(data, []byte("%PDF")) {
 		t.Fatal(pages, title, err)
 	}

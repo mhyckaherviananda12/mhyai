@@ -70,6 +70,9 @@ type bot struct {
 
 	beat    time.Duration // satuan waktu reaksi loading
 	pdfs    map[string]*pdfSession
+	photos  map[string][]photo   // foto yang baru dikirim tiap orang
+	albums  map[string]time.Time // permintaan dokumen yang albumnya mungkin masih berdatangan
+	pause   time.Duration        // jeda menunggu foto berikutnya dari satu album
 	sent    map[types.MessageID]bool
 	sentLog []types.MessageID
 	remind  reminderStore
@@ -87,6 +90,9 @@ func newBot(dir string, host Host, wa waClient) *bot {
 		folding:   map[string]bool{},
 		forgotten: map[string]int{},
 		pdfs:      map[string]*pdfSession{},
+		photos:    map[string][]photo{},
+		albums:    map[string]time.Time{},
+		pause:     time.Second,
 		rooms:     map[string]*room{},
 		beat:      time.Second,
 		sent:      map[types.MessageID]bool{},
@@ -110,6 +116,7 @@ func newBot(dir string, host Host, wa waClient) *bot {
 	if cfg().NoContext {
 		b.forgetRooms()
 	}
+	b.sweepArt("", "")
 	return b
 }
 
@@ -138,6 +145,7 @@ type request struct {
 	ready     bool   // teksnya sudah siap dibacakan apa adanya
 	quotesUs  bool   // membalas pesan buatan bot
 	kind      string // jenis berkas yang diminta, kosong bila tidak disebut
+	art       string // simpanan gambar untuk dokumennya
 	expiry    uint32
 	show      *progress
 }
@@ -281,6 +289,9 @@ func (b *bot) handle(evt *events.Message) {
 	}
 	cmd, args, called := parseCall(b.numbered(textOf(msg)), mentioned, []string{pn.User, lid.User})
 	key := req.key()
+	if req.own.image != nil {
+		b.keepPhoto(key, photo{id: info.ID, image: req.own.image})
+	}
 
 	if !called {
 		// Foto yang dikirim selama sesi !pdf milik pengirimnya dikumpulkan.
@@ -289,6 +300,9 @@ func (b *bot) handle(evt *events.Message) {
 			return
 		}
 		text := strings.TrimSpace(textOf(msg))
+		if req.own.image != nil && text == "" && b.expecting(key, false) {
+			return
+		}
 		if strings.HasPrefix(text, "!") || !b.talking(key) || !followUp(info, msg, text, req.own, pn, lid) {
 			return
 		}
@@ -355,6 +369,9 @@ func (b *bot) handle(evt *events.Message) {
 		}
 	}
 	req.cmd, req.args = cmd, args
+	if req.own.image != nil && (cmd == "berkas" || cmd == "word" || cmd == "surat" || cmd == "ai" && wantsPicture(args, true)) {
+		b.expecting(key, true)
+	}
 	if over, tell := b.overLimit(req); over {
 		if tell {
 			b.spawn(func() { b.run(req, b.say(limitText())) })

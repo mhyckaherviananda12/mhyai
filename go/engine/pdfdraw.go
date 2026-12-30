@@ -40,9 +40,11 @@ type sheet struct {
 	last  int // jumlah halaman dari putaran sebelumnya
 	start int // halaman pertama isi dari putaran sebelumnya
 
-	lead  float64 // tinggi baris dibanding ukuran hurufnya
-	spots []spot  // letak tulisan di sampul, dipakai juga oleh Word
-	band  float64 // tinggi bidang warna di sampul
+	art     gallery
+	figures int     // gambar bernomor yang sudah dipasang
+	lead    float64 // tinggi baris dibanding ukuran hurufnya
+	spots   []spot  // letak tulisan di sampul, dipakai juga oleh Word
+	band    float64 // tinggi bidang warna di sampul
 }
 
 type spot struct {
@@ -53,8 +55,10 @@ type spot struct {
 
 const pdfLead = 1.16
 
+const coverGap = 3.0 // jarak di bawah gambar di sampul
+
 // drawPDF menata seluruh halaman. Diulang sampai nomor halaman dan daftar isinya cocok.
-func drawPDF(text string, lead float64) (*sheet, string, error) {
+func drawPDF(text string, lead float64, art gallery) (*sheet, string, error) {
 	opts, body := splitLayout(clip(text, 60000))
 	l := readLayout(opts, body)
 	var lines []string
@@ -67,7 +71,7 @@ func drawPDF(text string, lead float64) (*sheet, string, error) {
 	last, start := 0, 0
 	var toc []entry
 	for range 5 {
-		s = &sheet{l: l, lead: lead, last: last, start: start, toc: toc, lines: map[string]float64{}}
+		s = &sheet{l: l, art: art, lead: lead, last: last, start: start, toc: toc, lines: map[string]float64{}}
 		if err := s.open(); err != nil {
 			return nil, "", err
 		}
@@ -87,8 +91,8 @@ func drawPDF(text string, lead float64) (*sheet, string, error) {
 	return s, titleOf(blocks), nil
 }
 
-func writePDF(text string) ([]byte, int, string, error) {
-	s, title, err := drawPDF(text, pdfLead)
+func writePDF(text string, art gallery) ([]byte, int, string, error) {
+	s, title, err := drawPDF(text, pdfLead, art)
 	if err != nil {
 		return nil, 0, "", err
 	}
@@ -255,12 +259,16 @@ func (s *sheet) furniture() {
 	// Dokumen satu halaman tidak perlu bernomor kecuali diminta.
 	if l.number != "tidak" && (s.last-s.cover > 1 || l.numText == "total") {
 		number = s.label(p)
+		page, of := "Halaman ", " dari "
+		if l.english {
+			page, of = "Page ", " of "
+		}
 		switch l.numText {
 		case "halaman":
-			number = "Halaman " + number
+			number = page + number
 		case "total":
 			if s.last > 0 {
-				number = "Halaman " + number + " dari " + s.label(s.last)
+				number = page + number + of + s.label(s.last)
 			}
 		}
 	}
@@ -661,6 +669,43 @@ func (s *sheet) drawBlock(b docBlock) {
 		s.drawBox(b.inner)
 	case "tabel":
 		s.drawTable(b)
+	case "gambar":
+		s.drawPics(b.pics)
+	}
+}
+
+func (s *sheet) image(key string, x, y, w, h float64) {
+	opt := fpdf.ImageOptions{ImageType: "JPG"}
+	s.pdf.RegisterImageOptionsReader(key, opt, bytes.NewReader(s.art[key].data))
+	s.pdf.ImageOptions(key, x, y, w, h, false, opt, 0, "")
+}
+
+func (s *sheet) drawPics(pics []docPic) {
+	size := s.l.size - 1
+	line := s.tight(size)
+	for _, r := range s.l.picRows(pics, s.art, s.width()) {
+		captions, most := make([][]row, len(r.pics)), 0
+		for i, p := range r.pics {
+			label, text := s.l.caption(p.caption, s.figures+1)
+			if text == "" {
+				continue
+			}
+			s.figures++
+			captions[i] = s.wrap(label+text, "", size, r.room, 0)
+			most = max(most, len(captions[i]))
+		}
+		s.gap = math.Max(s.gap, 2.5)
+		s.space()
+		s.need(r.high + 1.5 + float64(most)*line)
+		for i, p := range r.pics {
+			x := s.left() + float64(i)*(r.room+r.space)
+			s.image(p.key, x+(r.room-r.wide[i])/2, s.y, r.wide[i], r.high)
+			for n, c := range captions[i] {
+				s.put(c, x, s.y+r.high+1.5+float64(n)*line, r.room, line, size, "C")
+			}
+		}
+		s.y += r.high + 1.5 + float64(most)*line
+		s.gap = s.lh(s.l.size) * 0.5
 	}
 }
 
@@ -757,10 +802,10 @@ func (s *sheet) drawContents() {
 	s.gap = math.Max(s.gap, 2)
 	s.space()
 	if s.l.look == "resmi" {
-		s.text("DAFTAR ISI", look{style: "B", size: size + 2, line: s.tight(size + 2), align: "C"})
+		s.text(s.l.contentsTitle(), look{style: "B", size: size + 2, line: s.tight(size + 2), align: "C"})
 	} else {
 		s.accent()
-		s.text("Daftar Isi", look{style: "B", size: size * 1.5, line: s.tight(size * 1.5), align: "L"})
+		s.text(s.l.contentsTitle(), look{style: "B", size: size * 1.5, line: s.tight(size * 1.5), align: "L"})
 		s.black()
 	}
 	s.y += line * 0.6
@@ -1229,6 +1274,22 @@ func (s *sheet) drawCover(title, t string) {
 	size, line := s.l.size, s.tight(s.l.size)*1.2
 	place := func(g []string, y float64, k look) {
 		s.y = y
+		for len(g) > 0 {
+			_, pics := takePics(g[0])
+			if len(pics) == 0 {
+				break
+			}
+			if p, ok := s.art[pics[0].key]; ok {
+				w, h := s.l.coverFit(p, pics[0].size, s.width())
+				x := s.left()
+				if k.align == "C" {
+					x += (s.width() - w) / 2
+				}
+				s.image(pics[0].key, x, s.y, w, h)
+				s.y += h + coverGap
+			}
+			g = g[1:]
+		}
 		if len(g) > 2 && k.align == "C" {
 			// Baris seperti "Disusun oleh" di atas nama tidak ikut disejajarkan.
 			if _, n := fields(g[1:]); n == len(g)-1 {
@@ -1261,10 +1322,18 @@ func (s *sheet) drawCover(title, t string) {
 	}
 	tall := func(g []string, k look) float64 {
 		n := 0
+		high := 0.0
 		for _, l := range g {
+			if _, pics := takePics(l); len(pics) > 0 {
+				if p, ok := s.art[pics[0].key]; ok {
+					_, h := s.l.coverFit(p, pics[0].size, s.width())
+					high += h + coverGap
+				}
+				continue
+			}
 			n += len(s.wrap(l, k.style, k.size, s.width()-k.indent-k.right, 0))
 		}
-		return float64(n) * k.line
+		return high + float64(n)*k.line
 	}
 	if s.l.look == "resmi" {
 		k := look{size: size, line: line, align: "C"}
