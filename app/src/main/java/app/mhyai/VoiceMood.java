@@ -4,29 +4,27 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Emosi untuk satu bagian ucapan. Dasarnya potongan rekaman orangnya sendiri yang emosinya paling dekat, lalu nada,
- * rentang nada, keras, dan terangnya digeser secukupnya dari kebiasaan bicaranya. Bentuk mulutnya tidak ikut bergeser,
- * jadi warna suaranya tetap. Kalimat biasa tidak diubah nadanya sama sekali.
+ * Emosi untuk satu bagian ucapan. Suara biasa orangnya tetap jadi dasar, lalu nada, rentang nada,
+ * keras, dan terangnya digeser sedikit dari kebiasaan bicaranya. Bentuk mulutnya tidak ikut bergeser,
+ * dan geserannya dikurangi sendiri bila suaranya mulai tidak mirip. Kalimat biasa tidak diubah nadanya sama sekali.
  */
 final class VoiceMood {
-    /** Geseran nada (semiton), pengali rentang nada, geseran keras dan terang (desibel), lalu pengali laju. */
-    final double pitch, range, loud, bright, pace;
-    /** Keberanian mesin memilih nada. */
-    final float heat;
-    /** Nama rekaman contoh yang dicari, dari yang paling cocok. */
+    /** Geseran nada (semiton), pengali rentang nada, geseran keras dan terang (desibel), lalu pengali laju dan jeda. */
+    final double pitch, range, loud, bright, pace, rest;
+    /** Rekaman emosi yang bisa ditambahkan pemiliknya, dari yang paling cocok. */
     final String[] samples;
 
-    private VoiceMood(double pitch, double range, double loud, double bright, double pace, float heat, String... samples) {
-        this.pitch = pitch; this.range = range; this.loud = loud; this.bright = bright; this.pace = pace; this.heat = heat; this.samples = samples;
+    private VoiceMood(double pitch, double range, double loud, double bright, double pace, double rest, String... samples) {
+        this.pitch = pitch; this.range = range; this.loud = loud; this.bright = bright; this.pace = pace; this.rest = rest; this.samples = samples;
     }
 
-    static final VoiceMood PLAIN = new VoiceMood(0, 1, 0, 0, 1, 0.3f);
+    static final VoiceMood PLAIN = new VoiceMood(0, 1, 0, 0, 1, 1);
     private static final VoiceMood
-            ANGRY = new VoiceMood(2.2, 1.35, 4.5, 4, 1.07, 0.5f, "marah", "kuat"),
-            HAPPY = new VoiceMood(1.9, 1.4, 2, 2, 1.06, 0.5f, "senang", "kuat"),
-            SHOCKED = new VoiceMood(2.8, 1.5, 3, 2, 1, 0.5f, "kaget", "senang", "kuat"),
-            SAD = new VoiceMood(-1.2, 0.72, -4, -3, 0.86, 0.3f, "sedih", "lembut", "pelan"),
-            SOFT = new VoiceMood(-0.6, 0.85, -5, -3.5, 0.9, 0.3f, "lembut", "pelan");
+            ANGRY = new VoiceMood(1.6, 1.25, 3.5, 2, 1.05, 0.85, "marah"),
+            HAPPY = new VoiceMood(1.4, 1.25, 1.5, 1, 1.04, 0.92, "senang"),
+            SHOCKED = new VoiceMood(2, 1.3, 2, 1, 1, 1, "senang"),
+            SAD = new VoiceMood(-0.9, 0.8, -3, -1.5, 0.9, 1.3, "sedih", "lembut"),
+            SOFT = new VoiceMood(-0.5, 0.88, -3.5, -1.5, 0.93, 1.15, "lembut");
 
     static VoiceMood of(String name) {
         switch (name.toLowerCase(Locale.ROOT)) {
@@ -50,8 +48,11 @@ final class VoiceMood {
         return s;
     }
 
-    /** Bawa satu ucapan ke emosi ini. style adalah gaya biasa orangnya, atau null bila belum tercatat. */
-    float[] apply(float[] a, int rate, float[] style) {
+    /**
+     * Bawa satu ucapan ke emosi ini. style adalah gaya biasa orangnya, atau null bila belum tercatat.
+     * part mengatur seberapa banyak, dari 0 sampai 1.
+     */
+    float[] apply(float[] a, int rate, float[] style, double part) {
         if (this == PLAIN) return a;
         double[] tune = VoicePace.contour(a, rate), mine = VoicePace.spread(tune);
         float[] out = a;
@@ -65,11 +66,35 @@ final class VoiceMood {
             // Rekaman yang memang emosional boleh lebih jauh dari sasaran, jangan ditarik balik.
             if (pitch > 0) { move = Math.max(0, move); wide = Math.max(1, wide); }
             else { move = Math.min(0, move); wide = Math.min(1, wide); }
-            move = Math.max(-2, Math.min(3, move));
-            wide = Math.max(0.7, Math.min(1.5, wide));
-            if (Math.abs(move) > 0.2 || Math.abs(wide - 1) > 0.05) out = bend(a, rate, tune, mine[2], move, wide);
+            move = Math.max(-1.5, Math.min(2.2, move)) * part;
+            wide = 1 + (Math.max(0.75, Math.min(1.35, wide)) - 1) * part;
+            if (Math.abs(move) > 0.2 || Math.abs(wide - 1) > 0.05) out = bend(a, rate, smooth(tune, mine[2]), mine[2], move, wide, null);
         }
-        return tilt(out, rate, bright);
+        return tilt(out, rate, bright * part);
+    }
+
+    /**
+     * Mesinnya selalu mengakhiri frasa dengan nada turun seperti kalimat yang tamat. Di frasa yang masih berlanjut,
+     * nada 0,3 detik terakhirnya ditahan sedikit supaya terdengar ada sambungannya.
+     */
+    static float[] hold(float[] a, int rate) {
+        double[] tune = VoicePace.contour(a, rate), mine = VoicePace.spread(tune);
+        if (mine == null) return a;
+        tune = smooth(tune, mine[2]);
+        int to = tune.length;
+        while (to > 0 && tune[to - 1] == 0) to--;
+        double need = Math.min(1.5, 0.3 - VoicePace.ending(tune, 0, to, mine[2]));
+        if (!(need > 0.3)) return a;
+        int from = Math.max(0, to - 30);
+        double[] extra = new double[tune.length];
+        for (int t = from; t < tune.length; t++) extra[t] = need * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (t - from) / 18.0)));
+        float[] out = bend(a, rate, tune, mine[2], 0, 1, extra);
+        // Bagian depannya tetap bunyi aslinya.
+        int start = (int) ((from / 100.0 + 0.02) * rate), mix = rate / 100;
+        if (start + mix >= a.length) return a;
+        System.arraycopy(a, 0, out, 0, start);
+        for (int i = 0; i < mix; i++) out[start + i] = a[start + i] + (out[start + i] - a[start + i]) * i / mix;
+        return out;
     }
 
     /** Naikkan atau turunkan bagian terang suara, di atas sekitar 1500 Hz. */
@@ -111,10 +136,9 @@ final class VoiceMood {
 
     /**
      * Geser nada dengan TD-PSOLA. Tiap getaran pita suara dipotong utuh lalu dirapatkan atau direnggangkan,
-     * jadi panjang ucapan dan bentuk mulutnya tetap.
+     * jadi panjang ucapan dan bentuk mulutnya tetap. extra berisi geseran tambahan tiap 10 milidetik, boleh null.
      */
-    static float[] bend(float[] a, int rate, double[] raw, double middle, double move, double wide) {
-        double[] tune = smooth(raw, middle);
+    static float[] bend(float[] a, int rate, double[] tune, double middle, double move, double wide, double[] extra) {
         int plain = rate / 200, n = 0, cap = a.length / (rate / 500) + 8;
         int[] at = new int[cap], size = new int[cap];
         double[] pitch = new double[cap];
@@ -155,7 +179,7 @@ final class VoiceMood {
                 out[put] += (float) (a[from] * g);
                 weight[put] += (float) g;
             }
-            double by = pitch[k] == 0 ? 0 : Math.max(-5, Math.min(7, move + (wide - 1) * (pitch[k] - middle)));
+            double by = pitch[k] == 0 ? 0 : Math.max(-5, Math.min(7, move + (wide - 1) * (pitch[k] - middle) + (extra == null ? 0 : read(extra, at[k], rate))));
             t += w / Math.pow(2, by / 12);
         }
         for (int i = 0; i < out.length; i++) out[i] = i < at[0] ? a[i] : out[i] / Math.max(0.35f, weight[i]);
@@ -178,51 +202,6 @@ final class VoiceMood {
         }
         for (double x : e) if (x > top * 0.003) { sum += x / w; busy++; }
         return busy == 0 ? 0 : Math.sqrt(sum / busy);
-    }
-
-    static float[] scale(float[] a, int rate, double want) {
-        double now = level(a, rate);
-        float[] out = a.clone();
-        if (now > 1e-5) for (int i = 0; i < out.length; i++) out[i] *= (float) Math.min(12, want / now);
-        return out;
-    }
-
-    /** Panjang potongan emosi dari rekaman contoh, dalam detik. */
-    static final int PIECE = 6;
-
-    /**
-     * Cari bagian paling bertenaga dan paling pelan di rekaman contoh, dinilai dari tinggi nada dan kerasnya.
-     * Bernilai -1 bila cara bicaranya datar, karena potongannya tidak akan berbeda dari suara biasanya.
-     */
-    static int[] peaks(float[] a, int rate) {
-        int[] out = {-1, -1};
-        int n = a.length / rate - PIECE + 1;
-        if (n < 6) return out;
-        double[] tune = VoicePace.contour(a, rate), all = VoicePace.spread(tune);
-        if (all == null) return out;
-        double usual = level(a, rate), high = 0.9, low = -0.9;
-        for (int s = 0; s < n; s++) {
-            double[] here = VoicePace.spread(Arrays.copyOfRange(tune, Math.min(tune.length, s * 100), Math.min(tune.length, (s + PIECE) * 100)));
-            if (here == null) continue;
-            double loud = 20 * Math.log10(level(Arrays.copyOfRange(a, s * rate, (s + PIECE) * rate), rate) / usual + 1e-9);
-            double force = (here[2] - all[2]) / 2 + loud / 4;
-            if (force > high) { high = force; out[0] = s * rate; }
-            if (force < low) { low = force; out[1] = s * rate; }
-        }
-        // Mulai dari jeda terdekat, supaya tidak ada kata yang terpotong di depan.
-        int w = rate / 50;
-        for (int i = 0; i < 2; i++) {
-            if (out[i] < 0) continue;
-            double least = Double.MAX_VALUE;
-            int from = Math.max(0, out[i] - rate / 2), best = out[i];
-            for (int at = from; at + 5 * w < Math.min(a.length, out[i] + rate / 2); at += w) {
-                double e = 0;
-                for (int k = at; k < at + 5 * w; k++) e += a[k] * a[k];
-                if (e < least) { least = e; best = at + 2 * w; }
-            }
-            out[i] = best;
-        }
-        return out;
     }
 
     /** Puncak yang terlalu tinggi dilengkungkan, supaya teriakan tidak pecah. */

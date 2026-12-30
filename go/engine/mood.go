@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Ekspresi untuk suara tiruan. Teksnya diberi penanda seperti [marah] atau [ketawa] oleh AI, lalu mesin suara di HP
+// Nada bicara untuk suara tiruan. Teksnya diberi penanda seperti [marah] atau [lembut] oleh AI, lalu mesin suara di HP
 // yang menjalankannya. Penanda tidak pernah ikut dikirim sebagai tulisan.
 
 var moodNames = map[string]string{
@@ -20,81 +20,64 @@ var moodNames = map[string]string{
 	"kaget": "kaget", "terkejut": "kaget", "heran": "kaget", "panik": "kaget",
 	"sedih": "sedih", "kecewa": "sedih", "nangis": "sedih", "menangis": "sedih", "lelah": "sedih", "capek": "sedih", "lesu": "sedih",
 	"lembut": "lembut", "sayang": "lembut", "tenang": "lembut", "pelan": "lembut", "bisik": "lembut", "berbisik": "lembut", "romantis": "lembut",
-	"ketawa": "ketawa", "tertawa": "ketawa", "tawa": "ketawa", "terkekeh": "ketawa", "cekikikan": "ketawa",
-	"napas": "napas", "nafas": "napas", "hela napas": "napas", "hela nafas": "napas", "menghela napas": "napas", "menghela nafas": "napas", "desah": "napas",
-	"terkesiap": "terkesiap", "tersentak": "terkesiap",
 }
-
-// moodSounds adalah penanda yang menjadi bunyi, beserta batasnya dalam satu pesan suara.
-var moodSounds = map[string]int{"ketawa": 2, "napas": 2, "terkesiap": 1}
 
 var (
 	reMoodTag   = regexp.MustCompile(`\[\s*([\p{L} ]{1,24}?)\s*\]`)
-	reLaughWord = regexp.MustCompile(`(?i)\b(?:a?(?:ha){2,}h?|(?:he){2,}h?|(?:hi){2,}h?|(?:xi){2,}|w(?:kw)+k?|(?:wk){2,}w?|lol|ngakak)\b`)
+	reLaughWord = regexp.MustCompile(`(?i)\b(?:a?(?:ha){2,}h?|(?:he){2,}h?|(?:hi){2,}h?|(?:xi){2,}|w(?:kw)+k?|(?:wk){2,}w?|lol)\b`)
 	reSighWord  = regexp.MustCompile(`(?i)\b(?:hu+f+t*h?|hhh+)\b`)
-	reSighLead  = regexp.MustCompile(`(?i)\b(?:hade+h|haduh)\b`)
-	reTagEdge   = regexp.MustCompile(`\s*([,.!?]+)\s*(\[(?:ketawa|napas|terkesiap)\])\s*([,.!?]*)\s*`)
+	reLeadMark  = regexp.MustCompile(`(^|\])\s*[,.!?]+`)
+	reDots      = regexp.MustCompile(`…+|\.{2,}`)
 
 	reAngry  = regexp.MustCompile(`(?i)\b(?:woi|woy|marah|kesel|kesal|bandel|berisik|kurang ajar|dibilangin|jangan pernah|awas|minggir|diem|diam)\b`)
 	reHappy  = regexp.MustCompile(`(?i)\b(?:selamat|asik|asyik|hore|yes|keren|mantap|mantul|semangat|ayo|yuk|seneng|senang|bangga)\b`)
 	reShock  = regexp.MustCompile(`(?i)\b(?:hah|astaga|ya ampun|kaget|buset|anjir|gila|seriusan|masa sih)\b`)
 	reSad    = regexp.MustCompile(`(?i)\b(?:sedih|kangen|kecewa|kehilangan|nangis|turut berduka|berduka|menyesal|nyesel|capek|cape|lelah)\b`)
 	reGentle = regexp.MustCompile(`(?i)\b(?:sayang|maaf|maafin|sabar|tenang|istirahat|met tidur|selamat tidur|selamat malam|semoga|makasih|terima kasih|jaga kesehatan)\b`)
-	reLine   = regexp.MustCompile(`[^.!?]+[.!?]*`)
+	reLine   = regexp.MustCompile(`(?:\.\.\.|[^.!?])+[.!?]*`)
 )
 
-const moodGuide = " Suara ini bisa berekspresi, jadi naskahnya diberi penanda dalam kurung siku. Tulis penanda emosi di depan kalimat setiap kali emosinya berubah, pilih dari " +
-	"[biasa], [marah], [senang], [kaget], [sedih], [lembut]. Untuk bunyi, sisipkan [ketawa], [napas] saat menghela napas, atau [terkesiap] saat kaget sekali, paling banyak dua dalam satu pesan dan hanya bila memang wajar. "
+const moodGuide = " Suara ini bisa berubah nada, jadi naskahnya diberi penanda dalam kurung siku. Tulis penanda di depan kalimat setiap kali emosinya berubah, pilih dari " +
+	"[biasa], [marah], [senang], [kaget], [sedih], [lembut]. "
 
-const moodCompose = moodGuide + "Jangan menulis haha, wkwk, atau huft, pakai penandanya. Emosinya boleh berubah di tengah supaya terasa hidup. " +
-	"Contoh bentuknya, [marah] Kamu tuh ya, udah dibilangin berkali kali! [napas] [lembut] Ya udah, lain kali jangan diulangi."
+const moodCompose = moodGuide + "Jangan menulis tawa atau helaan napas seperti haha, wkwk, atau huft. Emosinya boleh berubah di tengah supaya terasa hidup. " +
+	"Contoh bentuknya, [marah] Kamu tuh ya, udah dibilangin berkali kali, masih aja diulangin! [lembut] Ya udah... lain kali jangan gitu lagi ya."
 
-const moodRead = moodGuide + "Pilih emosi dari isi teksnya, jangan dilebih lebihkan. Bunyi hanya boleh menggantikan tulisan tawa atau keluhan yang memang ada di teksnya, seperti wkwk, haha, atau huft."
+const moodRead = moodGuide + "Pilih emosi dari isi teksnya, jangan dilebih lebihkan."
 
-// tidyMood merapikan penanda. Penanda yang tidak dikenal dibuang, dan bunyi yang terlalu banyak dikurangi.
+// tidyMood merapikan penanda. Penanda yang tidak dikenal dibuang. Tulisan tawa dan keluhan seperti wkwk atau huft
+// ikut dibuang, karena mesin suaranya hanya bisa mengejanya sebagai kata.
 func tidyMood(s string) string {
-	s = reLaughWord.ReplaceAllString(s, "[ketawa]")
-	s = reSighWord.ReplaceAllString(s, "[napas]")
-	left, last := map[string]int{}, "biasa" // awalnya memang biasa, jadi tidak perlu ditulis
-	for k, n := range moodSounds {
-		left[k] = n
+	clean := reSighWord.ReplaceAllString(reLaughWord.ReplaceAllString(s, " "), " ")
+	if len(plainWords(untag(clean))) > 0 {
+		s = clean
 	}
+	last := "biasa" // awalnya memang biasa, jadi tidak perlu ditulis
 	s = reMoodTag.ReplaceAllStringFunc(s, func(m string) string {
 		name := moodNames[strings.Join(strings.Fields(strings.ToLower(strings.Trim(m, "[]"))), " ")]
-		if _, sound := moodSounds[name]; sound {
-			if left[name]--; left[name] < 0 {
-				return " "
-			}
-			return " [" + name + "] "
-		}
 		if name == "" || name == last {
 			return " "
 		}
 		last = name
 		return " [" + name + "] "
 	})
-	s = strings.NewReplacer("( ", "(", " )", ")").Replace(strings.Join(strings.Fields(s), " "))
-	return strings.TrimSpace(reTagEdge.ReplaceAllString(s, "$1 $2 "))
+	s = strings.Join(strings.Fields(reDots.ReplaceAllString(s, "... ")), " ")
+	return strings.TrimSpace(reLeadMark.ReplaceAllString(closeMarks.Replace(s), "$1"))
 }
+
+// closeMarks merapatkan tanda baca yang tertinggal sesudah ada kata yang dibuang.
+var closeMarks = strings.NewReplacer(" ,", ",", " .", ".", " !", "!", " ?", "?")
 
 func hasMood(s string) bool { return reMoodTag.MatchString(s) }
 
 // untag mengembalikan ucapannya sebagai tulisan biasa.
 func untag(s string) string {
-	s = reMoodTag.ReplaceAllStringFunc(s, func(m string) string {
-		if moodNames[strings.ToLower(strings.Trim(m, "[] "))] == "ketawa" {
-			return " haha "
-		}
-		return " "
-	})
-	s = strings.Join(strings.Fields(s), " ")
-	return strings.TrimSpace(strings.NewReplacer(" ,", ",", " .", ".", " !", "!", " ?", "?").Replace(s))
+	return strings.TrimSpace(closeMarks.Replace(strings.Join(strings.Fields(reMoodTag.ReplaceAllString(s, " ")), " ")))
 }
 
 // guessMood memberi penanda dari kata dan tanda bacanya, dipakai saat AI tidak menuliskannya.
 func guessMood(s string) string {
-	s = reSighLead.ReplaceAllString(s, "[napas] $0")
-	if s = tidyMood(s); regexp.MustCompile(`\[(?:biasa|marah|senang|kaget|sedih|lembut)\]`).MatchString(s) {
+	if s = tidyMood(s); hasMood(s) {
 		return s
 	}
 	return tidyMood(reLine.ReplaceAllStringFunc(s, func(line string) string {
@@ -117,14 +100,45 @@ func guessMood(s string) string {
 	}))
 }
 
-// Contoh ekspresi tambahan milik tiap suara. Emosi disimpan sebagai ciri suara, sedangkan ketawa dan helaan napas
-// disimpan sebagai rekaman pendeknya karena bunyi itu dipakai utuh.
+// joiners adalah kata sambung yang biasanya didahului jeda saat orang bicara.
+var joiners = map[string]bool{"tapi": true, "tetapi": true, "karena": true, "soalnya": true, "makanya": true, "padahal": true, "sedangkan": true,
+	"meskipun": true, "walaupun": true, "supaya": true, "biar": true, "kalau": true, "kalo": true, "sebelum": true, "setelah": true, "sambil": true, "habis": true}
+
+// breathe memberi koma di kalimat panjang yang ditulis tanpa jeda, supaya tidak dibacakan dalam satu tarikan napas.
+func breathe(s string) string {
+	words := strings.Fields(s)
+	run := 0
+	for i, w := range words {
+		if strings.HasPrefix(w, "[") {
+			run = 0
+			continue
+		}
+		left := 0
+		for _, next := range words[i:] {
+			left++
+			if strings.HasPrefix(next, "[") || strings.ContainsAny(next[len(next)-1:], ",.!?") {
+				break
+			}
+		}
+		if run >= 5 && left >= 3 && joiners[strings.ToLower(w)] {
+			words[i-1] += ","
+			run = 0
+		}
+		run++
+		if strings.ContainsAny(w[len(w)-1:], ",.!?") {
+			run = 0
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// Contoh nada tambahan milik tiap suara, disimpan sebagai ciri suara. Rekamannya sendiri tidak disimpan.
 
 func extraFile(dir string, n int, kind string) string {
 	return filepath.Join(dir, "suara-"+strconv.Itoa(n)+"-"+kind+".bin")
 }
 
-var extraKinds = []string{"marah", "senang", "sedih", "lembut", "ketawa", "napas"}
+var extraKinds = []string{"marah", "senang", "sedih", "lembut"}
 
 func extrasOf(dir string, n int) []string {
 	var out []string
@@ -136,45 +150,35 @@ func extrasOf(dir string, n int) []string {
 	return out
 }
 
-// AddVoiceSample menambah contoh ekspresi dari satu rekaman WAV 24 kHz mono.
+// AddVoiceSample menambah contoh nada dari satu rekaman WAV 24 kHz mono.
 func AddVoiceSample(dir string, n int, kind string, sample []byte, host Host) error {
 	ok := false
 	for _, k := range extraKinds {
 		ok = ok || k == kind
 	}
 	if !ok {
-		return userError("Ekspresi itu belum ada.")
+		return userError("Nada itu belum ada.")
 	}
 	if _, found := findVoice(dir, n); !found {
 		return errNoVoice
 	}
-	seconds, data := wavSeconds(sample), sample
-	if _, sound := moodSounds[kind]; sound {
-		if seconds < 0.3 {
-			return userError("Rekamannya terlalu pendek.")
-		}
-		if seconds > 6 {
-			return userError("Rekaman " + kind + " paling lama 6 detik. Potong dulu, sisakan bunyinya saja.")
-		}
-	} else {
-		if seconds < 4 {
-			return userError("Rekamannya kurang dari 4 detik.")
-		}
-		var err error
-		if data, err = host.VoicePrint(sample); err != nil {
-			return hostError(err)
-		}
+	if wavSeconds(sample) < 4 {
+		return userError("Rekamannya kurang dari 4 detik.")
+	}
+	data, err := host.VoicePrint(sample)
+	if err != nil {
+		return hostError(err)
 	}
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
 	if err := os.WriteFile(extraFile(dir, n, kind), data, 0o600); err != nil {
-		logs.add("Contoh ekspresi gagal disimpan, " + err.Error())
+		logs.add("Contoh nada gagal disimpan, " + err.Error())
 		return userError("Contohnya gagal disimpan di HP.")
 	}
 	return nil
 }
 
-// RemoveVoiceSample menghapus satu contoh ekspresi.
+// RemoveVoiceSample menghapus satu contoh nada.
 func RemoveVoiceSample(dir string, n int, kind string) {
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
@@ -185,7 +189,7 @@ func RemoveVoiceSample(dir string, n int, kind string) {
 	}
 }
 
-// packVoice menggabungkan ciri suara dan contoh ekspresinya, bentuknya sama dengan VoiceBox di Android.
+// packVoice menggabungkan ciri suara dan contoh nadanya, bentuknya sama dengan VoiceBox di Android.
 func packVoice(dir string, n int, tone []byte) []byte {
 	extras := extrasOf(dir, n)
 	if len(extras) == 0 {
@@ -206,4 +210,14 @@ func packVoice(dir string, n int, tone []byte) []byte {
 		}
 	}
 	return b.Bytes()
+}
+
+// dropSounds menghapus rekaman ketawa dan napas dari versi 1.0.63, yang sudah tidak dipakai lagi.
+func dropSounds(dir string) {
+	for _, kind := range []string{"ketawa", "napas"} {
+		old, _ := filepath.Glob(filepath.Join(dir, "suara-*-"+kind+".bin"))
+		for _, f := range old {
+			_ = os.Remove(f)
+		}
+	}
 }

@@ -23,8 +23,11 @@ final class VoicePart {
         spoken = to - from;
     }
 
-    /** Cari ucapan di hasil mesin. Kata tambahan sesudah perkiraan akhir (end, dalam sampel) dibuang. */
-    static VoicePart find(float[] a, int rate, int end) {
+    /**
+     * Cari ucapan di hasil mesin. Kata tambahan sesudah perkiraan akhir (end, dalam sampel) dibuang. Frasa pendek tidak
+     * punya jeda di tengahnya, jadi bila least diisi (dalam detik), sunyi pertama sesudah itu sudah dianggap akhirnya.
+     */
+    static VoicePart find(float[] a, int rate, int end, double least) {
         int w = rate / 50, n = a.length / w, from = 0, to = n, stop = n;
         double top = 0;
         double[] level = new double[n];
@@ -33,12 +36,17 @@ final class VoicePart {
             top = Math.max(top, level[i]);
         }
         if (top < 1e-6 * w) return new VoicePart(a, 0, 0, 0, 0);
-        double quiet = top * 4e-4;
+        // Rekaman contoh yang berdesis membuat hasilnya ikut berdesis. Desis itu bukan ucapan.
+        double[] sorted = level.clone();
+        Arrays.sort(sorted);
+        double quiet = Math.max(top * 4e-4, Math.min(top * 0.01, sorted[n / 10] * 3));
         while (level[from] < quiet) from++;
-        for (int i = Math.max(from, end / w), run = 0; i < n; i++) {
+        int sure = end / w;
+        for (int i = Math.max(from, least > 0 ? Math.min(sure, from + (int) (least * 50)) : sure), run = 0; i < n; i++) {
             run = level[i] < quiet ? run + 1 : 0;
-            if (run == 5) {
-                to = i - 4;
+            int need = i < sure ? 8 : 5;
+            if (run >= need) {
+                to = i - run + 1;
                 for (stop = i + 1; stop < n && level[stop] < quiet; ) stop++;
                 if (stop < n) stop--; // jangan ikutkan awal kata tambahan
                 break;
@@ -130,9 +138,6 @@ final class VoicePart {
         return with(b);
     }
 
-    /** Bunyi utuh seperti ketawa, seluruhnya dipakai. */
-    static VoicePart clip(float[] a) { return new VoicePart(a, 0, 0, a.length, a.length); }
-
     float[] speech() { return Arrays.copyOfRange(a, from, to); }
 
     /** Desis latar, diambil dari 0,2 detik paling tenang di semua kalimat. */
@@ -161,7 +166,7 @@ final class VoicePart {
             VoicePart p = parts.get(i);
             boolean last = i + 1 == parts.size();
             int want = (int) (pause[i] * rate), lead = last ? 0 : parts.get(i + 1).from - parts.get(i + 1).start;
-            int tail = Math.min(p.stop - p.to, Math.max(want - lead + mix, 4 * mix));
+            int tail = Math.min(p.stop - p.to, Math.max(want - lead + mix, 2 * mix));
             at = add(out, at, p.a, p.start, p.to + tail, mix);
             for (int need = want - lead - tail + mix; need > 0 && room.length > 2 * mix; ) {
                 int before = at;

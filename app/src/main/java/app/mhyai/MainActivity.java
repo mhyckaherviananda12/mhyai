@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private volatile String selfResult = "";
-    private volatile int extraVoice;       // suara yang sedang ditambah contoh ekspresinya
+    private volatile int extraVoice;       // suara yang sedang ditambah contoh nadanya
     private volatile String extraKind = "";
     private volatile byte[] voiceSample; // WAV yang dipilih, belum dikirim
 
@@ -703,7 +703,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Pilih rekaman untuk satu ekspresi, misalnya marah atau ketawa. */
+        /** Pilih rekaman untuk satu emosi, misalnya marah. */
         @JavascriptInterface public void pickExtra(int n, String kind) {
             extraVoice = n;
             extraKind = kind;

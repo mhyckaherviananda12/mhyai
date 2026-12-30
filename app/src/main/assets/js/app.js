@@ -282,8 +282,8 @@
     return wrap;
   }
 
-  // Contoh ekspresi asli tiap suara. Ketuk untuk menambah, ketuk dua kali pada yang sudah ada untuk menghapus.
-  var MOODS = [['marah', 'Marah'], ['senang', 'Senang'], ['sedih', 'Sedih'], ['lembut', 'Lembut'], ['ketawa', 'Ketawa'], ['napas', 'Hela napas']];
+  // Contoh nada asli tiap suara. Ketuk untuk menambah, ketuk dua kali pada yang sudah ada untuk menghapus.
+  var MOODS = [['marah', 'Marah'], ['senang', 'Senang'], ['sedih', 'Sedih'], ['lembut', 'Lembut']];
   var extraArmed = { key: '', at: 0 };
 
   function moodRow(v) {
@@ -292,7 +292,7 @@
     var row = document.createElement('div');
     wrap.className = 'style moods';
     title.className = 'hint';
-    title.textContent = 'Contoh ekspresi, boleh dikosongkan';
+    title.textContent = 'Contoh nada, boleh dikosongkan';
     row.className = 'chips';
     MOODS.forEach(function (m) {
       var has = (v.extra || []).indexOf(m[0]) >= 0;
@@ -302,7 +302,7 @@
       chip.setAttribute('aria-pressed', has ? 'true' : 'false');
       chip.onclick = function () {
         if (!has) {
-          Native.toast(m[0] === 'ketawa' || m[0] === 'napas' ? 'Pilih rekaman ' + m[1].toLowerCase() + ' saja, paling lama 6 detik' : 'Pilih rekaman orangnya saat ' + m[0] + ', minimal 4 detik');
+          Native.toast('Pilih rekaman orangnya saat ' + m[0] + ', minimal 4 detik');
           A.pickExtra(v.n, m[0]);
           return;
         }
@@ -325,7 +325,7 @@
   // null berarti rekamannya sedang diolah.
   window.onVoiceExtra = function (err) {
     if (err === null) { Native.toast('Mengolah rekaman'); return; }
-    Native.toast(err || 'Contoh ekspresi ditambahkan');
+    Native.toast(err || 'Contoh nada ditambahkan');
     showVoices();
   };
 

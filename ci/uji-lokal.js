@@ -100,12 +100,12 @@ module.exports = async (page, catat, out) => {
   await page.$eval('.style .row button:last-child', e => e.click()); await wait(150);
   cek('catatan gaya bicara tersimpan', (await text('#voiceList')).includes('Gaya bicara. kayak penyiar radio, ceria'));
   await tekan('#voiceList .chip'); await wait(300);
-  cek('contoh ekspresi ditambahkan', (await page.evaluate(() => window.__calls.includes('ekspresi marah'))) && await text('#voiceList .chip.on') === 'Marah');
+  cek('contoh nada ditambahkan', (await page.evaluate(() => window.__calls.includes('ekspresi marah'))) && await text('#voiceList .chip.on') === 'Marah');
   await page.screenshot({ path: `${out}/hp-suara-ekspresi.png`, fullPage: true });
   await tekan('#voiceList .chip.on'); await wait(100);
   cek('hapus contoh perlu dua ketukan', await text('#voiceList .chip.on') === 'Marah');
   await tekan('#voiceList .chip.on'); await wait(100);
-  cek('contoh ekspresi terhapus', !(await page.$('#voiceList .chip.on')));
+  cek('contoh nada terhapus', !(await page.$('#voiceList .chip.on')));
   await tekan('#voiceList span'); await wait(100);
   await page.$eval('#voiceList input', e => { e.value = 'vnspesial'; });
   await tekan('#voiceList button'); await wait(100);

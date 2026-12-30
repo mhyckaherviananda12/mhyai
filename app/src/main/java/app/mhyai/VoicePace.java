@@ -109,7 +109,7 @@ final class VoicePace {
     }
 
     /** Nada di ujung ucapan dibanding nada tengahnya, dalam semiton. from dan to dalam bingkai 10 milidetik. */
-    private static double ending(double[] pitch, int from, int to, double middle) {
+    static double ending(double[] pitch, int from, int to, double middle) {
         while (to > from && pitch[to - 1] == 0) to--;
         double sum = 0;
         int n = 0;
@@ -202,7 +202,7 @@ final class VoicePace {
         s -= 0.012 * Math.min(4, Math.abs(mine[2] - style[5])) + 0.01 * Math.min(6, Math.abs(mine[4] - mine[0] - style[7] + style[3]));
         double end = ending(pitch, 0, pitch.length, mine[2]);
         // Pertanyaan ya atau tidak lazimnya naik di ujung. Selain itu ikuti kebiasaan orangnya.
-        double goal = style[2] + (chunk.contains("?") && !ASKING.matcher(chunk).find() ? 2 : 0);
+        double goal = chunk.endsWith(",") ? Math.max(style[2], 0.3) : style[2] + (chunk.contains("?") && !ASKING.matcher(chunk).find() ? 2 : 0);
         return Double.isNaN(end) ? s : s - 0.01 * Math.min(4, Math.abs(end - goal));
     }
 
@@ -210,6 +210,32 @@ final class VoicePace {
     static double middle(float[] a, int rate) {
         double[] s = a.length < rate / 2 ? null : spread(contour(a, rate));
         return s == null ? 14 : s[2];
+    }
+
+    /** Lama tiap jeda di tengah rekaman, dalam detik. */
+    static java.util.List<Double> gaps(float[] a, int rate) {
+        int w = rate / 100, n = a.length / w;
+        double[] level = new double[n];
+        for (int i = 0; i < n; i++) for (int k = i * w; k < (i + 1) * w; k++) level[i] += a[k] * a[k];
+        java.util.List<Double> all = new java.util.ArrayList<>();
+        if (n < 20) return all;
+        double[] sorted = level.clone();
+        java.util.Arrays.sort(sorted);
+        double loud = sorted[n * 19 / 20], quiet = Math.max(loud * 1.6e-3, Math.min(loud * 0.02, sorted[n / 20] * 3));
+        for (int i = 0, run = 0; i < n; i++) {
+            if (level[i] < quiet) { run++; continue; }
+            if (run >= 14 && run <= 150 && i > run) all.add(run / 100.0);
+            run = 0;
+        }
+        return all;
+    }
+
+    /** Jeda pendek dan jeda panjang yang biasa dipakai orangnya, dalam detik. Null bila jedanya terlalu sedikit untuk dinilai. */
+    static float[] rests(float[] a, int rate) {
+        java.util.List<Double> all = gaps(a, rate);
+        if (all.size() < 3) return null;
+        java.util.Collections.sort(all);
+        return new float[]{(float) Math.max(0.16, Math.min(0.4, all.get((all.size() - 1) * 3 / 10))), (float) Math.max(0.4, Math.min(1, all.get((all.size() - 1) * 8 / 10)))};
     }
 
     static double speed(float[] speech, int rate, String chunk) { return syllables(chunk) / talking(speech, rate); }

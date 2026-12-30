@@ -61,19 +61,20 @@ final class WordPieces {
     }
 
     /**
-     * Hanya huruf a sampai z, koma, titik, dan tanda tanya yang dikenal modelnya. Tanda seru dibiarkan dulu
-     * sebagai penanda kalimat bersemangat, lalu menjadi titik saat dibacakan.
+     * Hanya huruf a sampai z, koma, titik, dan tanda tanya yang dikenal modelnya. Tanda seru dan titik tiga dibiarkan dulu
+     * sebagai penanda jeda dan semangat, lalu menjadi titik saat dibacakan.
      */
     static String plain(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKD).toLowerCase(java.util.Locale.ROOT).replaceAll("\\p{M}+", "")
-                .replaceAll("['\u2019]", "").replaceAll("[;\n]+", ".").replace(':', ',')
-                .replaceAll("[^a-z,.?!~]+", " ").replaceAll(" +([,.?!])", "$1").replaceAll("(~+)([,.?!]+)", "$2$1").replaceAll("[,.!]*\\?[,.?!]*", "?")
-                .replaceAll("([,.?!])[,.?!]+", "$1").replaceAll("([,.?!])(?=[a-z])", "$1 ").replaceAll("^[ ,.?!]+", "").trim();
+                .replaceAll("['\u2019]", "").replaceAll("[;\n]+", ".").replace(':', ',').replaceAll("\\.{2,}", "\u2026")
+                .replaceAll("[^a-z,.?!~\u2026]+", " ").replaceAll(" +([,.?!\u2026])", "$1").replaceAll("(~+)([,.?!\u2026]+)", "$2$1")
+                .replaceAll("[,.!\u2026]*\\?[,.?!\u2026]*", "?").replaceAll("[,.!]*\u2026[,.!\u2026]*", "\u2026")
+                .replaceAll("([,.?!])[,.?!]+", "$1").replaceAll("([,.?!\u2026])(?=[a-z])", "$1 ").replaceAll("^[ ,.?!\u2026]+", "").trim();
     }
 
     long[] encode(String plain) {
         List<String> parts = new ArrayList<>();
-        for (char c : (GAP + plain.replace('!', '.').replace(' ', GAP)).toCharArray()) parts.add(String.valueOf(c));
+        for (char c : (GAP + plain.replace(' ', GAP)).toCharArray()) parts.add(String.valueOf(c));
         while (true) {
             int at = -1;
             float best = Float.NEGATIVE_INFINITY;
@@ -89,63 +90,6 @@ final class WordPieces {
             Integer id = ids.get(parts.get(i));
             out[i] = id == null ? 0 : id;
         }
-        return out;
-    }
-
-    /**
-     * Potong per kalimat supaya nada dan jedanya wajar. Kalimat yang terlalu panjang dipotong di koma,
-     * dan kalimat yang sangat pendek digabung ke kalimat berikutnya. Tiap potongan selalu berakhir titik atau
-     * tanda tanya, karena tanpa itu modelnya suka mengulang kata terakhir.
-     */
-    List<String> chunks(String plain, int max) {
-        // Tanda ~ berarti bunyi akhir kata itu dipanjangkan, jadi potongannya harus berakhir di situ.
-        List<String> all = new ArrayList<>();
-        for (String piece : plain.split("(?<=~)[ ,.?!]+")) {
-            List<String> some = sentences(piece.replace("~", ""), max);
-            if (some.isEmpty()) continue;
-            int last = some.size() - 1;
-            some.set(last, some.get(last) + piece.replaceAll("[^~]", ""));
-            all.addAll(some);
-        }
-        return all;
-    }
-
-    private List<String> sentences(String plain, int max) {
-        List<String> out = new ArrayList<>();
-        String wait = "";
-        for (String sentence : plain.split("(?<=[.?!]) ")) {
-            String now = wait.isEmpty() ? sentence : wait + " " + sentence;
-            wait = "";
-            if (now.split(" ").length < 4) { wait = now; continue; }
-            List<String> parts = fit(now, max);
-            // Akhiran koma menandai potongan di tengah kalimat, dipakai untuk jeda yang lebih pendek.
-            for (int i = 0; i < parts.size(); i++) out.add(i + 1 < parts.size() ? parts.get(i).replaceFirst("[,.?!]*$", ",") : parts.get(i));
-        }
-        if (!wait.isEmpty()) {
-            if (out.isEmpty()) out.add(wait);
-            else out.set(out.size() - 1, out.get(out.size() - 1) + " " + wait);
-        }
-        return out;
-    }
-
-    /** Teks yang dibacakan untuk satu potongan. */
-    static String closed(String marked) {
-        String chunk = marked.replace("~", "");
-        return chunk.endsWith("?") ? chunk : chunk.replaceFirst("[,.!]*$", ".");
-    }
-
-    private List<String> fit(String s, int max) {
-        List<String> out = new ArrayList<>();
-        if (encode(s).length <= max) { out.add(s); return out; }
-        String[] parts = s.contains(", ") ? s.split("(?<=,) ") : s.split(" ");
-        if (parts.length == 1) { out.add(s); return out; }
-        String now = "";
-        for (String p : parts) {
-            String joined = now.isEmpty() ? p : now + " " + p;
-            if (now.isEmpty() || encode(joined).length <= max) now = joined;
-            else { out.addAll(fit(now, max)); now = p; }
-        }
-        if (now.equals(s)) out.add(s); else out.addAll(fit(now, max));
         return out;
     }
 }

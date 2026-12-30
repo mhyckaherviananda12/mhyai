@@ -80,30 +80,38 @@ final class SelfTestRunner {
         }
     }
 
-    /** Kalimat yang sama harus terdengar lebih tinggi dan keras saat marah, dan bunyi ketawa serta napas ikut masuk. */
+    /** Marah harus lebih keras dan tinggi daripada lembut tanpa menghilangkan ciri orangnya, dan setiap koma harus berjeda. */
     private static String feel(Context c, File out) {
         try {
             VoiceLab lab = new VoiceLab(c);
-            byte[] wav = read(c, "uji-orang1.mp3");
-            byte[] voice = lab.print(wav);
-            java.util.Map<String, byte[]> box = new java.util.LinkedHashMap<>();
-            box.put("", voice);
-            box.put("ketawa", wav); // rekaman apa saja, yang diperiksa jalurnya
-            String say = "Kamu tuh gimana sih, udah dibilangin berkali kali.";
-            String[] texts = {"[marah] " + say, "[lembut] " + say, "[ketawa] Aduh, bisa aja kamu. [napas] [sedih] Ya udah, aku pulang dulu. [terkesiap]", "[napas]"};
-            double[] level = new double[4], pitch = new double[4], length = new double[4];
-            for (int i = 0; i < texts.length; i++) {
-                byte[] pcm = lab.speak(texts[i], voice);
-                try (OutputStream o = new FileOutputStream(new File(out, "rasa" + i + ".pcm"))) { o.write(pcm); }
-                float[] a = VoiceDsp.fromPcm(pcm, 0);
-                level[i] = 20 * Math.log10(VoiceMood.level(a, VoiceLab.RATE) + 1e-9);
-                pitch[i] = VoicePace.middle(a, VoiceLab.RATE);
-                length[i] = a.length / (double) VoiceLab.RATE;
+            StringBuilder note = new StringBuilder();
+            boolean ok = true;
+            for (int who = 1; who <= 2; who++) {
+                byte[] wav = read(c, "uji-orang" + who + ".mp3"), voice = lab.print(wav);
+                float[] real = VoiceDsp.fromPcm(wav, 44);
+                String say = "Kamu tuh gimana sih, udah dibilangin berkali kali, masih aja diulangin.";
+                String[] texts = {say, "[marah] " + say, "[lembut] " + say,
+                        "Nah, jadi gini, kemarin aku ketemu dia di kampus, terus dia cerita banyak... tapi aku lupa semuanya. Maaf ya."};
+                double[] level = new double[4], pitch = new double[4], alike = new double[4];
+                String rests = "";
+                for (int i = 0; i < texts.length; i++) {
+                    byte[] pcm = lab.speak(texts[i], voice);
+                    try (OutputStream o = new FileOutputStream(new File(out, "rasa" + who + i + ".pcm"))) { o.write(pcm); }
+                    float[] a = VoiceDsp.fromPcm(pcm, 0);
+                    level[i] = 20 * Math.log10(VoiceMood.level(a, VoiceLab.RATE) + 1e-9);
+                    pitch[i] = VoicePace.middle(a, VoiceLab.RATE);
+                    alike[i] = lab.similarity(real, a);
+                    if (i == 3) {
+                        java.util.List<Double> gaps = VoicePace.gaps(a, VoiceLab.RATE);
+                        ok &= gaps.size() >= 4 && gaps.size() <= 7;
+                        rests = gaps.toString();
+                    }
+                }
+                ok &= level[1] - level[2] > 5 && pitch[1] - pitch[2] > 0.5 && Math.min(alike[1], alike[2]) > alike[0] - 0.12;
+                note.append(String.format(java.util.Locale.US, " orang %d marah lebih keras %.1f dB dan lebih tinggi %.1f seminada, mirip biasa %.2f marah %.2f lembut %.2f cerita %.2f, jeda %s.",
+                        who, level[1] - level[2], pitch[1] - pitch[2], alike[0], alike[1], alike[2], alike[3], rests));
             }
-            double plain = VoiceDsp.fromPcm(lab.speak("[ketawa]", VoiceBox.pack(box)), 0).length / (double) VoiceLab.RATE;
-            boolean ok = level[0] - level[1] > 6 && pitch[0] - pitch[1] > 1 && length[2] > 3 && length[3] > 0.5 && length[3] < 4 && plain > 2;
-            return (ok ? "ok " : "salah ") + String.format(java.util.Locale.US, "marah lebih keras %.1f dB dan lebih tinggi %.1f seminada, campuran %.1f detik, napas %.1f detik, ketawa sendiri %.1f detik",
-                    level[0] - level[1], pitch[0] - pitch[1], length[2], length[3], plain);
+            return (ok ? "ok" : "salah") + note;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }

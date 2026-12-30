@@ -78,19 +78,20 @@
       <ul id="voiceList"></ul>
       <p class="hint">Pakai di WhatsApp, tulis tanda seru lalu namanya, misalnya <strong>!budi halo, lagi apa?</strong></p>
       <p class="hint">Catatan gaya bicara dipakai saat AI yang menyusun isinya, misalnya <strong>!budi buatkan ucapan ulang tahun buat Sari</strong>. Kalimat yang kamu tulis sendiri dibacakan apa adanya.</p>
-      <p class="hint">Emosinya diatur otomatis dari isi kalimat. Bisa juga kamu tentukan sendiri, misalnya <strong>!budi [marah] Woi bangun! [napas] [lembut] Udah siang nih.</strong> Pilihannya marah, senang, kaget, sedih, lembut, biasa, ketawa, napas, dan terkesiap. Biar ketawa dan marahnya benar benar milik orang itu, tambahkan rekamannya di contoh ekspresi.</p>
+      <p class="hint">Nadanya diatur otomatis dari isi kalimat. Bisa juga kamu tentukan sendiri, misalnya <strong>!budi [marah] Woi bangun! [lembut] Udah siang nih...</strong> Pilihannya marah, senang, kaget, sedih, lembut, dan biasa.</p>
+      <p class="hint">Jedanya mengikuti tanda baca. Koma berhenti sebentar, titik lebih lama, dan titik tiga paling lama.</p>
     </div>
     <div class="group">
       <h3>Tambah suara</h3>
       <label for="voiceName">Nama suara</label>
       <input id="voiceName" type="text" maxlength="30" autocomplete="off" placeholder="Misalnya suaraku">
-      <p class="step">Pilih satu rekaman suara yang mau ditiru, bebas ngomong apa saja. Minimal 10 detik, paling bagus 30 sampai 60 detik. Gaya bicaranya ikut rekaman ini, jadi pilih yang cara ngomongnya paling khas dan nadanya naik turun. Hasil paling mirip kalau rekamannya jernih, dekat mikrofon, dan tanpa musik.</p>
+      <p class="step">Pilih satu rekaman suara yang mau ditiru, bebas ngomong apa saja. Minimal 10 detik, paling bagus 30 sampai 60 detik. Gaya bicaranya ikut rekaman ini, jadi pilih yang cara ngomongnya paling khas dan jedanya wajar. Hasil paling mirip kalau rekamannya jernih, dekat mikrofon, dan tanpa musik.</p>
       <button class="soft wide" id="pickSample">Pilih file suara</button>
       <label class="option"><input id="learnStyle" type="checkbox"><span><strong>Pelajari juga cara bicaranya</strong> Rekamannya dikirim sekali ke Groq atau Gemini, lalu AI mencatat sapaan dan kebiasaan bicaranya. Kalau tidak dicentang, rekamannya tidak keluar dari HP.</span></label>
       <button class="primary wide" id="addVoice" disabled>Tambah suara</button>
       <p class="hint" id="voiceMsg" role="status"></p>
     </div>
-    <p class="note">Suaranya dibuat dan disimpan di HP ini, rekamannya tidak disimpan, kecuali contoh ketawa dan hela napas karena bunyinya dipakai langsung. Suara ini cuma bisa dipakai dari akun WhatsApp bot dan nomor di daftar privat (lihat Pengaturan).</p>
+    <p class="note">Suaranya dibuat dan disimpan di HP ini, rekamannya tidak disimpan. Suara ini cuma bisa dipakai dari akun WhatsApp bot dan nomor di daftar privat (lihat Pengaturan).</p>
   </section>
 
   <section id="tabKey" class="tab page" hidden>

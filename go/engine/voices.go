@@ -74,6 +74,7 @@ func findVoice(dir string, n int) (myVoice, bool) {
 func Voices(dir string) string {
 	voiceMu.Lock()
 	defer voiceMu.Unlock()
+	dropSounds(dir)
 	type row struct {
 		N    int    `json:"n"`
 		Name string `json:"name"`
@@ -82,7 +83,7 @@ func Voices(dir string) string {
 		Call  string `json:"call"`
 		Style string `json:"style,omitempty"`
 
-		Extra []string `json:"extra,omitempty"` // contoh ekspresi yang sudah ditambahkan
+		Extra []string `json:"extra,omitempty"` // contoh nada yang sudah ditambahkan
 	}
 	list := []row{}
 	saved := loadVoices(dir)
