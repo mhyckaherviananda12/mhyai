@@ -91,7 +91,7 @@ final class VoicePhrase {
         switch (mark) {
             case ' ': out = brief * 0.7; break;
             case ',': out = brief * (words() < 3 ? 0.8 : words() > 7 ? 1.2 : 1); break;
-            case '\u2026': out = Math.max(0.55, Math.min(0.75, full * 1.2)); break;
+            case '\u2026': out = Math.max(0.55, Math.min(0.68, full * 1.2)); break;
             case '!': out = full * 0.9; break;
             case '?': out = full * 1.1; break;
             default: out = full;

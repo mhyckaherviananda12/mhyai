@@ -103,7 +103,7 @@ final class SelfTestRunner {
                     alike[i] = lab.similarity(real, a);
                     if (i == 3) {
                         java.util.List<Double> gaps = VoicePace.gaps(a, VoiceLab.RATE);
-                        ok &= gaps.size() >= 4 && gaps.size() <= 7;
+                        ok &= gaps.size() >= 3 && gaps.size() <= 7 && java.util.Collections.max(gaps) < 1.05;
                         rests = gaps.toString();
                     }
                 }

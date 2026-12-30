@@ -65,6 +65,10 @@ final class VoicePart {
         while (tick > from && level[tick - 1] >= quiet) tick--;
         for (gap = tick; gap > from && level[gap - 1] < quiet; ) gap--;
         if (to - tick <= 5 && tick - gap >= 8 && gap - from >= 10) { to = gap; stop = tick; }
+        // Desah pelan di ekor kata sudah termasuk jeda, cukup disisakan 0,1 detik.
+        int strong = to;
+        while (strong > from + 1 && level[strong - 1] < top * 2.5e-3) strong--;
+        to = Math.min(to, strong + 5);
         return new VoicePart(a, Math.max(0, from - 5) * w, from * w, to * w, stop * w);
     }
 
