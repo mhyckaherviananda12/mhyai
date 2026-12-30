@@ -14,10 +14,12 @@ import (
 )
 
 // Suara tiruan milik pemilik bot, dipanggil dengan !vn1, !vn2, dan seterusnya. Yang
-// disimpan di HP hanya nomor, nama, dan ciri suaranya. Rekamannya tidak disimpan.
+// disimpan di HP hanya nomor, nama, catatan gaya bicara, dan ciri suaranya. Rekamannya tidak disimpan.
 type myVoice struct {
 	N    int    `json:"n"`
 	Name string `json:"name"`
+
+	Style string `json:"style,omitempty"` // catatan gaya bicara untuk AI
 }
 
 const maxVoices = 20
@@ -76,10 +78,12 @@ func Voices(dir string) string {
 		N    int    `json:"n"`
 		Name string `json:"name"`
 		Nick string `json:"nick,omitempty"`
+
+		Style string `json:"style,omitempty"`
 	}
 	list := []row{}
 	for _, v := range loadVoices(dir) {
-		list = append(list, row{v.N, v.Name, v.nick()})
+		list = append(list, row{v.N, v.Name, v.nick(), v.Style})
 	}
 	data, _ := json.Marshal(list)
 	return string(data)

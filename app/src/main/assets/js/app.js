@@ -229,9 +229,71 @@
       };
       item.appendChild(label);
       item.appendChild(remove);
+      item.appendChild(styleNote(v));
       box.appendChild(item);
     });
   }
+
+  // Catatan gaya bicara di bawah tiap suara. Ketuk untuk mengubah.
+  function styleNote(v) {
+    var wrap = document.createElement('div');
+    var show = document.createElement('button');
+    wrap.className = 'style';
+    show.className = 'note-link';
+    show.textContent = v.style ? 'Gaya bicara. ' + v.style : 'Tambah catatan gaya bicara';
+    show.onclick = function () {
+      var area = document.createElement('textarea');
+      var row = document.createElement('div');
+      var ask = document.createElement('button');
+      var save = document.createElement('button');
+      area.rows = 5;
+      area.maxLength = 600;
+      area.value = v.style || '';
+      area.id = 'style' + v.n;
+      area.placeholder = 'Misalnya santai, suka manggil bro, sering bilang gas, kalimatnya pendek. Atau tulis singkat, kayak penyiar radio, lalu ketuk Carikan pakai AI.';
+      area.setAttribute('aria-label', 'Catatan gaya bicara');
+      row.className = 'row';
+      ask.className = 'soft';
+      ask.textContent = 'Carikan pakai AI';
+      ask.dataset.ask = v.n;
+      ask.onclick = function () {
+        if (!area.value.trim()) { Native.toast('Tulis dulu gayanya, misalnya kayak penyiar radio'); return; }
+        ask.disabled = true;
+        ask.textContent = 'Mencari';
+        A.suggestStyle(v.n, area.value.trim());
+      };
+      save.className = 'soft';
+      save.textContent = 'Simpan';
+      save.onclick = function () {
+        var note = area.value.trim();
+        var err = A.setVoiceStyle(v.n, note);
+        Native.toast(err || (note ? 'Gaya bicara disimpan' : 'Catatan dihapus'));
+        if (!err) showVoices();
+      };
+      row.appendChild(ask);
+      row.appendChild(save);
+      wrap.textContent = '';
+      wrap.appendChild(area);
+      wrap.appendChild(row);
+      area.focus();
+    };
+    wrap.appendChild(show);
+    return wrap;
+  }
+
+  window.onVoiceStyle = function (err, n, text) {
+    var ask = document.querySelector('[data-ask="' + n + '"]');
+    if (ask) {
+      ask.disabled = false;
+      ask.textContent = 'Carikan pakai AI';
+    }
+    var area = $('style' + n);
+    if (err) Native.toast(err);
+    else if (area) {
+      area.value = text;
+      Native.toast('Cek dulu, lalu ketuk Simpan');
+    }
+  };
 
   window.onVoiceReading = function () {
     $('pickSample').textContent = 'Membaca rekaman';
@@ -246,10 +308,10 @@
     voiceButtons();
   };
 
-  window.onVoiceAdded = function (err, n) {
+  window.onVoiceAdded = function (err, n, note) {
     busy = false;
     $('addVoice').textContent = 'Tambah suara';
-    $('voiceMsg').textContent = err || 'Suara jadi. Coba !vn' + n + ' di WhatsApp.';
+    $('voiceMsg').textContent = err || 'Suara jadi. Coba !vn' + n + ' di WhatsApp.' + (note ? ' Cara bicaranya belum tercatat. ' + note : '');
     if (!err) {
       $('voiceName').value = '';
       resetPicks();
@@ -270,7 +332,7 @@
     voiceButtons();
     this.textContent = 'Membuat suara';
     $('voiceMsg').textContent = A.voiceReady() ? 'Tunggu sebentar.' : 'Mengunduh mesin suara sekitar 190 MB. Ini cuma sekali.';
-    A.addVoice($('voiceName').value.trim());
+    A.addVoice($('voiceName').value.trim(), $('learnStyle').checked);
   };
 
   window.onPair = function (ok, text) {

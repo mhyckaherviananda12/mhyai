@@ -26,8 +26,10 @@ const mock = () => {
     voices: () => localStorage.getItem('suara') || '[]',
     pickVoice: () => setTimeout(() => window.onVoiceFile(true, true, 'contoh.m4a', 14), 100),
     voiceReady: () => false,
-    addVoice: name => { window.__calls.push('suara ' + name); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
+    addVoice: (name, learn) => { window.__calls.push('suara ' + name + (learn ? ' pelajari' : '')); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1' }])); window.onVoiceAdded('', 1); }, 200); },
     renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, '') }])); return ''; },
+    setVoiceStyle: (n, note) => { const l = JSON.parse(localStorage.getItem('suara')); l[0].style = note; localStorage.setItem('suara', JSON.stringify(l)); return ''; },
+    suggestStyle: (n, note) => setTimeout(() => window.onVoiceStyle('', n, note + ', ceria dan penuh sapaan'), 150),
     removeVoice: n => { window.__calls.push('hapus suara ' + n); localStorage.setItem('suara', '[]'); window.onVoiceRemoved(''); },
     askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
@@ -88,6 +90,13 @@ module.exports = async (page, catat, out) => {
   cek('nama suara ikut terkirim', await page.evaluate(() => window.__calls.includes('suara Aku')));
   cek('suara masuk daftar', (await text('#voiceList')).includes('!vn1  Aku') && !(await sembunyi('#voiceGroup')));
   cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih file suara');
+  await tekan('#voiceList .note-link'); await wait(100);
+  await page.type('#style1', 'kayak penyiar radio');
+  await tekan('[data-ask="1"]'); await wait(350);
+  cek('AI mengisi catatan gaya bicara', (await page.$eval('#style1', e => e.value)).includes('penuh sapaan'));
+  await page.screenshot({ path: `${out}/hp-suara-gaya.png`, fullPage: true });
+  await page.$eval('.style .row button:last-child', e => e.click()); await wait(150);
+  cek('catatan gaya bicara tersimpan', (await text('#voiceList')).includes('Gaya bicara. kayak penyiar radio, ceria'));
   await tekan('#voiceList span'); await wait(100);
   await page.$eval('#voiceList input', e => { e.value = 'vnspesial'; });
   await tekan('#voiceList button'); await wait(100);

@@ -77,6 +77,7 @@
       <h3>Suara tersimpan</h3>
       <ul id="voiceList"></ul>
       <p class="hint">Pakai di WhatsApp, misalnya <strong>!vn1 halo, lagi apa?</strong></p>
+      <p class="hint">Catatan gaya bicara dipakai saat AI yang menyusun isinya, misalnya <strong>!vn1 buatkan ucapan ulang tahun buat Budi</strong>. VN seperti itu diberi keterangan buatan AI. Kalimat yang kamu tulis sendiri dibacakan apa adanya.</p>
     </div>
     <div class="group">
       <h3>Tambah suara</h3>
@@ -84,6 +85,7 @@
       <input id="voiceName" type="text" maxlength="30" autocomplete="off" placeholder="Misalnya suaraku">
       <p class="step">Pilih satu rekaman suara yang mau ditiru, bebas ngomong apa saja. Minimal 10 detik, paling bagus sekitar 30 detik. Gaya bicaranya ikut rekaman ini, jadi pilih yang cara ngomongnya paling khas. Hasil paling mirip kalau rekamannya jernih, dekat mikrofon, dan tanpa musik.</p>
       <button class="soft wide" id="pickSample">Pilih file suara</button>
+      <label class="option"><input id="learnStyle" type="checkbox"><span><strong>Pelajari juga cara bicaranya</strong> Rekamannya dikirim sekali ke Groq atau Gemini, lalu AI mencatat sapaan dan kebiasaan bicaranya. Kalau tidak dicentang, rekamannya tidak keluar dari HP.</span></label>
       <button class="primary wide" id="addVoice" disabled>Tambah suara</button>
       <p class="hint" id="voiceMsg" role="status"></p>
     </div>

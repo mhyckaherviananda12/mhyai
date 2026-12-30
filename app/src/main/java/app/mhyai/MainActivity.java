@@ -641,19 +641,28 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public boolean voiceReady() { return new VoiceLab(MainActivity.this).ready(); }
 
-        @JavascriptInterface public void addVoice(String name) {
+        /** learn berarti rekamannya boleh dikirim ke layanan AI untuk mempelajari cara bicaranya. */
+        @JavascriptInterface public void addVoice(String name, boolean learn) {
             work.execute(() -> {
-                String err = "";
+                String err = "", note = "";
                 long n = 0;
                 try {
                     if (voiceSample == null) throw new IOException("Pilih dulu file suaranya");
                     Engine.configure(Prefs.config(MainActivity.this));
                     n = Engine.addVoice(engineDir(), name, voiceSample, new MediaTools(MainActivity.this, null));
+                    if (learn) {
+                        // Suaranya sudah jadi, jadi kegagalan di sini cukup diberitahukan.
+                        try {
+                            Engine.setVoiceStyle(engineDir(), n, Engine.styleFromSample(voiceSample));
+                        } catch (Exception e) {
+                            note = String.valueOf(e.getMessage());
+                        }
+                    }
                     voiceSample = null;
                 } catch (Exception e) {
                     err = String.valueOf(e.getMessage());
                 }
-                final String js = "window.onVoiceAdded && window.onVoiceAdded(" + JSONObject.quote(err) + "," + n + ")";
+                final String js = "window.onVoiceAdded && window.onVoiceAdded(" + JSONObject.quote(err) + "," + n + "," + JSONObject.quote(note) + ")";
                 ui.post(() -> callJs(js));
             });
         }
@@ -665,6 +674,30 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return String.valueOf(e.getMessage());
             }
+        }
+
+        @JavascriptInterface public String setVoiceStyle(int n, String note) {
+            try {
+                Engine.setVoiceStyle(engineDir(), n, note);
+                return "";
+            } catch (Exception e) {
+                return String.valueOf(e.getMessage());
+            }
+        }
+
+        /** Minta AI menguraikan keterangan singkat menjadi catatan gaya bicara. */
+        @JavascriptInterface public void suggestStyle(int n, String note) {
+            work.execute(() -> {
+                String err = "", text = "";
+                try {
+                    Engine.configure(Prefs.config(MainActivity.this));
+                    text = Engine.suggestStyle(note);
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onVoiceStyle && window.onVoiceStyle(" + JSONObject.quote(err) + "," + n + "," + JSONObject.quote(text) + ")";
+                ui.post(() -> callJs(js));
+            });
         }
 
         @JavascriptInterface public void removeVoice(int n) {

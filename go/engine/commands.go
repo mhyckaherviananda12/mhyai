@@ -487,8 +487,9 @@ const speechPrompt = "Kamu menulis ucapan yang langsung diucapkan sebagai pesan 
 	"Bercanda dan menegur boleh, tetapi tanpa ancaman, makian, atau hinaan fisik, suku, dan agama."
 
 // composeSpeech menyusun isi pesan suara dari permintaan, obrolan sebelumnya, dan pesan yang dibalas.
-func (b *bot) composeSpeech(ctx context.Context, r *request, ask string) (string, error) {
+func (b *bot) composeSpeech(ctx context.Context, r *request, ask string, own int) (string, error) {
 	past, _ := b.past(r.key())
+	guide := b.speechGuide(own)
 	m, q := r.source(), ask
 	var a string
 	var err error
@@ -498,7 +499,7 @@ func (b *bot) composeSpeech(ctx context.Context, r *request, ask string) (string
 		if e != nil {
 			return "", e
 		}
-		a, err = gemini(ctx, geminiVision, speechPrompt, past, []part{{mime: m.image.GetMimetype(), data: data}, {text: ask}})
+		a, err = gemini(ctx, geminiVision, guide, past, []part{{mime: m.image.GetMimetype(), data: data}, {text: ask}})
 	case m.audio != nil:
 		data, e := b.download(ctx, m.audio, m.audio.GetFileLength())
 		if e != nil {
@@ -509,12 +510,12 @@ func (b *bot) composeSpeech(ctx context.Context, r *request, ask string) (string
 			return "", e
 		}
 		q = "Isi pesan suara yang dibalas, \"" + heard + "\"\n\nPermintaan, " + ask
-		a, err = chatAI(ctx, speechPrompt, past, q+b.around(r, ask))
+		a, err = chatAI(ctx, guide, past, q+b.around(r, ask))
 	default:
 		if r.quoteText != "" && r.quoteText != ask {
 			q = "Pesan yang dibalas, \"" + clip(r.quoteText, 3000) + "\"\n\nPermintaan, " + ask
 		}
-		a, err = chatAI(ctx, speechPrompt, past, q+b.around(r, ask))
+		a, err = chatAI(ctx, guide, past, q+b.around(r, ask))
 	}
 	if err != nil {
 		return "", err
@@ -539,7 +540,7 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	}()
 	text := v.text
 	if v.compose {
-		a, err := b.composeSpeech(ctx, r, v.text)
+		a, err := b.composeSpeech(ctx, r, v.text, v.own)
 		if err != nil {
 			return err
 		}
@@ -554,7 +555,12 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	if err := b.sendVoice(ctx, r, pcm, rate); err != nil {
 		return err
 	}
-	b.keepSpeech(r.key(), speech{Text: text, Own: v.own, Male: v.male, Style: v.style})
+	made := v.compose || r.made
+	b.keepSpeech(r.key(), speech{Text: text, Own: v.own, Male: v.male, Style: v.style, Made: made})
+	// Suara tiruan dengan kata-kata dan gaya karangan AI mudah dikira rekaman asli, jadi diberi tanda.
+	if made && b.voiceStyle(v.own) != "" {
+		return b.reply(ctx, r, aiVoiceMark)
+	}
 	return nil
 }
 

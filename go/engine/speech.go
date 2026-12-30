@@ -16,6 +16,7 @@ type speech struct {
 	Own   int    `json:"own,omitempty"` // nomor suara tiruan, 0 untuk suara biasa
 	Male  bool   `json:"male,omitempty"`
 	Style string `json:"style,omitempty"`
+	Made  bool   `json:"made,omitempty"` // isinya karangan AI
 	At    int64  `json:"at"`
 	Turns int    `json:"turns"`
 }
@@ -79,7 +80,7 @@ func (b *bot) lastSpeech(key string) (s speech, fresh, ok bool) {
 // respeak mengirim ulang ucapan dengan suara yang diminta.
 func (b *bot) respeak(ctx context.Context, r *request, s speech) error {
 	again := *r
-	again.args, again.ready, again.compose = s.Text, true, false
+	again.args, again.ready, again.compose, again.made = s.Text, true, false, s.Made
 	if s.Own > 0 {
 		return b.ownVoice(ctx, &again, s.Own)
 	}
@@ -90,12 +91,12 @@ func (b *bot) respeak(ctx context.Context, r *request, s speech) error {
 func (b *bot) retell(ctx context.Context, r *request, s speech, ask string) error {
 	_ = b.wa.SendChatPresence(ctx, r.info.Chat, types.ChatPresenceComposing, types.ChatPresenceMediaAudio)
 	past, _ := b.past(r.key())
-	a, err := chatAI(ctx, speechPrompt+" Kali ini penanya meminta perubahan pada ucapan yang sudah ada. Tulis ulang ucapannya secara lengkap sesuai permintaan itu.",
+	a, err := chatAI(ctx, b.speechGuide(s.Own)+" Kali ini penanya meminta perubahan pada ucapan yang sudah ada. Tulis ulang ucapannya secara lengkap sesuai permintaan itu.",
 		past, "Ucapan sebelumnya, \""+s.Text+"\"\n\nPermintaan perubahan, "+ask)
 	if err != nil {
 		return err
 	}
-	s.Text = plainSpeech(a)
+	s.Text, s.Made = plainSpeech(a), true
 	b.remember(r.key(), r.info.PushName, ask, s.Text)
 	return b.respeak(ctx, r, s)
 }

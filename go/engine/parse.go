@@ -100,7 +100,7 @@ var composeStarts = []string{
 	"jelaskan", "jelasin", "terangkan", "ceritakan", "ceritain", "jawab", "buatkan", "buatin",
 	"bikinin", "bikinkan", "sebutkan", "sebutin", "kasih tau", "kasih tahu", "terjemahkan",
 	"apa itu", "gimana cara", "bagaimana cara", "ceramahin", "ceramahi", "nasihatin", "nasehatin", "nasihati",
-	"semangatin", "semangati", "marahin", "marahi", "godain", "hibur", "hiburin", "roasting", "pantunin", "tanggapi", "tanggapin",
+	"semangatin", "semangati", "marahin", "marahi", "godain", "hibur", "hiburin", "roasting", "pantunin", "tanggapi", "tanggapin", "ucapan", "ucapin", "ucapkan",
 }
 
 func parseVoice(args string) voiceRequest {
