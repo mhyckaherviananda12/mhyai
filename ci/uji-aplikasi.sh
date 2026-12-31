@@ -62,12 +62,13 @@ FOTO=fedcba9876543210fedcba9876543210.png
 adb push ci/chat.sql /data/local/tmp/chat.sql >/dev/null
 adb shell chmod 644 /data/local/tmp/chat.sql
 adb shell "cat /data/local/tmp/chat.sql | run-as $PKG sqlite3 files/engine/chat.db" 2>&1 | head -3
-adb shell "run-as $PKG sh -c 'mkdir -p files/engine/media && cp files/selftest/suara.ogg files/engine/media/$SUARA && cp files/selftest/foto.png files/engine/media/$FOTO'"
+adb shell "run-as $PKG sh -c 'mkdir -p files/engine/media && cp files/selftest/suara.ogg files/engine/media/$SUARA && cp files/selftest/foto.png files/engine/media/$FOTO && mkdir -p files/engine/foto && cp files/selftest/foto.png files/engine/foto/00112233445566778899aabbccddeeff.jpg'"
 js "document.querySelector('#goChat').click(); 'ok'" >/dev/null; sleep 3
 periksa "daftar chat dari mesin" "document.querySelectorAll('#chatList .wa-row').length + ' ' + document.querySelector('#goChatNew').textContent" "^2 1 chat baru$"
+periksa "foto profil tampil" "String((document.querySelector('#chatList .wa-row .wa-face img')||{}).naturalWidth > 10)" "true"
 layar 10f_chat
 js "document.querySelector('#chatList .wa-row[data-id=\"12036@g.us\"]').click(); 'ok'" >/dev/null; sleep 3
-periksa "isi chat dari mesin" "String(document.querySelectorAll('#msgList .m').length) + document.querySelector('#msgList .m.bot .wa-by').textContent" "^5MhyAi$"
+periksa "isi chat dari mesin" "String(document.querySelectorAll('#msgList .m').length) + document.querySelector('#msgList .m.bot .wa-by').textContent" "^6MhyAi$"
 periksa "media yang sudah diunduh tampil" "String(document.querySelector('#msgList .wa-pic img:not(.blur)').naturalWidth > 10)" "true"
 layar 10g_ruang
 js "document.querySelector('#msgList .wa-voice button').click(); 'ok'" >/dev/null; sleep 2

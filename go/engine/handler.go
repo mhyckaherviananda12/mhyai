@@ -82,6 +82,7 @@ type bot struct {
 
 	answered atomic.Int32 // jawaban HP utama atas permintaan pesan lama
 	filling  atomic.Bool
+	faces    faceQueue
 	groupsAt time.Time // terakhir kali daftar grup diambil
 }
 

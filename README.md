@@ -10,7 +10,7 @@ Kemampuan lain
 - Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - Menonton video yang dikirim atau dibalas dengan `!ai jelasin video ini`, gambar beserta suaranya, paling besar 50 MB. Tautan YouTube publik juga bisa. Hasilnya bisa langsung diminta sebagai dokumen
-- Tampilan Chat di dalam aplikasi untuk memantau. Balasan bot, ketikan sendiri, dan pesan perintah diberi nama berbeda. Bisa membalas, mengirim berkas, menarik pesan bot, dan melihat status. Tulisan chat disimpan di HP itu saja, sedangkan media baru diunduh saat diketuk. Pesan yang ditarik pengirimnya tetap terbaca di sini dengan tanda merah, tapi tidak dipakai bot sebagai ingatan
+- Tampilan Chat di dalam aplikasi untuk memantau. Balasan bot, ketikan sendiri, dan pesan perintah diberi nama berbeda. Bisa membalas, mengirim berkas, menarik pesan bot, dan melihat status. Tulisan chat disimpan di HP itu saja, sedangkan media baru diunduh saat diketuk. Pesan yang ditarik pengirimnya tetap terbaca di sini dengan tanda merah, tapi tidak dipakai bot sebagai ingatan. Foto profil diambil versi kecilnya, hanya untuk nama yang terlihat di layar. Media sekali lihat tidak dikirim WhatsApp ke perangkat tertaut, jadi yang tampil hanya tandanya
 - Tugas dan jawaban panjang otomatis dikirim sebagai PDF. Di Pengaturan bisa diganti Word atau tetap teks, dan `di chat aja` berlaku untuk satu pertanyaan
 - Rumus ditulis sebagai simbol di chat, digambar utuh di PDF, dan menjadi persamaan yang bisa diedit di Word
 - Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`

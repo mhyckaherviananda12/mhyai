@@ -14,6 +14,7 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -170,8 +171,14 @@ func lineOf(cli *whatsmeow.Client) *line {
 			return sessionChats(dir, pn, lid)
 		},
 		senderOf: func(chat, id string) string { return sessionSender(dir, chat, id) },
-		fetch:    cli.DownloadToFile,
-		retry:    func(info *types.MessageInfo, key []byte) (string, error) { return askRetry(cli, info, key) },
+		picture:  pictureOf(cli),
+		decrypt: func(v *events.Message) (*waE2E.Message, error) {
+			ctx, cancel := context.WithTimeout(bg, 10*time.Second)
+			defer cancel()
+			return cli.DecryptSecretEncryptedMessage(ctx, v)
+		},
+		fetch: cli.DownloadToFile,
+		retry: func(info *types.MessageInfo, key []byte) (string, error) { return askRetry(cli, info, key) },
 		markRead: func(ids []types.MessageID, at time.Time, chat, sender types.JID) error {
 			ctx, cancel := context.WithTimeout(bg, 30*time.Second)
 			defer cancel()
@@ -284,6 +291,8 @@ func onEvent(cli *whatsmeow.Client, b *bot, evt any) {
 	case *events.Message:
 		b.record(v, true)
 		b.handle(v)
+	case *events.UndecryptableMessage:
+		b.unreadable(v)
 	case *events.MediaRetry:
 		retryArrived(v)
 	default:

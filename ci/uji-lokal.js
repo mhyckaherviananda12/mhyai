@@ -17,9 +17,9 @@ const chatMock = window => {
       m(29, Object.assign({}, kamu, { cmd: 'stiker', text: '!s', quote: 'M5', quoteWho: 'Sari Dewi', quoteText: 'Foto, Rangkaiannya begini' })),
       m(28, Object.assign({}, bot, { kind: 'stiker', size: 48000, mime: 'image/webp' })),
       m(20, { kind: 'suara', secs: 14, size: 32000, mime: 'audio/ogg' }), m(18, { kind: 'berkas', name: 'Laporan Praktikum RSM 4.pdf', size: 820000, mime: 'application/pdf' }),
-      m(12, { text: '<img src=x onerror="window.__jebol=1"><b>halo</b>' }), m(11, { sender: RAKA, who: 'Raka Pratama', del: 1, text: 'Eh salah kirim, abaikan ya' }), m(10, { kind: 'sekali' }), m(9, { kind: 'lokasi', name: 'Fakultas Teknik UNY', text: 'https://maps.google.com/?q=-7.77,110.38' }),
-      m(8, { kind: 'polling', text: 'Kumpul kapan\n• Senin\n• Selasa' }), m(5, { text: 'Langkah pengerjaan. '.repeat(70) }), m(2, Object.assign({}, kamu, { text: 'Oke, aku yang bawa alatnya', edited: true }))],
-    [SARI]: [m(70, { text: 'Kak, tugasnya sudah?' }), m(65, { text: 'Jangan lupa ya' })],
+      m(12, { text: '<img src=x onerror="window.__jebol=1"><b>halo</b>' }), m(11, { sender: RAKA, who: 'Raka Pratama', del: 1, text: 'Eh salah kirim, abaikan ya' }), m(10, { kind: 'sekali', name: 'Foto' }), m(9, { kind: 'lokasi', name: 'Fakultas Teknik UNY', text: 'https://maps.google.com/?q=-7.77,110.38' }),
+      m(8, { kind: 'polling', text: 'Kumpul kapan\n• Senin\n• Selasa' }), m(5, { text: 'Langkah pengerjaan. '.repeat(70) }), m(4, Object.assign({}, kamu, { kind: 'sekali', name: 'Foto' })), m(3, { kind: 'info', text: 'Raka Pratama jadi admin' }), m(2, Object.assign({}, kamu, { text: 'Oke, aku yang bawa alatnya', edited: true }))],
+    [SARI]: [m(72, { kind: 'panggilan', text: 'Panggilan suara' }), m(70, { text: 'Kak, tugasnya sudah?' }), m(65, { text: 'Jangan lupa ya' })],
     [RAKA]: [m(9000, Object.assign({}, kamu, { text: 'Makasih bro' }))]
   };
   const LAMA = '12099@g.us';
@@ -29,8 +29,12 @@ const chatMock = window => {
   const label = { foto: 'Foto', stiker: 'Stiker', suara: 'Pesan suara', berkas: 'Berkas' };
   const done = (id, err, out) => setTimeout(() => window.onChatCall(id, err, JSON.stringify(out === undefined ? null : out)), 60);
   const find = a => (a.chat === 'status' ? people[0].items : rooms[a.chat]).find(x => x.id === a.id);
+  const muka = {}, SENYUM = { [SARI]: '#D98E73', [E1]: '#5E8FB0' };
+  const lukis = warna => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = warna; x.fillRect(0, 0, 96, 96); x.fillStyle = '#F3E2D0'; x.beginPath(); x.arc(48, 40, 18, 0, 7); x.arc(48, 96, 34, 0, 7); x.fill(); return c.toDataURL(); };
   const jawab = {
-    list: () => ({ version, status: people[0].fresh, chats: Object.keys(rooms).map(id => {
+    face: a => { muka[a.chat] = SENYUM[a.chat] ? lukis(SENYUM[a.chat]) : ''; return { file: muka[a.chat] }; },
+    photo: a => { if (!SENYUM[a.chat]) throw new Error('Tidak ada foto profil, atau disembunyikan pemiliknya.'); return { file: 'logo.jpg' }; },
+    list: () => ({ version, status: people[0].fresh, faces: Object.assign({}, muka), chats: Object.keys(rooms).map(id => {
       const l = rooms[id][rooms[id].length - 1];
       return { id, name: names[id], group: id.endsWith('g.us'), at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
     }).sort((a, b) => b.at - a.at).concat(rooms[LAMA] ? [] : [{ id: LAMA, name: names[LAMA], group: true, at: 0, last: '' }]) }),
@@ -47,7 +51,7 @@ const chatMock = window => {
     usage: () => ({ media: 3400000, files: 4, text: 220000, messages: n }), clearMedia: () => { version++; return {}; }, wipe: () => { Object.keys(rooms).forEach(k => delete rooms[k]); version++; return {}; }
   };
   Object.assign(window.Android, {
-    chatVersion: () => version, mediaBase: () => '', attachBase: () => '',
+    chatVersion: () => version, mediaBase: () => '', attachBase: () => '', faceBase: () => '',
     chatCall: (id, method, args) => { window.__calls.push('chat ' + method + ' ' + args); try { done(id, '', jawab[method](JSON.parse(args))); } catch (e) { done(id, e.message); } },
     pickAttach: () => setTimeout(() => window.onAttach('', { file: 'logo.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 240000 }), 80),
     openMedia: (f, name) => window.__calls.push('buka ' + name), saveMedia: (f, name) => window.__calls.push('simpan ' + name), openUrl: u => window.__calls.push('tautan ' + u)

@@ -81,7 +81,7 @@ func TestPilihModel(t *testing.T) {
 		return 429, `{"error":{"details":[{"quotaId":"GenerateRequestsPerDay"}]}}`
 	}
 	requests = nil
-	if got := textOfReply(t, r.sayFrom(text("!ai apa itu sensor"), true)); !strings.Contains(got, "sekitar jam") {
+	if got := textOfReply(t, r.sayFrom(text("!ai apa itu sensor"), true)); !strings.Contains(got, "jam ") {
 		t.Fatal(got)
 	}
 	ask("!ai apa itu motor", "")

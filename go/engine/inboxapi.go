@@ -192,6 +192,10 @@ func chatDo(x *inbox, b *bot, online bool, method string, a chatArgs) (any, erro
 		return true, b.chatRevoke(ctx, a)
 	case "older":
 		return true, b.chatOlder(a.Chat)
+	case "face":
+		return b.face(ctx, a.Chat)
+	case "photo":
+		return b.photo(ctx, a.Chat)
 	}
 	return nil, errors.New("perintah tidak dikenal")
 }
@@ -225,7 +229,7 @@ func (x *inbox) list() (any, error) {
 	}
 	var fresh int
 	_ = x.db.QueryRow(`SELECT COUNT(*) FROM msgs WHERE chat=? AND mine=0 AND seen=0 AND at>?`, statusRoom, now-int64(statusTTL.Seconds())).Scan(&fresh)
-	return map[string]any{"version": version, "chats": chats, "status": fresh}, rows.Err()
+	return map[string]any{"version": version, "chats": chats, "status": fresh, "faces": x.knownFaces()}, rows.Err()
 }
 
 func roomName(id string) string {
@@ -832,7 +836,8 @@ func (x *inbox) usage() any {
 	}
 	var count int64
 	_ = x.db.QueryRow(`SELECT COUNT(*) FROM msgs`).Scan(&count)
-	return map[string]any{"media": media, "files": files, "text": text, "messages": count}
+	faces, _ := folderSize(filepath.Join(x.dir, "foto"))
+	return map[string]any{"media": media, "files": files, "text": text + faces, "messages": count}
 }
 
 // people adalah kontak dan grup untuk memulai chat baru.
@@ -914,6 +919,17 @@ func (b *bot) chatEvent(evt any, parse func(types.JID, *webMessage) (*events.Mes
 		if v.Name != nil {
 			x.rename(v.JID, v.Name.Name)
 		}
+		b.groupNews(v)
+	case *events.Picture:
+		b.faceChanged(v.JID)
+	case *events.CallOffer:
+		video := false
+		if v.Data != nil {
+			_, video = v.Data.GetOptionalChildByTag("video")
+		}
+		b.called(v.BasicCallMeta, video)
+	case *events.CallOfferNotice:
+		b.called(v.BasicCallMeta, v.Media == "video")
 	case *events.JoinedGroup:
 		x.rename(v.JID, v.Name)
 	case *events.Pin:

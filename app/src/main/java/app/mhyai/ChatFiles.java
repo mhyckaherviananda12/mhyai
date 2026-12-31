@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Berkas media tampilan Chat. Melayani halaman lewat /media/ dan /kirim/, dan meminjamkan satu berkas ke
+ * Berkas media tampilan Chat. Melayani halaman lewat /media/, /kirim/, dan /foto/, dan meminjamkan satu berkas ke
  * aplikasi lain saat diketuk. Namanya selalu dicocokkan dulu supaya berkas lain milik bot tidak bisa terbaca.
  */
 public class ChatFiles extends ContentProvider {
@@ -59,11 +59,16 @@ public class ChatFiles extends ContentProvider {
             String name = path.substring(7);
             if (name.matches(ATTACH)) f = new File(new File(engine, "kirim"), name);
             mime = "image/*";
+        } else if (path.startsWith("/foto/")) {
+            String name = path.substring(6);
+            if (name.matches("[0-9a-f]{32}\\.jpg")) f = new File(new File(engine, "foto"), name);
+            mime = "image/jpeg";
         } else {
             return null;
         }
         Map<String, String> headers = new HashMap<>();
-        headers.put("Cache-Control", "no-store");
+        // Nama berkas foto profil berganti setiap fotonya berganti, jadi aman diingat halaman.
+        headers.put("Cache-Control", path.startsWith("/foto/") ? "max-age=604800, immutable" : "no-store");
         headers.put("X-Content-Type-Options", "nosniff");
         if (f == null || !f.isFile() || mime == null || !mime.matches("(image|audio|video)/.*") || mime.contains("svg")) return empty(404, "Not Found", headers);
         try {

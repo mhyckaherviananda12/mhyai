@@ -707,6 +707,7 @@ public class MainActivity extends Activity {
         /** Alamat media yang sudah diunduh, dan berkas yang siap dikirim. */
         @JavascriptInterface public String mediaBase() { return "/media/"; }
         @JavascriptInterface public String attachBase() { return "/kirim/"; }
+        @JavascriptInterface public String faceBase() { return "/foto/"; }
 
         /** Jalankan satu permintaan. Hasil lewat window.onChatCall(id, galat, isi). */
         @JavascriptInterface public void chatCall(int id, String method, String args) {

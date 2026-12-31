@@ -15,6 +15,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Isi tampilan Chat di aplikasi. Yang disimpan hanya tulisannya dan keterangan medianya. Foto, video, dan berkas
@@ -45,6 +46,7 @@ CREATE TABLE IF NOT EXISTS msgs(
 	UNIQUE(chat, id));
 CREATE INDEX IF NOT EXISTS msgs_at ON msgs(chat, at, n);
 CREATE TABLE IF NOT EXISTS reacts(chat TEXT NOT NULL, id TEXT NOT NULL, sender TEXT NOT NULL, who TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(chat, id, sender));
+CREATE TABLE IF NOT EXISTS faces(jid TEXT PRIMARY KEY, file TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `
 
@@ -130,6 +132,8 @@ type line struct {
 	groups   func() ([]*types.GroupInfo, error)
 	known    func() []knownChat
 	senderOf func(chat, id string) string
+	picture  portrait
+	decrypt  func(*events.Message) (*waE2E.Message, error)
 	fetch    fetcher
 	retry    func(*types.MessageInfo, []byte) (string, error)
 	markRead func(ids []types.MessageID, at time.Time, chat, sender types.JID) error
@@ -215,7 +219,7 @@ type slip struct {
 }
 
 var kindNames = map[string]string{"foto": "Foto", "video": "Video", "gif": "GIF", "suara": "Pesan suara", "audio": "Audio", "berkas": "Berkas", "stiker": "Stiker",
-	"lokasi": "Lokasi", "kontak": "Kontak", "polling": "Polling", "sekali": "Sekali lihat", "lain": "Pesan lain"}
+	"lokasi": "Lokasi", "kontak": "Kontak", "polling": "Polling", "sekali": "Sekali lihat", "lain": "Pesan lain", "tunggu": "Pesan belum bisa dibuka"}
 
 // openLayers membuka bungkus yang tidak dibuka pustakanya saat pesannya dibuat sendiri atau dikutip.
 func openLayers(m *waE2E.Message) *waE2E.Message {
@@ -231,7 +235,7 @@ func openLayers(m *waE2E.Message) *waE2E.Message {
 // describe menguraikan satu pesan. Jenis kosong berarti bukan pesan yang perlu ditampilkan.
 func describe(m *waE2E.Message, once bool) slip {
 	if once || viewOnce(m) {
-		return slip{kind: "sekali"}
+		return slip{kind: "sekali", name: onceName(m)}
 	}
 	m = openLayers(m)
 	e := slip{text: textOf(m)}
@@ -324,8 +328,122 @@ func describe(m *waE2E.Message, once bool) slip {
 	case m.ProductMessage != nil || m.OrderMessage != nil || m.StickerPackMessage != nil || m.InvoiceMessage != nil || m.SendPaymentMessage != nil || m.RequestPaymentMessage != nil:
 		e.kind = "lain"
 	}
+	if e.kind == "" && unusual(m) {
+		e.kind = "lain"
+	}
 	e.text = clip(e.text, 20000)
 	return e
+}
+
+func onceName(m *waE2E.Message) string {
+	m = openLayers(m)
+	switch {
+	case m.GetImageMessage() != nil:
+		return "Foto"
+	case m.GetVideoMessage() != nil:
+		return "Video"
+	case m.GetAudioMessage() != nil:
+		return "Pesan suara"
+	}
+	return "Media"
+}
+
+// Bagian pesan yang memang bukan obrolan, misalnya kunci grup, suara polling, dan sematan.
+var quietFields = map[string]bool{"senderKeyDistributionMessage": true, "fastRatchetKeySenderKeyDistributionMessage": true, "messageContextInfo": true, "protocolMessage": true,
+	"reactionMessage": true, "encReactionMessage": true, "pollUpdateMessage": true, "keepInChatMessage": true, "pinInChatMessage": true, "albumMessage": true, "messageHistoryBundle": true,
+	"messageHistoryNotice": true, "encEventResponseMessage": true, "encCommentMessage": true, "secretEncryptedMessage": true, "placeholderMessage": true, "stickerSyncRmrMessage": true,
+	"deviceSentMessage": true, "conversation": true, "extendedTextMessage": true}
+
+// unusual menandai jenis pesan yang belum dikenal, supaya tetap ada tandanya di obrolan dan tidak hilang begitu saja.
+func unusual(m *waE2E.Message) (yes bool) {
+	if m == nil {
+		return false
+	}
+	m.ProtoReflect().Range(func(f protoreflect.FieldDescriptor, _ protoreflect.Value) bool {
+		yes = yes || !quietFields[f.JSONName()]
+		return !yes
+	})
+	return yes
+}
+
+// unreadable mencatat pesan yang isinya tidak dikirim ke perangkat ini. Media sekali lihat selalu begitu, sengaja dari
+// WhatsApp. Yang lain biasanya menyusul, lalu catatannya diganti isinya.
+func (b *bot) unreadable(v *events.UndecryptableMessage) {
+	if b.view == nil || v.DecryptFailMode == events.DecryptFailHide {
+		return
+	}
+	room := b.roomKey(v.Info)
+	if room == "" || room == statusRoom {
+		return
+	}
+	e := slip{kind: "tunggu"}
+	if v.UnavailableType == events.UnavailableTypeViewOnce {
+		e = slip{kind: "sekali", name: map[string]string{"image": "Foto", "video": "Video", "ptt": "Pesan suara", "audio": "Pesan suara"}[v.Info.MediaType]}
+		if e.name == "" {
+			e.name = "Media"
+		}
+	}
+	b.put(room, v.Info, &waE2E.Message{}, e, true, 0)
+}
+
+// called mencatat panggilan masuk.
+func (b *bot) called(c types.BasicCallMeta, video bool) {
+	from := c.CallCreator
+	if from.User == "" {
+		from = c.From
+	}
+	info := types.MessageInfo{ID: "panggilan-" + c.CallID, Timestamp: c.Timestamp, MessageSource: types.MessageSource{Chat: c.From.ToNonAD(), Sender: from.ToNonAD(), SenderAlt: c.CallCreatorAlt.ToNonAD()}}
+	if c.GroupJID.User != "" {
+		info.Chat, info.IsGroup = c.GroupJID, true
+	}
+	if b.view == nil || info.Chat.User == "" || b.isMe(from) {
+		return
+	}
+	e := slip{kind: "panggilan", text: "Panggilan suara"}
+	if video {
+		e.text = "Panggilan video"
+	}
+	if room := b.roomKey(info); room != "" {
+		b.put(room, info, &waE2E.Message{}, e, true, 0)
+	}
+}
+
+// groupNews menulis perubahan anggota dan nama grup sebagai keterangan kecil.
+func (b *bot) groupNews(v *events.GroupInfo) {
+	names := func(list []types.JID) string {
+		var out []string
+		for i, j := range list {
+			if i == 3 {
+				out = append(out, fmt.Sprintf("%d lainnya", len(list)-3))
+				break
+			}
+			n := b.nameOf(j, "")
+			if n == "Tanpa nama" {
+				n = "Seseorang"
+			}
+			out = append(out, n)
+		}
+		return strings.Join(out, ", ")
+	}
+	var lines []string
+	if len(v.Join) > 0 {
+		lines = append(lines, names(v.Join)+" bergabung")
+	}
+	if len(v.Leave) > 0 {
+		lines = append(lines, names(v.Leave)+" keluar")
+	}
+	if len(v.Promote) > 0 {
+		lines = append(lines, names(v.Promote)+" jadi admin")
+	}
+	if v.Name != nil && v.Name.Name != "" {
+		lines = append(lines, "Nama grup diganti menjadi "+v.Name.Name)
+	}
+	if len(lines) == 0 {
+		return
+	}
+	text := strings.Join(lines, "\n")
+	info := types.MessageInfo{ID: fmt.Sprintf("info-%d-%x", v.Timestamp.UnixNano(), len(text)), Timestamp: v.Timestamp, MessageSource: types.MessageSource{Chat: v.JID, IsGroup: true}}
+	b.put(v.JID.ToNonAD().String(), info, &waE2E.Message{}, slip{kind: "info", text: text}, false, 0)
 }
 
 func buttonText(m *waE2E.Message) string {
@@ -374,6 +492,19 @@ func (b *bot) record(v *events.Message, live bool) {
 		return
 	case m.ReactionMessage != nil:
 		b.reacted(room, m.ReactionMessage.GetKey().GetID(), info, m.ReactionMessage.GetText())
+		return
+	case m.SecretEncryptedMessage != nil:
+		// Bentuk baru untuk menyunting pesan, isinya terkunci dengan kunci pesan aslinya.
+		s := m.SecretEncryptedMessage
+		if s.GetSecretEncType() != waE2E.SecretEncryptedMessage_MESSAGE_EDIT || b.line == nil || b.line.decrypt == nil {
+			return
+		}
+		if out, err := b.line.decrypt(v); err == nil {
+			if p := out.GetProtocolMessage().GetEditedMessage(); p != nil {
+				out = p
+			}
+			x.edit(room, s.GetTargetMessageKey().GetID(), info, textOf(openLayers(out)))
+		}
 		return
 	}
 	if v.IsEdit {
@@ -449,6 +580,7 @@ func (b *bot) put(room string, info types.MessageInfo, m *waE2E.Message, e slip,
 		state = s
 		delete(x.early, room+info.ID)
 	}
+	waited := x.exec(`DELETE FROM msgs WHERE chat=? AND id=? AND kind='tunggu' AND ?<>'tunggu'`, room, info.ID, e.kind) > 0
 	added := x.exec(`INSERT OR IGNORE INTO msgs(chat,id,sender,who,mine,bot,at,kind,text,name,mime,size,secs,w,h,bg,thumb,raw,quote,quotewho,quotetext,state,gone)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		room, info.ID, sender.String(), who, mine, byBot, at.Unix(), e.kind, e.text, e.name, e.mime, int64(e.size), e.secs, e.w, e.h, e.bg, e.thumb, e.raw,
@@ -458,7 +590,7 @@ func (b *bot) put(room string, info types.MessageInfo, m *waE2E.Message, e slip,
 	}
 	b.ensure(room, info.Chat)
 	x.exec(`UPDATE chats SET at=MAX(at,?), raw=?, name=CASE WHEN ?='' THEN name ELSE ? END WHERE jid=?`, at.Unix(), info.Chat.ToNonAD().String(), name, name, room)
-	if live {
+	if live && !waited {
 		x.exec(`UPDATE chats SET expiry=?, unread=CASE WHEN ?=1 AND ?=0 THEN 0 WHEN ?=1 THEN unread ELSE unread+1 END WHERE jid=?`,
 			ci.GetExpiration(), mine, byBot, mine, room)
 	}
@@ -492,6 +624,8 @@ func short(e slip, most int) string {
 	switch label := kindNames[e.kind]; {
 	case e.kind == "berkas":
 		s = strings.TrimSpace(e.name + " " + s)
+	case e.kind == "sekali" && e.name != "":
+		s = e.name + " sekali lihat"
 	case e.kind == "lokasi":
 		s = strings.TrimSpace(label + " " + strings.Join(strings.Fields(e.name), " "))
 	case label != "" && s == "":
@@ -717,12 +851,12 @@ func (x *inbox) tidy(now time.Time) {
 func (x *inbox) wipe() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	for _, t := range []string{"msgs", "chats", "reacts"} {
+	for _, t := range []string{"msgs", "chats", "reacts", "faces"} {
 		x.exec(`DELETE FROM ` + t)
 	}
 	x.exec(`VACUUM`)
 	x.early, x.rooms = map[string]int{}, map[string]int64{}
-	for _, d := range []string{"media", "kirim"} {
+	for _, d := range []string{"media", "kirim", "foto"} {
 		_ = os.RemoveAll(filepath.Join(x.dir, d))
 	}
 	x.changed("")
