@@ -16,18 +16,23 @@ module.exports = async (page, cek, out) => {
   cek('beranda menunjukkan chat baru', await text('#goChatNew') === '1 chat baru');
   await foto('hp-beranda-chat');
   await klik('#goChat'); await wait(500);
-  cek('daftar chat tampil', await page.$$eval('#chatList .wa-row', l => l.length) === 4 && await sembunyi('#navBot'));
+  const tab = i => klik(`#chatFilter button:nth-of-type(${i})`);
+  cek('daftar chat tampil', await page.$$eval('#chatList .wa-row', l => l.length) === 3 && await page.$$eval('#pins .wa-pin', l => l.length) === 1 && await sembunyi('#navBot'));
   await foto('hp-chat-daftar');
-  await klik('#chatFilter button:nth-child(3)'); await wait(100);
+  await tab(2); await wait(500);
+  await foto('hp-chat-bot');
   cek('saringan chat yang memakai bot', await page.$$eval('#chatList .wa-row', l => l.length) === 1);
-  await klik('#chatFilter button:first-child');
+  await tab(1); await klik('#chatUnread'); await wait(100);
+  cek('saringan belum dibaca', await page.$$eval('#chatList .wa-row', l => l.map(e => e.dataset.id).join()) === '628222@s.whatsapp.net' && await sembunyi('#pins'));
+  await klik('#chatUnread'); await wait(100);
   cek('foto profil diminta untuk yang terlihat', await ada('chat face {"chat":"628222@s.whatsapp.net"}') && await page.$eval('#chatList .wa-row[data-id="628222@s.whatsapp.net"] .wa-face img', e => e.naturalWidth === 96));
   cek('yang tidak punya foto memakai inisial', await text('#chatList .wa-row[data-id="628333@s.whatsapp.net"] .wa-face') === 'RP' && !(await page.$('#chatList .wa-row[data-id="628333@s.whatsapp.net"] .wa-face img')));
-  await page.type('#chatFind', '08222'); await wait(100);
+  await page.type('#chatFind', '08222'); await wait(500);
+  await foto('hp-chat-cari');
   cek('cari lewat nomor', await page.$$eval('#chatList .wa-row', l => l.length) === 1 && (await text('#chatList')).includes('Sari'));
-  cek('kembali menutup pencarian', await sembunyi('#stories') && await kembali() && await page.$eval('#chatFind', e => !e.value && document.activeElement !== e) && !(await sembunyi('#stories')) && await page.$$eval('#chatList .wa-row', l => l.length) === 4);
+  cek('kembali menutup pencarian', await sembunyi('#pins') && await kembali() && await page.$eval('#chatFind', e => !e.value && document.activeElement !== e) && !(await sembunyi('#pins')) && await page.$$eval('#chatList .wa-row', l => l.length) === 3);
 
-  await klik('#chatList .wa-row[data-id="12036@g.us"]'); await wait(600);
+  await klik('#pins .wa-pin[data-id="12036@g.us"]'); await wait(600);
   cek('nama bot dan perintah dibedakan', (await text(pesan(4) + ' .wa-by')) === 'MhyAi' && (await text(pesan(3) + ' .wa-by')) === 'Raka PratamaPerintah AI' && (await text(pesan(6) + ' .wa-by')) === 'KamuPerintah stiker');
   cek('tidak ada media yang terunduh sendiri', !(await ada('chat download')) && !(await page.$('#msgList .wa-pic img:not(.blur)')));
   cek('tulisan orang tidak dijalankan sebagai kode', !(await page.evaluate(() => window.__jebol)) && (await text(pesan(10))).includes('<img src=x') && !(await page.$(pesan(10) + ' .wa-body img')));
@@ -70,8 +75,9 @@ module.exports = async (page, cek, out) => {
     k('pointerup', 50 + dx);
   }, sel, dx, lama);
   await sentuh(pesan(4), 0, 600); await wait(200);
-  cek('tahan pesan membuka pilihan', !(await sembunyi('#sheet')) && (await text('#sheetBox')).includes('Tarik untuk semua orang'));
-  await foto('hp-chat-pilihan');
+  cek('tahan pesan membuka pilihan', !(await sembunyi('#sheet')) && (await text('#sheetBox')).includes('Tarik untuk semua'));
+  await wait(350); await foto('hp-chat-pilihan');
+  cek('balon yang ditahan ikut terangkat', (await text('#sheetBox .wa-copy')).includes('Relay itu sakelar'));
   await klik('#sheetBox button.danger'); await wait(100);
   cek('menarik pesan perlu dua ketukan', !(await ada('chat revoke')));
   await klik('#sheetBox button.danger'); await wait(1300);
@@ -108,13 +114,16 @@ module.exports = async (page, cek, out) => {
   await foto('hp-chat-lama');
   await kembali();
 
+  await tab(4); await wait(500);
   await foto('hp-status');
-  cek('status ada di atas daftar', await page.$$eval('#stories .wa-story.fresh', l => l.length) === 1);
+  cek('tab status menggantikan daftar chat', await sembunyi('#pins') && !(await page.$('#chatList .wa-row')) && await text('#chatTitle') === 'Status');
+  cek('status baru ditandai', await page.$$eval('#stories .wa-story.fresh', l => l.length) === 1);
   await klik('#stories .wa-story'); await wait(300);
   cek('status tulisan terbuka', (await text('#viewStage')).includes('Akhirnya libur juga') && await ada('chat seen'));
   await foto('hp-status-tulisan');
   await klik('.wa-side-tap.r'); await wait(300);
   await foto('hp-status-foto');
+  cek('status memenuhi layar', await page.$eval('#viewStage', e => e.getBoundingClientRect().width === innerWidth && e.getBoundingClientRect().height === innerHeight));
   cek('foto status menunggu diketuk', !(await page.$('#viewStage > img:not(.blur)')));
   await klik('#viewStage .wa-get'); await wait(400);
   cek('foto status terunduh saat diketuk', !!(await page.$('#viewStage > img:not(.blur)')));
@@ -122,6 +131,7 @@ module.exports = async (page, cek, out) => {
   cek('status bisa dibalas', await page.evaluate(() => window.__calls.some(c => c.includes('"quoteIn":"status"'))));
   await klik('.wa-side-tap.r'); await wait(1200);
   cek('status habis kembali ke chat', await sembunyi('#viewer') && !(await sembunyi('#chatList')) && await page.$$eval('#stories .wa-story.fresh', l => l.length) === 0);
+  await tab(1); await wait(100);
   await klik('#chatList .wa-row[data-id="628222@s.whatsapp.net"]'); await wait(500);
   cek('panggilan masuk tercatat', (await text('#msgList')).includes('Panggilan suara'));
   await foto('hp-chat-pribadi');
@@ -140,10 +150,14 @@ module.exports = async (page, cek, out) => {
   cek('tanda dibaca mati dari awal', !(await page.$eval('#chatRead', e => e.checked)));
   await klik('#chatRead'); await wait(100);
   cek('tanda dibaca bisa dinyalakan', await page.evaluate(() => JSON.parse(window.Android.getConfig()).chatRead === true));
+  await klik('#chatGlass'); await wait(100);
+  cek('efek kaca bisa dimatikan', await page.$eval('#tabChat', e => e.classList.contains('solid')) && await page.$eval('#chatFilter', e => getComputedStyle(e).backdropFilter) === 'none');
+  await klik('#chatGlass'); await wait(200);
+  cek('kaca membiaskan isi di belakangnya', await page.$eval('#chatFilter', e => /url/.test(getComputedStyle(e).backdropFilter)));
   await kembali();
 
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }); await wait(300);
-  await klik('#chatList .wa-row[data-id="12036@g.us"]'); await wait(600);
+  await klik('#pins .wa-pin[data-id="12036@g.us"]'); await wait(600);
   await page.$eval(pesan(5), e => e.scrollIntoView({ block: 'center' })); await wait(200);
   cek('tablet menampilkan dua panel', !(await sembunyi('#chatList')) && !(await sembunyi('#roomBox')));
   await foto('tablet-chat');

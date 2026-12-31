@@ -184,33 +184,39 @@
 
   <section id="tabChat" class="tab wa" hidden>
     <div class="wa-side" id="chatSide">
+      <div class="wa-scroll" id="chatScroll">
+        <h2 id="chatTitle">Chat</h2>
+        <p class="wa-note" id="chatNote" hidden></p>
+        <div class="wa-pins" id="pins" role="group" aria-label="Disematkan" hidden></div>
+        <div class="wa-cards" id="stories" role="group" aria-label="Status" hidden></div>
+        <div id="chatList"></div>
+      </div>
       <header class="wa-bar">
         <button class="wa-ic" id="chatHome" aria-label="Kembali"></button>
         <span class="mid" id="chatSmall" aria-hidden="true">Chat</span>
-        <button class="wa-ic" id="chatMenu" aria-label="Pengaturan Chat"></button>
-        <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
+        <div class="wa-caps" id="chatCaps">
+          <button class="wa-ic" id="chatUnread" aria-label="Hanya yang belum dibaca" aria-pressed="false"></button>
+          <button class="wa-ic" id="chatMenu" aria-label="Pengaturan Chat"></button>
+          <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
+        </div>
       </header>
-      <div class="wa-scroll" id="chatScroll">
-        <h2 id="chatTitle">Chat</h2>
-        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari" aria-label="Cari nama atau nomor"></label>
-        <p class="wa-note" id="chatNote" hidden></p>
-        <div class="wa-stories" id="stories" role="group" aria-label="Status" hidden></div>
-        <div class="wa-chips" id="chatFilter" role="group" aria-label="Saring chat"></div>
-        <div id="chatList"></div>
+      <div class="wa-dock">
+        <div class="wa-tabs" id="chatFilter" role="group" aria-label="Bagian"></div>
+        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari nama atau nomor" aria-label="Cari nama atau nomor"></label>
       </div>
     </div>
     <div class="wa-main" id="chatRoom">
       <div class="wa-blank" id="roomBlank"><p>Pilih chat di sebelah kiri untuk membacanya.</p></div>
       <div class="wa-room" id="roomBox" hidden>
+        <div class="wa-msgs" id="msgs"><button class="wa-more" id="moreMsgs"></button><div id="msgList"></div></div>
         <header class="wa-bar">
           <button class="wa-ic" id="roomBack" aria-label="Kembali ke daftar chat"></button>
-          <button class="wa-who" id="roomHead" aria-label="Lihat foto profil"><span id="roomFace"></span><span class="wa-name"><strong id="roomName"></strong><small id="roomSub"></small></span></button>
+          <button class="wa-who" id="roomHead" aria-label="Lihat foto profil"><span id="roomFace"></span><span class="wa-name" id="roomPill"><strong id="roomName"></strong><small id="roomSub"></small></span></button>
         </header>
-        <div class="wa-msgs" id="msgs"><button class="wa-more" id="moreMsgs"></button><div id="msgList"></div></div>
-        <button class="wa-down" id="toEnd" aria-label="Ke pesan terbaru" hidden></button>
-        <div class="wa-write">
+        <button class="wa-ic wa-down" id="toEnd" aria-label="Ke pesan terbaru" hidden></button>
+        <div class="wa-write" id="roomWrite">
           <button class="wa-ic" id="attach" aria-label="Lampirkan berkas"></button>
-          <div class="wa-box">
+          <div class="wa-box" id="roomInput">
             <div class="wa-extra" id="replyBar" hidden><div><strong id="replyWho"></strong><span id="replyText"></span></div><button class="wa-ic" id="replyOff" aria-label="Batal membalas"></button></div>
             <div class="wa-extra" id="attachBar" hidden><img id="attachImg" alt="" hidden><div><strong id="attachName"></strong><span id="attachSize"></span></div><button class="wa-ic" id="attachOff" aria-label="Batal mengirim berkas"></button></div>
             <div class="wa-type"><textarea id="chatText" rows="1" placeholder="Pesan" aria-label="Tulis pesan"></textarea><button class="wa-ic wa-send" id="chatSend" aria-label="Kirim" disabled></button></div>
@@ -223,7 +229,7 @@
       <header class="wa-bar"><button class="wa-ic" id="viewBack" aria-label="Tutup"></button><span id="viewFace"></span><span class="wa-name"><strong id="viewName"></strong><small id="viewTime"></small></span><button class="wa-ic" id="viewSave" aria-label="Simpan ke HP"></button></header>
       <div class="wa-stage" id="viewStage"></div>
       <p class="wa-cap" id="viewCap"></p>
-      <div class="wa-write" id="viewReply"><div class="wa-box"><div class="wa-type"><textarea id="viewText" rows="1" placeholder="Balas status" aria-label="Balas status"></textarea><button class="wa-ic wa-send" id="viewSend" aria-label="Kirim balasan" disabled></button></div></div></div>
+      <div class="wa-write" id="viewReply"><div class="wa-box" id="viewInput"><div class="wa-type"><textarea id="viewText" rows="1" placeholder="Balas status" aria-label="Balas status"></textarea><button class="wa-ic wa-send" id="viewSend" aria-label="Kirim balasan" disabled></button></div></div></div>
     </div>
     <div class="wa-shade" id="sheet" hidden><div class="wa-sheet" id="sheetBox"></div></div>
   </section>
@@ -231,6 +237,7 @@
 </main>
 <script src="js/diag.js"></script>
 <script src="js/bridge.js"></script>
+<script src="js/glass.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/app.js"></script>
 </body>
