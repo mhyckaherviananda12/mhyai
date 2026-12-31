@@ -435,7 +435,7 @@
     } else if (k === 'berkas') {
       var d = el('button', 'wa-doc'), ext = /\.([a-z0-9]{1,5})$/i.exec(m.name || ''), t = el('span', '', m.name);
       d.appendChild(el('b', '', ext ? ext[1] : 'file'));
-      t.appendChild(el('small', '', loading[m.id] ? 'Mengunduh' : (size(m.size) + (m.file ? '  Ketuk untuk membuka' : '  Ketuk untuk mengunduh')).trim()));
+      t.appendChild(el('small', '', loading[m.id] ? 'Mengunduh' : [size(m.size), m.file ? 'ketuk untuk membuka' : 'ketuk untuk mengunduh'].filter(Boolean).join(', ')));
       d.appendChild(t);
       if (!m.file) d.appendChild(loading[m.id] ? el('i', 'wa-spin') : icon('down'));
       d.onclick = function () { if (m.file) A.openMedia(m.file, m.name, m.mime || ''); else get(m); };
@@ -820,7 +820,7 @@
   function poll() {
     if (!ready || document.hidden) return;
     var v = A.chatVersion();
-    if (v === version) return;
+    if (v === version || !v && !shown) return;
     version = v;
     loadList();
     if (!shown) return;

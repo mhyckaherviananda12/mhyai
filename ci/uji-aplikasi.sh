@@ -77,8 +77,9 @@ periksa "potongan media dilayani" "window.__r" "^206 6 bytes 4-9$"
 js "window.__r=''; Promise.all(['/media/wa.db','/media/..%2Fwa.db','/kirim/../wa.db','/media/'].map(function(u){return fetch(u).then(function(r){return r.status})})).then(function(l){window.__r=l.join(' ')}); 'ok'" >/dev/null; sleep 2
 periksa "berkas bot tidak bisa dibaca halaman" "window.__r" "^404 404 404 404$"
 js "document.querySelector('#chatText').value='halo'; document.querySelector('#chatText').oninput(); document.querySelector('#chatSend').click(); 'ok'" >/dev/null; sleep 1
-periksa "belum tertaut tidak bisa mengirim" "document.querySelector('#chatText').value + ' ' + document.querySelector('#chatNote').textContent.slice(0, 15)" "^halo Belum tersambung"
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+periksa "belum tertaut tidak bisa mengirim" "document.querySelector('#chatText').value + ' ' + document.querySelector('#chatNote').textContent.slice(0, 15)" "^halo Belum tersambun"
+ke_aplikasi
+adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 3
 periksa "tombol kembali pulang dari Chat" "String(document.querySelector('#tabChat').hidden && !document.querySelector('#tabBot').hidden)" "true"
 
 # 4. Proses dimatikan paksa, harus menyala sendiri

@@ -87,8 +87,11 @@ type msgRow struct {
 	Reacts    []reactRow `json:"reacts,omitempty"`
 }
 
-// ChatVersion berubah setiap kali isi tampilan Chat berubah.
+// ChatVersion berubah setiap kali isi tampilan Chat berubah. Nol berarti penyimpanannya belum pernah dibuat.
 func ChatVersion(dataDir string) int64 {
+	if _, err := os.Stat(filepath.Join(dataDir, "chat.db")); err != nil {
+		return 0
+	}
 	x, err := openInbox(dataDir)
 	if err != nil {
 		return 0

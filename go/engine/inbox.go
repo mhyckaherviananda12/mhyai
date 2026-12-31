@@ -550,11 +550,21 @@ func (b *bot) flag(info types.MessageInfo, cmd string) {
 	x.changed(room)
 }
 
+// lidGroup menandai grup yang anggotanya memakai alamat LID. Kutipan pesan sendiri di sana harus memakai LID juga.
+func (b *bot) lidGroup(to types.JID) bool {
+	if b.view == nil {
+		return false
+	}
+	last := ""
+	_ = b.view.db.QueryRow(`SELECT sender FROM msgs WHERE chat=? ORDER BY at DESC, n DESC LIMIT 1`, to.ToNonAD().String()).Scan(&last)
+	return strings.HasSuffix(last, "@"+types.HiddenUserServer)
+}
+
 // recordSent mencatat pesan yang dikirim dari HP ini, oleh bot atau dari tampilan Chat.
 func (b *bot) recordSent(to types.JID, id types.MessageID, m *waE2E.Message, byBot int) types.MessageInfo {
 	pn, lid := b.ownIDs()
 	me := pn.ToNonAD()
-	if to.Server == types.HiddenUserServer && lid.User != "" {
+	if lid.User != "" && (to.Server == types.HiddenUserServer || to.Server == types.GroupServer && b.lidGroup(to)) {
 		me = lid.ToNonAD()
 	}
 	info := types.MessageInfo{ID: id, Timestamp: b.now(), MessageSource: types.MessageSource{Chat: to.ToNonAD(), Sender: me, IsFromMe: true, IsGroup: to.Server == types.GroupServer}}

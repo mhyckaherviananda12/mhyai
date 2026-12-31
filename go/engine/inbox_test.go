@@ -406,6 +406,44 @@ func TestCentangLIDDanPesanSementara(t *testing.T) {
 	}
 }
 
+// Menanyakan perubahan saja tidak boleh membuat folder apa pun.
+func TestVersiChatTidakMembuatFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "engine")
+	if ChatVersion(dir) != 0 {
+		t.Fatal("belum ada isinya")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("foldernya ikut terbuat")
+	}
+	out, err := Chat(dir, "list", "{}")
+	if err != nil || !strings.Contains(out, `"chats":[]`) || ChatVersion(dir) == 0 {
+		t.Fatal(out, err)
+	}
+	if _, err := Chat(dir, "send", `{"chat":"628222@s.whatsapp.net","text":"halo"}`); err == nil || !strings.Contains(err.Error(), "belum tersambung") {
+		t.Fatal(err)
+	}
+	inboxMu.Lock()
+	inboxes[dir].db.Close()
+	delete(inboxes, dir)
+	inboxMu.Unlock()
+}
+
+// Di grup yang memakai LID, pesan dari aplikasi harus tercatat dan dikutip dengan LID juga.
+func TestGrupLID(t *testing.T) {
+	r := newChatRig(t)
+	r.come(group, types.NewJID("5550001", types.HiddenUserServer), "G1", false, text("halo semua"))
+	r.wa.sent = nil
+	if err := r.call("send", map[string]any{"chat": group.String(), "text": "!ai apa itu relay"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := contextOf(r.wa.sent[1]).GetParticipant(); got != myLID.String() {
+		t.Fatal(got)
+	}
+	if m := r.msgs(group)[1]; m.Sender != myLID.String() || m.Who != "Kamu" {
+		t.Fatalf("%+v", m)
+	}
+}
+
 func TestRiwayatDanBatasSimpanan(t *testing.T) {
 	r := newChatRig(t)
 	parse := func(j types.JID, w *webMessage) (*events.Message, error) {
