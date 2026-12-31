@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	waLog "go.mau.fi/whatsmeow/util/log"
@@ -19,6 +20,16 @@ type logBuffer struct {
 }
 
 var logs logBuffer
+
+// zone adalah zona waktu HP. Di Android, Go sendiri selalu menganggapnya UTC.
+var zone atomic.Pointer[time.Location]
+
+func clock(t time.Time) time.Time {
+	if z := zone.Load(); z != nil {
+		return t.In(z)
+	}
+	return t.Local()
+}
 
 func (l *logBuffer) open(path string, h Host) {
 	l.mu.Lock()
@@ -47,7 +58,7 @@ func (l *logBuffer) add(msg string) {
 		msg = string(r[:300])
 	}
 	l.mu.Lock()
-	l.list = append(l.list, time.Now().Format("02/01 15.04")+"  "+msg)
+	l.list = append(l.list, clock(time.Now()).Format("02/01 15.04")+"  "+msg)
 	l.trim()
 	if l.path != "" {
 		_ = os.WriteFile(l.path, []byte(strings.Join(l.list, "\n")+"\n"), 0o600)

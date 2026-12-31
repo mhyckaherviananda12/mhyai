@@ -72,6 +72,8 @@ func Start(dataDir string, tzOffsetSeconds int, host Host) error {
 	if err := os.MkdirAll(filepath.Join(dataDir, "tmp"), 0o700); err != nil {
 		return err
 	}
+	here := time.FixedZone("lokal", tzOffsetSeconds)
+	zone.Store(here)
 	logs.open(filepath.Join(dataDir, "log.txt"), host)
 	ctx, cancel := context.WithCancel(context.Background())
 	dsn := "file:" + filepath.Join(dataDir, "wa.db") + "?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=10000"
@@ -89,7 +91,7 @@ func Start(dataDir string, tzOffsetSeconds int, host Host) error {
 		return err
 	}
 	st.running = true
-	st.bot.loc = time.FixedZone("lokal", tzOffsetSeconds)
+	st.bot.loc = here
 	go st.bot.reminderLoop(ctx)
 	go watchdog(ctx)
 	if st.client.Store.ID != nil {

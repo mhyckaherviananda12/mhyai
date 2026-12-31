@@ -27,7 +27,7 @@ var (
 
 	geminiTTS = []string{"gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"}
 
-	httpClient = &http.Client{Timeout: 120 * time.Second}
+	httpClient = &http.Client{Timeout: 5 * time.Minute}
 )
 
 const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang dipakai penanya, " +
@@ -76,6 +76,8 @@ type userError string
 
 func (e userError) Error() string { return string(e) }
 
+var errSlow = userError("AI-nya kelamaan menjawab. Coba lagi, atau pecah tugasnya jadi beberapa bagian.")
+
 var errQuota = userError("Kuota gratisnya lagi habis. Coba lagi beberapa saat ya.")
 
 type apiError struct {
@@ -110,7 +112,7 @@ func explain(err error) string {
 		return a.user().Error()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "Kelamaan menunggu, coba lagi ya."
+		return errSlow.Error()
 	}
 	return "Gagal diproses, coba lagi ya."
 }
@@ -124,11 +126,17 @@ func doRequest(ctx context.Context, service, method, address string, headers map
 		req.Header.Set(k, v)
 	}
 	res, err := httpClient.Do(req)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, errSlow
+	}
 	if err != nil {
 		return nil, userError("Tidak bisa menghubungi " + service + ", cek internet HP bot.")
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 40<<20))
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, errSlow
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -143,12 +151,12 @@ type turn struct {
 	text string
 }
 
-func groqOne(ctx context.Context, m brain, system string, turns []turn) (string, error) {
+func groqOne(ctx context.Context, m brain, system string, turns []turn, most int) (string, error) {
 	msgs := []map[string]string{{"role": "system", "content": system}}
 	for _, t := range turns {
 		msgs = append(msgs, map[string]string{"role": t.role, "content": t.text})
 	}
-	body, _ := json.Marshal(map[string]any{"model": m.name, "messages": msgs, "max_completion_tokens": 2048, "reasoning_effort": m.think})
+	body, _ := json.Marshal(map[string]any{"model": m.name, "messages": msgs, "max_completion_tokens": most, "reasoning_effort": m.think})
 	data, err := doRequest(ctx, "Groq", "POST", groqBase+"/chat/completions",
 		map[string]string{"Authorization": "Bearer " + cfg().GroqKey, "Content-Type": "application/json"}, body)
 	if err != nil {
@@ -159,10 +167,14 @@ func groqOne(ctx context.Context, m brain, system string, turns []turn) (string,
 			Message struct {
 				Content string `json:"content"`
 			} `json:"message"`
+			Finish string `json:"finish_reason"`
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil || len(out.Choices) == 0 || strings.TrimSpace(out.Choices[0].Message.Content) == "" {
 		return "", userError("Jawaban AI kosong, coba tanya ulang.")
+	}
+	if out.Choices[0].Finish == "length" {
+		logs.add("Jawaban " + m.name + " terpotong karena terlalu panjang")
 	}
 	return out.Choices[0].Message.Content, nil
 }

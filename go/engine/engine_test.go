@@ -40,7 +40,10 @@ type fakeWA struct {
 	reactions []string
 }
 
-func (f *fakeWA) SendMessage(_ context.Context, _ types.JID, m *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
+func (f *fakeWA) SendMessage(ctx context.Context, _ types.JID, m *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
+	if ctx.Err() != nil {
+		return whatsmeow.SendResponse{}, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.n++
@@ -200,7 +203,7 @@ func newRig(t *testing.T) *rig {
 	h := &fakeHost{webp: tinyWebP, menu: jpg(736, 414)}
 	b := newBot(dir, h, wa)
 	b.ownIDs = func() (types.JID, types.JID) { return me, myLID }
-	b.pause, wikiWait = time.Millisecond, time.Millisecond
+	b.pause, wikiWait, busyPause = time.Millisecond, time.Millisecond, time.Millisecond
 	b.spawn = func(f func()) { f() }
 	b.goNow = func(f func()) { f() }
 	b.loc = time.FixedZone("WIB", 7*3600)

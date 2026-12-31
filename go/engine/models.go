@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -142,53 +143,170 @@ func runAI(ctx context.Context, kind job, system string, history []turn, parts [
 	}
 	var first error
 	var wake time.Time
-	for _, m := range routes[kind] {
-		if m.groq && (media || c.GroqKey == "") || !m.groq && c.GeminiKey == "" {
-			continue
+	heavy := kind == jobHard || kind == jobWrite
+	most := 2048
+	if heavy {
+		// Groq gratis menerima sekitar 8000 token semenit, termasuk pertanyaannya.
+		long := len(system) + len(words)
+		for _, t := range history {
+			long += len(t.text)
 		}
-		now := time.Now()
-		if p, yes := pauseOf(m.name, now); yes {
-			if first == nil || !isQuota(first) && isQuota(p.err) {
-				first = p.err
+		most = max(most, min(6000, 7800-long/3))
+	}
+	order, busy := routes[kind], []brain{}
+	for round := range 2 {
+		for _, m := range order {
+			if m.groq && (media || c.GroqKey == "") || !m.groq && c.GeminiKey == "" {
+				continue
 			}
-			if isQuota(p.err) && (wake.IsZero() || p.until.Before(wake)) {
-				wake = p.until
+			now := time.Now()
+			if p, yes := pauseOf(m.name, now); yes && round == 0 {
+				if crowded(p.err) {
+					busy = append(busy, m)
+				}
+				if first == nil || !isQuota(first) && isQuota(p.err) {
+					first = p.err
+				}
+				if isQuota(p.err) && (wake.IsZero() || p.until.Before(wake)) {
+					wake = p.until
+				}
+				continue
 			}
-			continue
-		}
-		var a string
-		var err error
-		if m.groq {
-			a, err = groqOne(ctx, m, system, append(append([]turn{}, history...), turn{"user", words}))
-		} else {
-			m.code = (kind == jobHard || kind == jobWrite) && reCompute.MatchString(words)
-			a, err = geminiOne(ctx, m, system, history, parts)
-		}
-		if err == nil {
-			logs.add("Dijawab " + m.name)
-			return dropCommand(words, a), nil
-		}
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-		if d := restFor(err, now); d > 0 {
-			restMu.Lock()
-			resting[m.name] = pause{now.Add(d), err}
-			restMu.Unlock()
-			logs.add(m.name + " istirahat " + d.Round(time.Second).String() + ", " + err.Error())
-			if isQuota(err) && (wake.IsZero() || now.Add(d).Before(wake)) {
-				wake = now.Add(d)
+			call := func() (string, error) {
+				limit := modelLimit
+				if heavy || media {
+					limit = heavyLimit
+				}
+				ctx, cancel := context.WithTimeout(ctx, limit)
+				defer cancel()
+				if m.groq {
+					return groqOne(ctx, m, system, append(append([]turn{}, history...), turn{"user", words}), most)
+				}
+				m.code = heavy && reCompute.MatchString(words)
+				return geminiOne(ctx, m, system, history, parts)
+			}
+			a, err := call()
+			if err != nil && heavy && crowded(err) && rest(ctx, busyPause) {
+				// Server yang ramai biasanya cuma sebentar, dan model penggantinya kurang bagus untuk tugas berat.
+				a, err = call()
+			}
+			if err == nil {
+				logs.add("Dijawab " + m.name)
+				return dropCommand(words, a), nil
+			}
+			if ctx.Err() != nil {
+				logs.add("Waktunya habis saat menunggu " + m.name)
+				return "", ctx.Err()
+			}
+			if crowded(err) && round == 0 {
+				busy = append(busy, m)
+			}
+			now = time.Now()
+			d := restFor(err, now)
+			if d > 0 {
+				restMu.Lock()
+				resting[m.name] = pause{now.Add(d), err}
+				restMu.Unlock()
+				if isQuota(err) && (wake.IsZero() || now.Add(d).Before(wake)) {
+					wake = now.Add(d)
+				}
+			}
+			logs.add(m.name + " dilewati, " + reason(err) + until(err, now.Add(d), d))
+			// Kunci yang ditolak atau jatah yang habis lebih berguna diceritakan daripada model yang tidak ada.
+			if first == nil || missing(first) || !isQuota(first) && isQuota(err) {
+				first = err
 			}
 		}
-		// Kunci yang ditolak atau jatah yang habis lebih berguna diceritakan daripada model yang tidak ada.
-		if first == nil || missing(first) || !isQuota(first) && isQuota(err) {
-			first = err
+		// Semua model gagal. Yang servernya ramai dicoba sekali lagi sesudah jeda.
+		if len(busy) == 0 || round > 0 || !rest(ctx, 3*busyPause) {
+			break
 		}
+		order = busy
 	}
 	if isQuota(first) {
 		return "", quotaError(wake)
 	}
 	return "", first
+}
+
+var (
+	modelLimit = 90 * time.Second // batas satu model untuk pertanyaan biasa
+	heavyLimit = 170 * time.Second
+	busyPause  = 3 * time.Second
+)
+
+// rest menunggu sebentar. Hasilnya false bila waktu perintahnya keburu habis.
+func rest(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
+// crowded menandai server yang sedang ramai atau galat sesaat.
+func crowded(err error) bool {
+	var e *apiError
+	return errors.As(err, &e) && (e.status == http.StatusServiceUnavailable || e.status == http.StatusInternalServerError || e.status == http.StatusBadGateway)
+}
+
+// reason menjelaskan galat dengan kalimat biasa untuk Catatan di aplikasi.
+func reason(err error) string {
+	var e *apiError
+	if errors.Is(err, errSlow) || errors.Is(err, context.DeadlineExceeded) {
+		return "terlalu lama menjawab"
+	}
+	if !errors.As(err, &e) {
+		return err.Error()
+	}
+	low := strings.ToLower(e.body)
+	switch {
+	case e.status == http.StatusTooManyRequests && strings.Contains(low, "limit: 0"):
+		return "tidak tersedia di paket gratis"
+	case e.status == http.StatusTooManyRequests && (strings.Contains(low, "perday") || strings.Contains(low, "per day")):
+		return "jatah gratis hari ini habis"
+	case e.status == http.StatusTooManyRequests:
+		return "terlalu banyak permintaan dalam semenit"
+	case crowded(err):
+		return "server " + e.service + " sedang ramai"
+	case e.status == http.StatusNotFound:
+		return "modelnya sudah tidak ada"
+	case e.status == http.StatusUnauthorized || e.status == http.StatusForbidden || strings.Contains(low, "api key not valid"):
+		return "kunci " + e.service + " ditolak"
+	case e.status == http.StatusRequestEntityTooLarge:
+		return "permintaannya terlalu panjang untuk model ini"
+	}
+	var out struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(e.body), &out) == nil && out.Error.Message != "" {
+		return fmt.Sprintf("%s menjawab %d, %s", e.service, e.status, clip(out.Error.Message, 150))
+	}
+	return e.Error()
+}
+
+// until menyebut kapan modelnya dipakai lagi.
+func until(err error, at time.Time, d time.Duration) string {
+	switch {
+	case d <= 0 || !isQuota(err):
+		return ""
+	case d < 10*time.Minute:
+		return fmt.Sprintf(", dicoba lagi %d detik lagi", int(d.Seconds()+0.5))
+	}
+	return ", dipakai lagi " + when(at)
+}
+
+// when menulis jam di HP pemilik bot, dengan keterangan besok bila perlu.
+func when(at time.Time) string {
+	at = clock(at)
+	s := "jam " + at.Format("15.04")
+	if at.YearDay() != clock(time.Now()).YearDay() {
+		s = "besok " + s
+	}
+	return s
 }
 
 func isQuota(err error) bool {
@@ -203,8 +321,7 @@ func missing(err error) bool {
 
 func quotaError(wake time.Time) error {
 	if left := time.Until(wake); left > 10*time.Minute {
-		at := wake.Local()
-		return userError(fmt.Sprintf("Jatah AI gratis hari ini lagi habis. Bisa dipakai lagi sekitar jam %s.", at.Format("15.04")))
+		return userError("Jatah AI gratis hari ini lagi habis. Bisa dipakai lagi sekitar " + when(wake) + ".")
 	}
 	return errQuota
 }

@@ -419,14 +419,31 @@ func (b *bot) say(text string) action {
 	return func(ctx context.Context, r *request) error { return b.reply(ctx, r, text) }
 }
 
+// patience adalah batas waktu satu perintah. Tugas panjang bisa dihitung lama oleh model besar, dan masih perlu
+// waktu untuk model cadangannya.
+var patience = func(cmd string) time.Duration {
+	switch cmd {
+	case "ai", "berkas", "word", "surat":
+		return 9 * time.Minute
+	}
+	return 4 * time.Minute
+}
+
+// sorry memberi tahu kegagalan dengan waktunya sendiri, karena waktu perintahnya mungkin sudah habis.
+func (b *bot) sorry(r *request, text string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return b.reply(ctx, r, text)
+}
+
 // run menjalankan satu perintah dengan batas waktu dan menangkap semua kegagalan.
 func (b *bot) run(r *request, f action) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), patience(r.cmd))
 	defer cancel()
 	defer func() {
 		if p := recover(); p != nil {
 			logs.add("Perintah " + r.cmd + " berhenti mendadak")
-			_ = b.reply(ctx, r, "Gagal diproses, coba lagi ya.")
+			_ = b.sorry(r, "Gagal diproses, coba lagi ya.")
 		}
 	}()
 	if r.cmd != "menu" && r.cmd != "bantuan" && r.cmd != "stop" && r.cmd != "lupa" {
@@ -436,8 +453,8 @@ func (b *bot) run(r *request, f action) {
 	err := f(ctx, r)
 	b.extend(r.key()) // tiga menit dihitung sejak balasan terkirim
 	if err != nil {
-		logs.add("Perintah " + r.cmd + " gagal, " + err.Error())
-		if e := b.reply(ctx, r, explain(err)); e != nil {
+		logs.add("Perintah " + r.cmd + " gagal, " + reason(err))
+		if e := b.sorry(r, explain(err)); e != nil {
 			logs.add("Balasan tidak terkirim, " + e.Error())
 		}
 	}
