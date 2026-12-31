@@ -40,10 +40,10 @@
     if (light || !able) { g.el.style.backdropFilter = ''; return; }
     var r = Math.min(parseFloat(getComputedStyle(g.el).borderTopLeftRadius) || 0, w / 2, h / 2), id = 'kaca' + (++count);
     var f = g.f = node(defs, 'filter', { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
-    node(f, 'feGaussianBlur', { 'in': 'SourceGraphic', stdDeviation: 3.2, result: 'halus' });
+    node(f, 'feGaussianBlur', { 'in': 'SourceGraphic', stdDeviation: 2.6, result: 'halus' });
     node(f, 'feImage', { href: lens(w, h, r, Math.min(20, h * .42)), x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'arah' });
     node(f, 'feDisplacementMap', { 'in': 'halus', in2: 'arah', scale: Math.min(76, h * 1.5), xChannelSelector: 'R', yChannelSelector: 'G', result: 'bias' });
-    node(f, 'feColorMatrix', { 'in': 'bias', type: 'saturate', values: 1.5 });
+    node(f, 'feColorMatrix', { 'in': 'bias', type: 'saturate', values: 1.3 });
     g.el.style.backdropFilter = 'url(#' + id + ')';
   }
 
