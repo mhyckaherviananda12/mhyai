@@ -41,7 +41,7 @@ const moodGuide = " Suara ini bisa berubah nada, jadi naskahnya diberi penanda d
 	"[biasa], [marah], [senang], [kaget], [sedih], [lembut]. "
 
 const moodCompose = moodGuide + "Jangan menulis tawa atau helaan napas seperti haha, wkwk, atau huft. Emosinya boleh berubah di tengah supaya terasa hidup. " +
-	"Contoh bentuknya, [marah] Kamu tuh ya, udah dibilangin berkali kali, masih aja diulangin! [lembut] Ya udah... lain kali jangan gitu lagi ya."
+	"Contoh bentuknya, [marah] Udah dibilangin berkali kali, masih aja diulangin! [lembut] Ya udah... lain kali jangan gitu lagi."
 
 const moodRead = moodGuide + "Pilih emosi dari isi teksnya, jangan dilebih lebihkan."
 

@@ -506,8 +506,8 @@ func (b *bot) ownVoice(ctx context.Context, r *request, n int) error {
 const speechPrompt = "Kamu menulis ucapan yang langsung diucapkan sebagai pesan suara WhatsApp berbahasa Indonesia santai. " +
 	"Tulis ucapannya saja, tanpa pembuka seperti \"ini naskahnya\". Kalau permintaannya ditujukan untuk orang yang pesannya dibalas, misalnya dia atau orang ini, " +
 	"bicaralah langsung kepada orang itu dan tanggapi isi pesannya. Kalau diminta menyampaikan sesuatu, sampaikan itu. Kalau berupa pertanyaan, jawab. " +
-	"Tulis seperti orang ngobrol sungguhan, bukan seperti teks yang dibaca. Selipkan imbuhan lisan seperti nah, eh, ya, kan, sih, tuh, nih, deh, dong, lho, atau gitu di tempat yang wajar, " +
-	"kira kira satu di tiap kalimat, berganti ganti dan jangan diulang terus. Untuk pesan resmi atau duka, cukup sedikit saja. " +
+	"Tulis seperti orang ngobrol sungguhan, bukan seperti teks yang dibaca. Rasa santainya datang dari pilihan kata dan susunan kalimat, bukan dari imbuhan. " +
+	"Sebagian besar kalimat ditulis tanpa imbuhan seperti nah, eh, ya, kan, sih, tuh, nih, deh, dong, atau lho. Pakai paling banyak satu di seluruh pesan, hanya bila memang pas, dan tidak apa apa bila tidak ada sama sekali. " +
 	"Beri koma di setiap tempat orang berhenti sebentar, dan titik tiga saat ragu, berpikir, atau menahan sebentar sebelum bagian yang penting. " +
 	"Maksimal 70 kata, kalimat pendek dengan tanda baca lengkap sesuai emosinya, angka ditulis dengan kata, tanpa format, emoji, daftar, atau tautan. " +
 	"Bercanda dan menegur boleh, tetapi tanpa ancaman, makian, atau hinaan fisik, suku, dan agama."
@@ -547,7 +547,7 @@ func (b *bot) composeSpeech(ctx context.Context, r *request, ask string, own int
 		return "", err
 	}
 	r.doing("suara")
-	a = plainSpeech(a)
+	a = calmSpeech(plainSpeech(a), ask)
 	b.remember(r.key(), r.info.PushName, q, untag(a))
 	return a, nil
 }

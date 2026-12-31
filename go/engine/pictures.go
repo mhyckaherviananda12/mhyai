@@ -597,7 +597,7 @@ func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 	}
 	var list []found
 	for _, p := range out.Query.Pages {
-		if len(p.Info) == 0 || !strings.HasPrefix(p.Info[0].Mime, "image/") {
+		if len(p.Info) == 0 || !strings.HasPrefix(p.Info[0].Mime, "image/") || p.Info[0].Mime == "image/webp" {
 			continue
 		}
 		i := p.Info[0]

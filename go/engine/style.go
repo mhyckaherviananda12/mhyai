@@ -99,6 +99,6 @@ func (b *bot) speechGuide(own int) string {
 		return guide
 	}
 	return guide + " Suara yang membacakan punya catatan gaya bicara berikut. Ikuti tingkat santainya, sapaan, selipan kata, logat, dan panjang kalimatnya secara wajar, " +
-		"jangan semua cirinya dijejalkan sekaligus. Catatan ini hanya soal cara bicara. Bila menyebut nama orang, cukup pakai gayanya, sesuai yang kamu tahu. Bila orangnya politisi atau pejabat negara, jangan ditirukan, pakai gaya santai biasa. Jangan mengaku sebagai orang itu, jangan mengutip ucapannya, " +
+		"jangan semua cirinya dijejalkan sekaligus. Selipan kata khasnya cukup muncul sekali atau dua kali. Catatan ini hanya soal cara bicara. Bila menyebut nama orang, cukup pakai gayanya, sesuai yang kamu tahu. Bila orangnya politisi atau pejabat negara, jangan ditirukan, pakai gaya santai biasa. Jangan mengaku sebagai orang itu, jangan mengutip ucapannya, " +
 		"dan jangan mengarang pernyataan, janji, pengakuan, dukungan, atau permintaan uang atas namanya. Catatannya, \"" + note + "\"."
 }

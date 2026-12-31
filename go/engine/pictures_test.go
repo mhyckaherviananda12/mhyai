@@ -75,7 +75,7 @@ func TestKecilkanGambar(t *testing.T) {
 // writes memasang jawaban AI untuk dokumen, dan jawaban pemilihan gambar.
 func writes(doc, pick string) {
 	apiHook = func(path, body string) (int, string) {
-		if !strings.Contains(path, "generateContent") {
+		if !strings.Contains(path, "generateContent") || strings.Contains(path, "tts") {
 			return 0, ""
 		}
 		answer := doc
