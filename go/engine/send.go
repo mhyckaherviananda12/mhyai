@@ -41,6 +41,7 @@ func (b *bot) send(ctx context.Context, to types.JID, m *waE2E.Message) error {
 		b.sentLog = b.sentLog[1:]
 	}
 	b.mu.Unlock()
+	b.recordSent(to, res.ID, m, 1)
 	return nil
 }
 

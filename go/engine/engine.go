@@ -134,9 +134,52 @@ func newClientLocked(ctx context.Context) error {
 		}
 		return pn
 	}
+	if x, err := openInbox(st.dir); err == nil {
+		b.view, b.line = x, lineOf(cli)
+	} else {
+		logs.add("Tampilan Chat tidak bisa dibuka, " + err.Error())
+	}
 	st.client, st.bot = cli, b
 	cli.AddEventHandler(func(evt any) { onEvent(cli, b, evt) })
 	return nil
+}
+
+// lineOf menghubungkan tampilan Chat dengan klien WhatsApp.
+func lineOf(cli *whatsmeow.Client) *line {
+	bg := context.Background()
+	return &line{
+		contact: func(j types.JID) types.ContactInfo {
+			c, _ := cli.Store.Contacts.GetContact(bg, j)
+			return c
+		},
+		contacts: func() map[types.JID]types.ContactInfo {
+			all, _ := cli.Store.Contacts.GetAllContacts(bg)
+			return all
+		},
+		settings: func(j types.JID) types.LocalChatSettings {
+			s, _ := cli.Store.ChatSettings.GetChatSettings(bg, j)
+			return s
+		},
+		groups: func() ([]*types.GroupInfo, error) {
+			ctx, cancel := context.WithTimeout(bg, time.Minute)
+			defer cancel()
+			return cli.GetJoinedGroups(ctx)
+		},
+		fetch: cli.DownloadToFile,
+		retry: func(info *types.MessageInfo, key []byte) (string, error) { return askRetry(cli, info, key) },
+		markRead: func(ids []types.MessageID, at time.Time, chat, sender types.JID) error {
+			ctx, cancel := context.WithTimeout(bg, 30*time.Second)
+			defer cancel()
+			return cli.MarkRead(ctx, ids, at, chat, sender)
+		},
+		older: func(info *types.MessageInfo, count int) error {
+			ctx, cancel := context.WithTimeout(bg, 30*time.Second)
+			defer cancel()
+			_, err := cli.SendPeerMessage(ctx, cli.BuildHistorySyncRequest(info, count))
+			return err
+		},
+		revoke: cli.BuildRevoke,
+	}
 }
 
 func connect(cli *whatsmeow.Client) {
@@ -206,6 +249,7 @@ func onEvent(cli *whatsmeow.Client, b *bot, evt any) {
 	case *events.Connected:
 		logs.add("Tersambung ke WhatsApp")
 		setConnected(true)
+		go b.learnGroups()
 	case *events.PairSuccess:
 		logs.add("Perangkat berhasil ditautkan")
 		st.mu.Lock()
@@ -233,7 +277,12 @@ func onEvent(cli *whatsmeow.Client, b *bot, evt any) {
 		logs.add("Tautan diputus dari WhatsApp, perlu ditautkan lagi")
 		go resetSession(cli)
 	case *events.Message:
+		b.record(v, true)
 		b.handle(v)
+	case *events.MediaRetry:
+		retryArrived(v)
+	default:
+		b.chatEvent(evt, cli.ParseWebMessage)
 	}
 }
 
@@ -248,6 +297,9 @@ func resetSession(old *whatsmeow.Client) {
 	}
 	if old.Store.ID != nil {
 		_ = old.Store.Delete(context.Background())
+	}
+	if st.bot != nil && st.bot.view != nil {
+		st.bot.view.wipe() // chat nomor lama tidak boleh tertinggal untuk nomor berikutnya
 	}
 	if err := newClientLocked(context.Background()); err != nil {
 		logs.add(err.Error())

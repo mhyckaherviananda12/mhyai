@@ -19,6 +19,7 @@ type config struct {
 	NoContext  bool   `json:"noContext"`  // jangan ingat obrolan sekitar
 	Reaction   string `json:"reaction"`   // reaksi loading, kosong berarti sekali saja, gerak, atau mati
 	LongAnswer string `json:"longAnswer"` // jawaban panjang, kosong berarti PDF, word, atau teks
+	ChatRead   bool   `json:"chatRead"`   // kirim tanda dibaca saat chat dibuka di aplikasi
 	DailyLimit *int   `json:"dailyLimit"` // permintaan AI tiap orang dalam sehari, 0 berarti bebas
 }
 

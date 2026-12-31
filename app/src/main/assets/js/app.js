@@ -19,8 +19,9 @@
 
   function showTab(name) {
     tab = name;
-    ['Bot', 'Link', 'Voice', 'Key', 'Set'].forEach(function (n) { $('tab' + n).hidden = n !== name; });
-    $('navBot').hidden = name === 'Bot';
+    ['Bot', 'Link', 'Voice', 'Key', 'Set', 'Chat'].forEach(function (n) { $('tab' + n).hidden = n !== name; });
+    $('navBot').hidden = name === 'Bot' || name === 'Chat';
+    window.ChatView.show(name === 'Chat');
     window.scrollTo(0, 0);
   }
 
@@ -64,6 +65,7 @@
     else setState('on', 'Online', 'Aktif di +' + s.number + '. Panggil dengan !menu.');
 
     $('power').setAttribute('aria-checked', String(enabled));
+    window.ChatView.online(!!s.connected, enabled);
     $('goLink').hidden = !enabled || !s.running || !!s.paired;
     if (s.paired && tab === 'Link') { showTab('Bot'); Native.toast('WhatsApp tertaut'); }
     showQr(s.qrState || '', s.qr || '');
@@ -491,9 +493,12 @@
   // Tombol kembali Android pulang ke beranda dulu.
   window.onAndroidBack = function () {
     if (tab === 'Bot') return false;
+    if (tab === 'Chat' && window.ChatView.back()) return true;
     showTab('Bot');
     return true;
   };
+  $('goChat').onclick = function () { showTab('Chat'); };
+  window.goHome = function () { showTab('Bot'); };
   $('samsung').onclick = function () { A.openSamsungBattery(); };
   $('save').onclick = saveConfig;
   $('modePublic').onclick = function () {

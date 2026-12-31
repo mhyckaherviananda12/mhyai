@@ -69,11 +69,16 @@ public class MainActivity extends Activity {
     private static final int REQ_MENU = 3005;
     private static final int REQ_SAMPLE = 3006;
     private static final int REQ_EXTRA = 3007;
+    private static final int REQ_ATTACH = 3008;
+    private static final int REQ_SAVE_MEDIA = 3009;
+    private static final long MAX_ATTACH = 64L * 1024 * 1024;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final ExecutorService chats = Executors.newCachedThreadPool(); // tampilan Chat, supaya unduhan tidak saling menunggu
+    private volatile String mediaToSave = "";
     private volatile String selfResult = "";
     private volatile int extraVoice;       // suara yang sedang ditambah contoh nadanya
     private volatile String extraKind = "";
@@ -121,7 +126,10 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
-                if (HOST.equals(u.getHost())) return serveAsset(u);
+                if (HOST.equals(u.getHost())) {
+                    WebResourceResponse media = ChatFiles.serve(engineFolder(), u.getPath(), request.getRequestHeaders());
+                    return media != null ? media : serveAsset(u);
+                }
                 return null;
             }
 
@@ -363,6 +371,36 @@ public class MainActivity extends Activity {
             });
             return;
         }
+        if (req == REQ_ATTACH) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData();
+            callJs("window.onAttach && window.onAttach('', null)");
+            io.execute(() -> {
+                String err = "", json = "null";
+                try {
+                    json = ChatFiles.take(this, engineFolder(), u, nameOf(u), MAX_ATTACH);
+                } catch (Exception e) {
+                    err = reason(e);
+                }
+                final String js = "window.onAttach && window.onAttach(" + JSONObject.quote(err) + "," + json + ")";
+                ui.post(() -> callJs(js));
+            });
+            return;
+        }
+        if (req == REQ_SAVE_MEDIA) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData();
+            final File from = ChatFiles.file(engineFolder(), mediaToSave);
+            io.execute(() -> {
+                boolean ok = false;
+                if (from != null) try (InputStream in = new java.io.FileInputStream(from); OutputStream os = getContentResolver().openOutputStream(u, "wt")) {
+                    if (os != null) { ChatFiles.copy(in, os, Long.MAX_VALUE); ok = true; }
+                } catch (Exception ignored) { }
+                final boolean fin = ok;
+                ui.post(() -> toast(fin ? "Tersimpan" : "Gagal menyimpan"));
+            });
+            return;
+        }
         if (req == REQ_OPEN) {
             if (res != RESULT_OK || data == null || data.getData() == null) { callJs("window.onAndroidOpen && window.onAndroidOpen(false)"); return; }
             final Uri u = data.getData();
@@ -449,7 +487,9 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         io.shutdown();
         work.shutdown();
+        chats.shutdown();
         if (web != null) web.destroy();
+        web = null;
         super.onDestroy();
     }
 
@@ -659,6 +699,59 @@ public class MainActivity extends Activity {
             ui.post(() -> callJs("window.onMenuImage && window.onMenuImage()"));
         }
 
+        /* ---------- Tampilan Chat ---------- */
+
+        /** Angka yang berubah setiap ada pesan baru. */
+        @JavascriptInterface public double chatVersion() { return Engine.chatVersion(engineDir()); }
+
+        /** Alamat media yang sudah diunduh, dan berkas yang siap dikirim. */
+        @JavascriptInterface public String mediaBase() { return "/media/"; }
+        @JavascriptInterface public String attachBase() { return "/kirim/"; }
+
+        /** Jalankan satu permintaan. Hasil lewat window.onChatCall(id, galat, isi). */
+        @JavascriptInterface public void chatCall(int id, String method, String args) {
+            chats.execute(() -> {
+                String err = "", out = "null";
+                try {
+                    out = Engine.chat(engineDir(), method, args);
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onChatCall && window.onChatCall(" + id + "," + JSONObject.quote(err) + "," + JSONObject.quote(out) + ")";
+                ui.post(() -> callJs(js));
+            });
+        }
+
+        /** Pilih foto, video, atau berkas untuk dikirim. Hasil lewat window.onAttach(galat, {file, name, mime, size}). */
+        @JavascriptInterface public void pickAttach() {
+            ui.post(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try { startActivityForResult(i, REQ_ATTACH); } catch (ActivityNotFoundException e) { MainActivity.this.toast("Pengelola berkas tidak ada"); }
+            });
+        }
+
+        /** Buka media yang sudah diunduh dengan aplikasi lain. */
+        @JavascriptInterface public void openMedia(String file, String name, String mime) {
+            ui.post(() -> {
+                Intent i = ChatFiles.view(engineFolder(), file, name, mime);
+                if (i == null || !tryStart(i)) MainActivity.this.toast("Tidak ada aplikasi untuk membukanya. Coba simpan ke HP.");
+            });
+        }
+
+        /** Simpan media yang sudah diunduh ke folder pilihan. */
+        @JavascriptInterface public void saveMedia(String file, String name, String mime) {
+            mediaToSave = file;
+            ui.post(() -> {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_SAVE_MEDIA); } catch (ActivityNotFoundException e) { MainActivity.this.toast("Pengelola berkas tidak ada"); }
+            });
+        }
+
         /* ---------- Suara tiruan ---------- */
 
         @JavascriptInterface public String voices() { return Engine.voices(engineDir()); }
@@ -761,6 +854,8 @@ public class MainActivity extends Activity {
     }
 
     // Folder yang sama dengan yang dipakai mesin bot di BotService.
+    private File engineFolder() { return new File(getFilesDir(), "engine"); }
+
     private String engineDir() { return new File(getFilesDir(), "engine").getAbsolutePath(); }
 
     private boolean tryStart(Intent i) {

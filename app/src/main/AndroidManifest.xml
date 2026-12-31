@@ -47,6 +47,13 @@
                 android:value="Menjalankan bot WhatsApp pribadi yang harus selalu tersambung" />
         </service>
 
+        <!-- Membuka media yang sudah diunduh dengan aplikasi lain. Izinnya hanya untuk satu berkas yang diketuk. -->
+        <provider
+            android:name=".ChatFiles"
+            android:authorities="app.mhyai.chatfiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".Wake"
             android:exported="false">

@@ -1,4 +1,58 @@
 // Alur pengguna di Chrome dengan jembatan Android tiruan.
+// Isi chat contoh. Semua nama dan nomornya karangan.
+const chatMock = window => {
+  const now = Math.floor(Date.now() / 1000), E1 = '12036@g.us', SARI = '628222@s.whatsapp.net', RAKA = '628333@s.whatsapp.net';
+  let version = 1, n = 0;
+  const thumb = document.createElement('canvas'); thumb.width = 32; thumb.height = 24;
+  const g = thumb.getContext('2d'); g.fillStyle = '#C96'; g.fillRect(0, 0, 32, 24); g.fillStyle = '#357'; g.fillRect(4, 10, 14, 12);
+  const kecil = thumb.toDataURL('image/jpeg').split(',')[1];
+  const m = (ago, o) => Object.assign({ n: ++n, id: 'M' + n, sender: SARI, who: 'Sari Dewi', at: now - ago * 60, kind: 'teks' }, o);
+  const kamu = { mine: true, who: 'Kamu', sender: '628111@s.whatsapp.net', state: 3 }, bot = { mine: true, byBot: true, who: 'Kamu', sender: '628111@s.whatsapp.net', state: 2 };
+  const rooms = {
+    [E1]: [
+      m(1500, { text: 'Besok kumpul jam berapa ya?' }), m(1495, { sender: RAKA, who: 'Raka Pratama', text: 'Jam 9 aja di *lab mekatronika*, bawa laporan _yang kemarin_' }),
+      m(40, { sender: RAKA, who: 'Raka Pratama', cmd: 'ai', text: '!ai apa itu relay' }),
+      m(39, Object.assign({}, bot, { quote: 'M3', quoteWho: 'Raka Pratama', quoteText: '!ai apa itu relay', text: 'Relay itu sakelar yang digerakkan listrik. Arus kecil di kumparan menarik kontak, jadi bisa menyalakan beban besar seperti motor.\n\nContohnya `relay 5V` di Arduino. Baca https://id.wikipedia.org/wiki/Relai.', reacts: [{ e: '👍', who: 'Raka Pratama' }, { e: '🙏', who: 'Sari Dewi' }] })),
+      m(30, { kind: 'foto', w: 1200, h: 900, size: 1450000, mime: 'image/jpeg', thumb: kecil, text: 'Rangkaiannya begini' }),
+      m(29, Object.assign({}, kamu, { cmd: 'stiker', text: '!s', quote: 'M5', quoteWho: 'Sari Dewi', quoteText: 'Foto, Rangkaiannya begini' })),
+      m(28, Object.assign({}, bot, { kind: 'stiker', size: 48000, mime: 'image/webp' })),
+      m(20, { kind: 'suara', secs: 14, size: 32000, mime: 'audio/ogg' }), m(18, { kind: 'berkas', name: 'Laporan Praktikum RSM 4.pdf', size: 820000, mime: 'application/pdf' }),
+      m(12, { text: '<img src=x onerror="window.__jebol=1"><b>halo</b>' }), m(11, { sender: RAKA, who: 'Raka Pratama', del: 1 }), m(10, { kind: 'sekali' }), m(9, { kind: 'lokasi', name: 'Fakultas Teknik UNY', text: 'https://maps.google.com/?q=-7.77,110.38' }),
+      m(8, { kind: 'polling', text: 'Kumpul kapan\n• Senin\n• Selasa' }), m(5, { text: 'Langkah pengerjaan. '.repeat(70) }), m(2, Object.assign({}, kamu, { text: 'Oke, aku yang bawa alatnya', edited: true }))],
+    [SARI]: [m(70, { text: 'Kak, tugasnya sudah?' }), m(65, { text: 'Jangan lupa ya' })],
+    [RAKA]: [m(9000, Object.assign({}, kamu, { text: 'Makasih bro' }))]
+  };
+  const names = { [E1]: 'Kelas Mekatronika E1', [SARI]: 'Sari Dewi', [RAKA]: 'Raka Pratama' }, unread = { [SARI]: 2 };
+  const people = [{ who: 'Sari Dewi', chat: SARI, at: now - 3000, fresh: 2, items: [
+    m(55, { kind: 'teks', text: 'Akhirnya libur juga', bg: 0xFF7A3E9D }), m(50, { kind: 'foto', w: 900, h: 1600, size: 900000, thumb: kecil, text: 'Pantai pagi ini' })] }];
+  const label = { foto: 'Foto', stiker: 'Stiker', suara: 'Pesan suara', berkas: 'Berkas' };
+  const done = (id, err, out) => setTimeout(() => window.onChatCall(id, err, JSON.stringify(out === undefined ? null : out)), 60);
+  const find = a => (a.chat === 'status' ? people[0].items : rooms[a.chat]).find(x => x.id === a.id);
+  const jawab = {
+    list: () => ({ version, status: people[0].fresh, chats: Object.keys(rooms).map(id => {
+      const l = rooms[id][rooms[id].length - 1];
+      return { id, name: names[id], group: id === E1, at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
+    }).sort((a, b) => b.at - a.at) }),
+    messages: a => a.version === version ? { same: true, version } : { version, msgs: rooms[a.chat] || [], more: false },
+    statuses: () => ({ people }), contacts: () => ({ people: Object.keys(names).map(id => ({ id, name: names[id], group: id === E1, last: '' })) }),
+    open: a => { if (unread[a.chat]) { unread[a.chat] = 0; version++; } return true; },
+    seen: a => { const x = find(a); if (x && !x.seen) { x.seen = true; people[0].fresh--; version++; } return true; },
+    send: a => { if (a.text === 'gagal') throw new Error('Pesannya gagal terkirim.'); (rooms[a.chat] = rooms[a.chat] || []).push(m(0, Object.assign({}, kamu, { state: 1, text: a.text, quote: a.quote, quoteWho: a.quote ? 'Sari Dewi' : '', quoteText: a.quote ? 'kutipan' : '' }))); version++; return { id: 'M' + n }; },
+    sendFile: a => { rooms[a.chat].push(m(0, Object.assign({}, kamu, { kind: 'berkas', name: a.name, size: 5000, text: a.text }))); version++; return {}; },
+    download: a => { const x = find(a); x.file = x.kind === 'berkas' ? 'a.pdf' : 'logo.jpg'; version++; return { file: x.file }; },
+    removeFile: a => { delete find(a).file; version++; return true; },
+    react: a => { find(a).reacts = a.emoji ? [{ e: a.emoji, who: 'Kamu' }] : []; version++; return true; },
+    revoke: a => { find(a).del = 1; version++; return true; }, older: () => true,
+    usage: () => ({ media: 3400000, files: 4, text: 220000, messages: n }), clearMedia: () => { version++; return {}; }, wipe: () => { Object.keys(rooms).forEach(k => delete rooms[k]); version++; return {}; }
+  };
+  Object.assign(window.Android, {
+    chatVersion: () => version, mediaBase: () => '', attachBase: () => '',
+    chatCall: (id, method, args) => { window.__calls.push('chat ' + method + ' ' + args); try { done(id, '', jawab[method](JSON.parse(args))); } catch (e) { done(id, e.message); } },
+    pickAttach: () => setTimeout(() => window.onAttach('', { file: 'logo.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 240000 }), 80),
+    openMedia: (f, name) => window.__calls.push('buka ' + name), saveMedia: (f, name) => window.__calls.push('simpan ' + name), openUrl: u => window.__calls.push('tautan ' + u)
+  });
+  window.__masuk = (chat, text) => { rooms[chat].push(m(0, { text })); if (chat !== E1) unread[chat] = (unread[chat] || 0) + 1; version++; };
+};
 const mock = () => {
   const s = { running: false, paired: false, connected: false, number: '', problem: '', handled: 0, logs: [], qr: '', qrState: '' };
   // Gambar kotak-kotak sebagai pengganti QR
@@ -36,6 +90,7 @@ const mock = () => {
     askBattery: () => window.__calls.push('battery'), openSamsungBattery: () => window.__calls.push('samsung'),
   };
   window.__set = o => Object.assign(s, o);
+  chatMock(window);
 };
 
 module.exports = async (page, catat, out) => {
@@ -44,6 +99,7 @@ module.exports = async (page, catat, out) => {
   const text = sel => page.$eval(sel, e => e.textContent);
   // Ditaruh di tengah layar dulu, supaya ketukan tidak mengenai bilah bawah
   const tekan = async sel => { await page.$eval(sel, e => e.scrollIntoView({ block: 'center' })); await page.click(sel); };
+  await page.evaluateOnNewDocument('window.chatMock = ' + chatMock.toString());
   await page.evaluateOnNewDocument(mock);
   await page.reload({ waitUntil: 'networkidle0' });
   for (const [label, w, h] of [['hp', 412, 915], ['tablet', 1280, 800]]) {
@@ -186,4 +242,5 @@ module.exports = async (page, catat, out) => {
   cek('tidak meluber ke samping', lebar);
   const titikDua = await page.evaluate(() => document.querySelector('#app').innerText.replace(/\d\d[.:]\d\d/g, '').includes(':'));
   cek('tidak ada titik dua di layar', !titikDua);
+  await require('./uji-chat.js')(page, cek, out);
 };

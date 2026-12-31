@@ -56,6 +56,31 @@ sleep 2; layar 10e_privat
 periksa "kembali ke mode publik" "document.querySelector('#modePublic').click(); String(JSON.parse(Android.getConfig()).private)" "false"
 js "document.querySelector('#navBot').click(); 'ok'" >/dev/null; sleep 1
 
+# 3c. Tampilan Chat di WebView sungguhan. Isinya contoh karangan, karena emulator tidak ditautkan ke WhatsApp.
+SUARA=0123456789abcdef0123456789abcdef.ogg
+FOTO=fedcba9876543210fedcba9876543210.png
+adb push ci/chat.sql /data/local/tmp/chat.sql >/dev/null
+adb shell chmod 644 /data/local/tmp/chat.sql
+adb shell "cat /data/local/tmp/chat.sql | run-as $PKG sqlite3 files/engine/chat.db" 2>&1 | head -3
+adb shell "run-as $PKG sh -c 'mkdir -p files/engine/media && cp files/selftest/suara.ogg files/engine/media/$SUARA && cp files/selftest/foto.png files/engine/media/$FOTO'"
+js "document.querySelector('#goChat').click(); 'ok'" >/dev/null; sleep 3
+periksa "daftar chat dari mesin" "document.querySelectorAll('#chatList .wa-row').length + ' ' + document.querySelector('#goChatNew').textContent" "^2 1 chat baru$"
+layar 10f_chat
+js "document.querySelector('#chatList .wa-row[data-id=\"12036@g.us\"]').click(); 'ok'" >/dev/null; sleep 3
+periksa "isi chat dari mesin" "String(document.querySelectorAll('#msgList .m').length) + document.querySelector('#msgList .m.bot .wa-by').textContent" "^5MhyAi$"
+periksa "media yang sudah diunduh tampil" "String(document.querySelector('#msgList .wa-pic img:not(.blur)').naturalWidth > 10)" "true"
+layar 10g_ruang
+js "document.querySelector('#msgList .wa-voice button').click(); 'ok'" >/dev/null; sleep 2
+periksa "pesan suara diputar" "String(+document.querySelector('#msgList .wa-voice input').value > 0 || document.querySelector('#msgList .wa-voice span').textContent)" "true|0\\.0[1-9]"
+js "window.__r=''; fetch('/media/$SUARA',{headers:{Range:'bytes=4-9'}}).then(function(r){return r.arrayBuffer().then(function(b){window.__r=r.status+' '+b.byteLength+' '+r.headers.get('Content-Range').split('/')[0]})}); 'ok'" >/dev/null; sleep 2
+periksa "potongan media dilayani" "window.__r" "^206 6 bytes 4-9$"
+js "window.__r=''; Promise.all(['/media/wa.db','/media/..%2Fwa.db','/kirim/../wa.db','/media/'].map(function(u){return fetch(u).then(function(r){return r.status})})).then(function(l){window.__r=l.join(' ')}); 'ok'" >/dev/null; sleep 2
+periksa "berkas bot tidak bisa dibaca halaman" "window.__r" "^404 404 404 404$"
+js "document.querySelector('#chatText').value='halo'; document.querySelector('#chatText').oninput(); document.querySelector('#chatSend').click(); 'ok'" >/dev/null; sleep 1
+periksa "belum tertaut tidak bisa mengirim" "document.querySelector('#chatText').value + ' ' + document.querySelector('#chatNote').textContent.slice(0, 15)" "^halo Belum tersambung"
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+periksa "tombol kembali pulang dari Chat" "String(document.querySelector('#tabChat').hidden && !document.querySelector('#tabBot').hidden)" "true"
+
 # 4. Proses dimatikan paksa, harus menyala sendiri
 LAMA=$(adb shell pidof $PKG | tr -d '\r')
 adb shell input keyevent KEYCODE_HOME

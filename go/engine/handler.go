@@ -76,6 +76,9 @@ type bot struct {
 	sent    map[types.MessageID]bool
 	sentLog []types.MessageID
 	remind  reminderStore
+
+	view *inbox // tampilan Chat di aplikasi, kosong bila tidak bisa dibuka
+	line *line
 }
 
 func newBot(dir string, host Host, wa waClient) *bot {
@@ -380,6 +383,7 @@ func (b *bot) handle(evt *events.Message) {
 	}
 	handled.Add(1)
 	logs.add("Perintah " + cmd)
+	b.flag(info, cmd)
 
 	switch cmd {
 	case "stop":
