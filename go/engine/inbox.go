@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 var inboxLater = []string{
 	`ALTER TABLE chats ADD COLUMN rank INTEGER NOT NULL DEFAULT 0`,  // urutan dari sesi WhatsApp, minus satu berarti dihapus
 	`ALTER TABLE chats ADD COLUMN anchors TEXT NOT NULL DEFAULT ''`, // pesan yang dikenal sesi, dipakai untuk meminta riwayat
+	`ALTER TABLE msgs ADD COLUMN wave BLOB`,                         // tinggi rendah pesan suara, untuk digambar
 }
 
 type inbox struct {
@@ -91,10 +92,15 @@ func openInbox(dir string) (*inbox, error) {
 		db.Close()
 		return nil, err
 	}
+	fresh := false // kolom gelombang, yang terakhir di daftar, baru saja dibuat
 	for _, q := range inboxLater {
-		_, _ = db.Exec(q)
+		_, err := db.Exec(q)
+		fresh = err == nil
 	}
 	x := &inbox{db: db, dir: dir, early: map[string]int{}, rooms: map[string]int64{}}
+	if fresh {
+		x.drawWaves()
+	}
 	x.version.Store(1)
 	_ = os.RemoveAll(filepath.Join(dir, "kirim")) // berkas yang batal dikirim
 	inboxes[dir] = x
@@ -210,12 +216,35 @@ func (b *bot) nameOf(j types.JID, push string) string {
 	return "Tanpa nama"
 }
 
+// drawWaves mengisi gelombang pesan suara yang sudah tersimpan sebelum kolomnya ada.
+func (x *inbox) drawWaves() {
+	rows, err := x.db.Query(`SELECT n, raw FROM msgs WHERE kind IN('suara','audio') AND raw IS NOT NULL`)
+	if err != nil {
+		return
+	}
+	found := map[int64][]byte{}
+	for rows.Next() {
+		var n int64
+		var raw []byte
+		m := &waE2E.Message{}
+		if rows.Scan(&n, &raw) == nil && proto.Unmarshal(raw, m) == nil {
+			if w := m.GetAudioMessage().GetWaveform(); len(w) > 0 && len(w) <= 256 {
+				found[n] = w
+			}
+		}
+	}
+	rows.Close()
+	for n, w := range found {
+		x.exec(`UPDATE msgs SET wave=? WHERE n=?`, w, n)
+	}
+}
+
 // slip adalah satu pesan yang siap disimpan.
 type slip struct {
 	kind, text, name, mime string
 	size                   uint64
 	secs, w, h, bg         uint32
-	thumb, raw             []byte
+	thumb, raw, wave       []byte
 }
 
 var kindNames = map[string]string{"foto": "Foto", "video": "Video", "gif": "GIF", "suara": "Pesan suara", "audio": "Audio", "berkas": "Berkas", "stiker": "Stiker",
@@ -282,6 +311,9 @@ func describe(m *waE2E.Message, once bool) slip {
 		v.ContextInfo = nil
 		keep(kind, &waE2E.Message{AudioMessage: v}, v.GetMimetype(), v.GetFileLength(), nil)
 		e.secs = v.GetSeconds()
+		if w := v.GetWaveform(); len(w) <= 256 {
+			e.wave = w
+		}
 	case m.DocumentMessage != nil:
 		v := proto.Clone(m.DocumentMessage).(*waE2E.DocumentMessage)
 		thumb := v.JPEGThumbnail
@@ -581,9 +613,9 @@ func (b *bot) put(room string, info types.MessageInfo, m *waE2E.Message, e slip,
 		delete(x.early, room+info.ID)
 	}
 	waited := x.exec(`DELETE FROM msgs WHERE chat=? AND id=? AND kind='tunggu' AND ?<>'tunggu'`, room, info.ID, e.kind) > 0
-	added := x.exec(`INSERT OR IGNORE INTO msgs(chat,id,sender,who,mine,bot,at,kind,text,name,mime,size,secs,w,h,bg,thumb,raw,quote,quotewho,quotetext,state,gone)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		room, info.ID, sender.String(), who, mine, byBot, at.Unix(), e.kind, e.text, e.name, e.mime, int64(e.size), e.secs, e.w, e.h, e.bg, e.thumb, e.raw,
+	added := x.exec(`INSERT OR IGNORE INTO msgs(chat,id,sender,who,mine,bot,at,kind,text,name,mime,size,secs,w,h,bg,thumb,raw,wave,quote,quotewho,quotetext,state,gone)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		room, info.ID, sender.String(), who, mine, byBot, at.Unix(), e.kind, e.text, e.name, e.mime, int64(e.size), e.secs, e.w, e.h, e.bg, e.thumb, e.raw, e.wave,
 		quote, quoteWho, quoteText, state, gone)
 	if added == 0 {
 		return

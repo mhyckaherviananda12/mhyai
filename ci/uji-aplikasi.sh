@@ -71,8 +71,9 @@ js "document.querySelector('#chatList .wa-row[data-id=\"12036@g.us\"]').click();
 periksa "isi chat dari mesin" "String(document.querySelectorAll('#msgList .m').length) + document.querySelector('#msgList .m.bot .wa-by').textContent" "^6MhyAi$"
 periksa "media yang sudah diunduh tampil" "String(document.querySelector('#msgList .wa-pic img:not(.blur)').naturalWidth > 10)" "true"
 layar 10g_ruang
+periksa "gelombang suara digambar" "String(new Set(document.querySelector('#msgList .wa-wave path').getAttribute('d').split('v').slice(1).map(parseFloat)).size > 5)" "true"
 js "document.querySelector('#msgList .wa-voice button').click(); 'ok'" >/dev/null; sleep 2
-periksa "pesan suara diputar" "String(+document.querySelector('#msgList .wa-voice input').value > 0 || document.querySelector('#msgList .wa-voice span').textContent)" "true|0\\.0[1-9]"
+periksa "pesan suara diputar" "String(+document.querySelector('#msgList .wa-wave').getAttribute('aria-valuenow') > 0 || document.querySelector('#msgList .wa-voice span').textContent)" "true|0\\.0[1-9]"
 js "window.__r=''; fetch('/media/$SUARA',{headers:{Range:'bytes=4-9'}}).then(function(r){return r.arrayBuffer().then(function(b){window.__r=r.status+' '+b.byteLength+' '+r.headers.get('Content-Range').split('/')[0]})}); 'ok'" >/dev/null; sleep 2
 periksa "potongan media dilayani" "window.__r" "^206 6 bytes 4-9$"
 js "window.__r=''; Promise.all(['/media/wa.db','/media/..%2Fwa.db','/kirim/../wa.db','/media/'].map(function(u){return fetch(u).then(function(r){return r.status})})).then(function(l){window.__r=l.join(' ')}); 'ok'" >/dev/null; sleep 2

@@ -187,16 +187,17 @@
       <header class="wa-bar">
         <button class="wa-ic" id="chatHome" aria-label="Kembali"></button>
         <h2 id="chatTitle">Chat</h2>
-        <button class="wa-ic" id="chatSearch" aria-label="Cari chat"></button>
-        <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
         <button class="wa-ic" id="chatMenu" aria-label="Menu chat"></button>
       </header>
-      <div class="wa-find" id="chatFindBox" hidden><input id="chatFind" type="text" autocomplete="off" placeholder="Cari nama atau nomor" aria-label="Cari nama atau nomor"></div>
       <p class="wa-note" id="chatNote" hidden></p>
       <div class="wa-scroll" id="chatScroll">
         <div class="wa-stories" id="stories" role="group" aria-label="Status" hidden></div>
         <div class="wa-chips" id="chatFilter" role="group" aria-label="Saring chat"></div>
         <div id="chatList"></div>
+      </div>
+      <div class="wa-dock">
+        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari nama atau nomor" aria-label="Cari nama atau nomor"></label>
+        <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
       </div>
     </div>
     <div class="wa-main" id="chatRoom">

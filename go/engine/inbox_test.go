@@ -519,6 +519,33 @@ func TestRiwayatDanBatasSimpanan(t *testing.T) {
 	}
 }
 
+// Gelombang pesan suara ikut tersimpan, dan yang tersimpan sebelum kolomnya ada diisi dari pesan aslinya.
+func TestGelombangSuara(t *testing.T) {
+	r := newChatRig(t)
+	wave := []byte{0, 40, 99, 12}
+	r.come(sari, sari, "V1", false, &waE2E.Message{AudioMessage: &waE2E.AudioMessage{PTT: proto.Bool(true), Seconds: proto.Uint32(3), Waveform: wave}})
+	want := "AChjDA=="
+	if m := r.msgs(sari); len(m) != 1 || m[0].Wave != want {
+		t.Fatalf("gelombang tidak tersimpan, %+v", m)
+	}
+	if _, err := r.view.db.Exec(`ALTER TABLE msgs DROP COLUMN wave`); err != nil {
+		t.Fatal(err)
+	}
+	r.view.db.Close()
+	inboxMu.Lock()
+	delete(inboxes, r.dir)
+	inboxMu.Unlock()
+	x, err := openInbox(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.view = x
+	t.Cleanup(func() { x.db.Close() })
+	if m := r.msgs(sari); len(m) != 1 || m[0].Wave != want {
+		t.Fatalf("gelombang lama tidak terisi, %+v", m)
+	}
+}
+
 func TestJenisPesan(t *testing.T) {
 	for _, c := range []struct {
 		m    *waE2E.Message

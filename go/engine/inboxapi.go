@@ -76,6 +76,7 @@ type msgRow struct {
 	H         int        `json:"h,omitempty"`
 	Bg        int64      `json:"bg,omitempty"`
 	Thumb     string     `json:"thumb,omitempty"`
+	Wave      string     `json:"wave,omitempty"`
 	Quote     string     `json:"quote,omitempty"`
 	QuoteWho  string     `json:"quoteWho,omitempty"`
 	QuoteText string     `json:"quoteText,omitempty"`
@@ -243,15 +244,18 @@ func roomName(id string) string {
 	return "Tanpa nama"
 }
 
-const msgColumns = `n,id,sender,who,mine,bot,cmd,at,kind,text,name,mime,size,secs,w,h,bg,thumb,quote,quotewho,quotetext,file,state,del,edited,seen`
+const msgColumns = `n,id,sender,who,mine,bot,cmd,at,kind,text,name,mime,size,secs,w,h,bg,thumb,quote,quotewho,quotetext,file,state,del,edited,seen,wave`
 
 func scanMsg(rows interface{ Scan(...any) error }) (msgRow, error) {
 	var m msgRow
-	var thumb []byte
+	var thumb, wave []byte
 	err := rows.Scan(&m.N, &m.ID, &m.Sender, &m.Who, &m.Mine, &m.ByBot, &m.Cmd, &m.At, &m.Kind, &m.Text, &m.Name, &m.Mime, &m.Size, &m.Secs, &m.W, &m.H, &m.Bg, &thumb,
-		&m.Quote, &m.QuoteWho, &m.QuoteText, &m.File, &m.State, &m.Del, &m.Edited, &m.Seen)
+		&m.Quote, &m.QuoteWho, &m.QuoteText, &m.File, &m.State, &m.Del, &m.Edited, &m.Seen, &wave)
 	if len(thumb) > 0 {
 		m.Thumb = base64.StdEncoding.EncodeToString(thumb)
+	}
+	if len(wave) > 0 {
+		m.Wave = base64.StdEncoding.EncodeToString(wave)
 	}
 	return m, err
 }

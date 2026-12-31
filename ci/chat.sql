@@ -5,7 +5,7 @@ INSERT INTO msgs(chat,id,sender,who,at,kind,text) VALUES('628222@s.whatsapp.net'
 INSERT INTO msgs(chat,id,sender,who,at,kind,text,cmd) VALUES('12036@g.us','A1','628333@s.whatsapp.net','Raka Contoh',strftime('%s','now')-500,'teks','!ai apa itu relay','ai');
 INSERT INTO msgs(chat,id,sender,who,mine,bot,at,kind,text,quote,quotewho,quotetext,state) VALUES('12036@g.us','A2','628111@s.whatsapp.net','Kamu',1,1,strftime('%s','now')-490,'teks','Relay itu *sakelar* yang digerakkan listrik.','A1','Raka Contoh','!ai apa itu relay',2);
 INSERT INTO msgs(chat,id,sender,who,at,kind,mime,size,w,h,file) VALUES('12036@g.us','A3','628222@s.whatsapp.net','Sari Contoh',strftime('%s','now')-300,'foto','image/png',200000,4,3,'fedcba9876543210fedcba9876543210.png');
-INSERT INTO msgs(chat,id,sender,who,at,kind,mime,size,secs,file) VALUES('12036@g.us','A4','628222@s.whatsapp.net','Sari Contoh',strftime('%s','now')-200,'suara','audio/ogg; codecs=opus',9000,3,'0123456789abcdef0123456789abcdef.ogg');
+INSERT INTO msgs(chat,id,sender,who,at,kind,mime,size,secs,wave,file) VALUES('12036@g.us','A4','628222@s.whatsapp.net','Sari Contoh',strftime('%s','now')-200,'suara','audio/ogg; codecs=opus',9000,3,X'0C2A5A311460482210','0123456789abcdef0123456789abcdef.ogg');
 INSERT INTO msgs(chat,id,sender,who,at,kind,name,mime,size) VALUES('12036@g.us','A5','628333@s.whatsapp.net','Raka Contoh',strftime('%s','now')-100,'berkas','Laporan.pdf','application/pdf',800000);
 INSERT OR REPLACE INTO faces(jid,file,at) VALUES('12036@g.us','00112233445566778899aabbccddeeff.jpg',strftime('%s','now'));
 INSERT INTO msgs(chat,id,sender,who,mine,at,kind,name,state) VALUES('12036@g.us','A6','628111@s.whatsapp.net','Kamu',1,strftime('%s','now')-50,'sekali','Foto',1);
