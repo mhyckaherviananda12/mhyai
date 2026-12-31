@@ -17,7 +17,7 @@ const chatMock = window => {
       m(29, Object.assign({}, kamu, { cmd: 'stiker', text: '!s', quote: 'M5', quoteWho: 'Sari Dewi', quoteText: 'Foto, Rangkaiannya begini' })),
       m(28, Object.assign({}, bot, { kind: 'stiker', size: 48000, mime: 'image/webp' })),
       m(20, { kind: 'suara', secs: 14, size: 32000, mime: 'audio/ogg' }), m(18, { kind: 'berkas', name: 'Laporan Praktikum RSM 4.pdf', size: 820000, mime: 'application/pdf' }),
-      m(12, { text: '<img src=x onerror="window.__jebol=1"><b>halo</b>' }), m(11, { sender: RAKA, who: 'Raka Pratama', del: 1 }), m(10, { kind: 'sekali' }), m(9, { kind: 'lokasi', name: 'Fakultas Teknik UNY', text: 'https://maps.google.com/?q=-7.77,110.38' }),
+      m(12, { text: '<img src=x onerror="window.__jebol=1"><b>halo</b>' }), m(11, { sender: RAKA, who: 'Raka Pratama', del: 1, text: 'Eh salah kirim, abaikan ya' }), m(10, { kind: 'sekali' }), m(9, { kind: 'lokasi', name: 'Fakultas Teknik UNY', text: 'https://maps.google.com/?q=-7.77,110.38' }),
       m(8, { kind: 'polling', text: 'Kumpul kapan\n• Senin\n• Selasa' }), m(5, { text: 'Langkah pengerjaan. '.repeat(70) }), m(2, Object.assign({}, kamu, { text: 'Oke, aku yang bawa alatnya', edited: true }))],
     [SARI]: [m(70, { text: 'Kak, tugasnya sudah?' }), m(65, { text: 'Jangan lupa ya' })],
     [RAKA]: [m(9000, Object.assign({}, kamu, { text: 'Makasih bro' }))]

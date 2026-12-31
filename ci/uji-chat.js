@@ -59,7 +59,10 @@ module.exports = async (page, cek, out) => {
   await klik('#sheetBox button.danger'); await wait(100);
   cek('menarik pesan perlu dua ketukan', !(await ada('chat revoke')));
   await klik('#sheetBox button.danger'); await wait(1300);
-  cek('pesan bot bisa ditarik', await ada('chat revoke') && (await text(pesan(4))).includes('sudah ditarik'));
+  cek('pesan bot bisa ditarik', await ada('chat revoke') && (await text(pesan(4))).includes('Sudah ditarik'));
+  cek('pesan yang dihapus tetap terbaca dengan tanda merah', (await text(pesan(11))).startsWith('Raka PratamaDihapus pengirimEh salah kirim, abaikan ya') && await page.$eval(pesan(11) + ' .wa-bub', e => getComputedStyle(e).backgroundColor) === 'rgb(90, 29, 34)');
+  await page.$eval(pesan(11), e => e.scrollIntoView({ block: 'center' })); await wait(150);
+  await foto('hp-chat-dihapus');
   await sentuh(pesan(2), 80, 30); await wait(150);
   cek('geser untuk membalas', !(await sembunyi('#replyBar')) && await text('#replyWho') === 'Balas Raka Pratama');
   await page.type('#chatText', 'siap, aku ikut'); await wait(100);

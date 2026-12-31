@@ -609,6 +609,9 @@ func (b *bot) chatRevoke(ctx context.Context, a chatArgs) error {
 	if err != nil {
 		return err
 	}
+	if s.Del > 0 {
+		return userError("Pesan ini memang sudah dihapus.")
+	}
 	if !s.Mine {
 		return userError("Cuma pesan bot atau pesanmu sendiri yang bisa ditarik.")
 	}
@@ -703,9 +706,9 @@ func (b *bot) chatDownload(ctx context.Context, room, id string) (any, error) {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if x.exec(`UPDATE msgs SET file=? WHERE chat=? AND id=? AND del=0`, name, room, id) == 0 {
-		x.drop(name) // ditarik pengirimnya saat sedang diunduh
-		return nil, userError("Pesannya baru saja dihapus pengirimnya.")
+	if x.exec(`UPDATE msgs SET file=? WHERE chat=? AND id=?`, name, room, id) == 0 {
+		x.drop(name) // keburu hilang saat sedang diunduh, misalnya status yang dihapus
+		return nil, userError("Pesannya sudah tidak ada.")
 	}
 	x.changed(room)
 	return map[string]any{"file": name}, nil

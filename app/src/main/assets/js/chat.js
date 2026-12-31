@@ -144,12 +144,13 @@
     top.appendChild(el('strong', '', c.name));
     if (c.at) top.appendChild(el('time', '', when(c.at)));
     if (c.mine && c.kind && !c.del) low.appendChild(tick(c.state));
+    if (c.del) low.appendChild(el('b', 'wa-gone', 'Dihapus'));
     var p = el('p');
     if (c.kind) {
       if (c.byBot || c.mine) p.appendChild(el('b', c.byBot ? 'is-bot' : 'is-own', authorOf(c)));
       else if (c.group) p.appendChild(el('b', '', c.who.split(' ')[0]));
       if (p.firstChild) p.appendChild(document.createTextNode('  '));
-      p.appendChild(document.createTextNode(c.del ? 'Pesan ini dihapus' : c.last));
+      p.appendChild(document.createTextNode(c.last));
     }
     low.appendChild(p);
     if (c.muted) low.appendChild(icon('mute'));
@@ -327,19 +328,20 @@
   }
 
   function bubble(m, first) {
-    var row = el('div', 'm ' + (m.mine ? 'out' : 'in') + (m.byBot ? ' bot' : '') + (first ? ' first' : ''));
+    var row = el('div', 'm ' + (m.mine ? 'out' : 'in') + (m.byBot ? ' bot' : '') + (m.del ? ' del' : '') + (first ? ' first' : ''));
     row.dataset.id = m.id;
     var b = el('div', 'wa-bub');
-    if (first && (m.mine || room.group) || m.cmd) {
+    if (first && (m.mine || room.group) || m.cmd || m.del) {
       var by = el('div', 'wa-by');
       var name = el('span', m.byBot ? 'is-bot' : m.mine ? 'is-own' : '', authorOf(m));
       if (!m.mine) name.style.color = hue(m.sender);
       by.appendChild(name);
       if (m.cmd) by.appendChild(el('span', 'wa-tag', 'Perintah ' + (COMMANDS[m.cmd] || m.cmd)));
+      if (m.del) by.appendChild(el('span', 'wa-tag gone', m.del === 2 ? 'Dihapus admin' : m.mine ? 'Sudah ditarik' : 'Dihapus pengirim'));
       b.appendChild(by);
     }
-    if (m.del) {
-      b.appendChild(el('div', 'wa-dim', m.del === 2 ? 'Pesan ini dihapus admin' : m.mine ? 'Pesan ini sudah ditarik' : 'Pesan ini dihapus pengirimnya'));
+    if (m.del && !m.text && !m.thumb && !m.size && !m.name) {
+      b.appendChild(el('div', 'wa-dim', 'Isinya tidak sempat tersimpan.'));
     } else {
       if (m.quote) b.appendChild(quoted(m));
       media(b, m);
@@ -362,7 +364,7 @@
     else if (m.mine && !m.del) meta.appendChild(tick(m.state));
     b.appendChild(meta);
     row.appendChild(b);
-    if (m.reacts && !m.del) {
+    if (m.reacts) {
       var seen = {};
       m.reacts.forEach(function (r) { seen[r.e] = 1; });
       row.appendChild(el('div', 'wa-re', Object.keys(seen).join('') + (m.reacts.length > 1 ? ' ' + m.reacts.length : '')));

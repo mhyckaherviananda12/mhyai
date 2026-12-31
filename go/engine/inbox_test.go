@@ -273,12 +273,23 @@ func TestPesanDitarikDiubahDireaksi(t *testing.T) {
 	if len(list) != 2 || list[0].Text != "sudah betul" || !list[0].Edited || len(list[0].Reacts) != 1 || list[0].Reacts[0].Who != "Sari Dewi" {
 		t.Fatalf("%+v", list)
 	}
-	if list[1].Del != 1 || list[1].Text != "" {
+	// Yang ditarik tetap terbaca di aplikasi dengan tandanya, tapi bot sudah melupakannya.
+	if list[1].Del != 1 || list[1].Text != "rahasia" {
 		t.Fatalf("%+v", list[1])
 	}
-	raw, _ := os.ReadFile(filepath.Join(r.dir, "chat.db"))
-	if strings.Contains(string(raw), "rahasia") {
-		t.Error("isi pesan yang ditarik masih tersimpan")
+	if c := r.chats()[0]; c.Del != 1 || c.Last != "rahasia" {
+		t.Fatalf("%+v", c)
+	}
+	for _, h := range r.openRoom(group.String()).Msgs {
+		if h.Text == "rahasia" {
+			t.Fatal("ingatan bot masih memuat pesan yang ditarik")
+		}
+	}
+	admin := types.NewJID("628444", types.DefaultUserServer)
+	r.come(group, sari, "E9", false, text("kena hapus admin"))
+	r.come(group, admin, "X9", false, &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_REVOKE.Enum(), Key: key("E9", false, sari)}})
+	if m := r.msgs(group)[2]; m.Del != 2 || m.Text != "kena hapus admin" {
+		t.Fatalf("%+v", m)
 	}
 
 	// Pesan bot bisa ditarik dari aplikasi, pesan orang lain tidak.
@@ -336,6 +347,11 @@ func TestStatusDanSekaliLihat(t *testing.T) {
 	}
 	if ci := r.wa.sent[len(r.wa.sent)-1].ExtendedTextMessage.ContextInfo; ci.GetRemoteJID() != "status@broadcast" || ci.GetStanzaID() != "S1" {
 		t.Fatal(ci)
+	}
+	id := "S2"
+	r.come(st, sari, "X5", false, &waE2E.Message{ProtocolMessage: &waE2E.ProtocolMessage{Type: waE2E.ProtocolMessage_REVOKE.Enum(), Key: &waCommon.MessageKey{ID: &id}}})
+	if get(); len(out.People[0].Status) != 1 {
+		t.Fatal("status yang dihapus harus hilang")
 	}
 	for _, c := range r.chats() {
 		if c.ID == statusRoom {

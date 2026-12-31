@@ -63,6 +63,9 @@
 .m.out .wa-bub { background: var(--own); }
 .m.out.first .wa-bub { border-top-left-radius: 16px; border-top-right-radius: 5px; }
 .m.bot .wa-bub { background: var(--bot); }
+.m.del .wa-bub { background: #5A1D22; }
+.wa-tag.gone { background: #FF6B6B; color: #2A0406; }
+.wa-gone { flex: none; padding: 0 7px; border-radius: 8px; background: #FF6B6B; color: #2A0406; font-size: 11px; font-weight: 700; line-height: 18px; }
 .wa-by { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
 .wa-tag { padding: 1px 8px; border-radius: 9px; background: #FFC94A; color: #221A00; font-size: 11px; font-weight: 700; line-height: 1.5; }
 .wa-body { white-space: pre-wrap; }

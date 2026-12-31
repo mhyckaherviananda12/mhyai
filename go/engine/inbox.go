@@ -483,23 +483,20 @@ func short(e slip, most int) string {
 	return clip(s, most)
 }
 
+// revoked menandai pesan yang ditarik. Isinya tetap tampil di aplikasi dengan tanda merah, sedangkan ingatan bot
+// sudah melupakannya lewat unhear. Status yang dihapus benar benar hilang.
 func (x *inbox) revoked(room, id, by string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	del := 1
-	if by != "" {
-		del = 2
-	}
-	file := ""
-	_ = x.db.QueryRow(`SELECT file FROM msgs WHERE chat=? AND id=?`, room, id).Scan(&file)
-	x.drop(file)
 	if room == statusRoom {
-		x.exec(`DELETE FROM msgs WHERE chat=? AND id=?`, room, id)
+		x.remove(`chat=? AND id=?`, room, id)
 	} else {
-		x.exec(`UPDATE msgs SET del=?, text='', name='', thumb=NULL, raw=NULL, file='', quotetext='', quotewho='', quote='' WHERE chat=? AND id=?`, del, room, id)
+		del := 1
+		if by != "" {
+			del = 2
+		}
+		x.exec(`UPDATE msgs SET del=? WHERE chat=? AND id=? AND del=0`, del, room, id)
 	}
-	x.exec(`UPDATE msgs SET quotetext='Pesan dihapus' WHERE chat=? AND quote=?`, room, id)
-	x.exec(`DELETE FROM reacts WHERE chat=? AND id=?`, room, id)
 	x.changed(room)
 }
 
