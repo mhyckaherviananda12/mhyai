@@ -1061,6 +1061,8 @@
 
   put('chatHome', 'back'); $('chatSeek').insertBefore(icon('find'), $('chatFind')); put('chatNew', 'plus'); put('roomMenu', 'more'); put('chatUnread', 'sift'); put('roomBack', 'back'); put('replyOff', 'close'); put('attachOff', 'close');
   put('attach', 'plus'); put('chatSend', 'send'); put('toEnd', 'low'); put('viewBack', 'back'); put('viewSave', 'save'); put('viewSend', 'send');
+  // Huruf dimuat sejak awal, supaya tulisan tidak kosong sekejap saat Chat pertama dibuka.
+  if (document.fonts) document.fonts.load('16px Inter').catch(function () {});
   makeTabs(); drawTabs();
   ['chatHome', 'chatUnread', 'chatFilter', 'roomBack', 'roomHead', 'roomMenu', 'attach', 'roomInput', 'toEnd', 'viewBack', 'viewSave', 'viewInput'].forEach(function (id) { window.Glass.add($(id)); });
   try { if (localStorage.getItem('chatKaca') === '0') glass(false); } catch (e) { /* memakai bawaan */ }

@@ -1,5 +1,5 @@
 /* Tampilan Chat dengan kaca bening di atas latar gelap. Hijau berarti kamu, biru berarti bot, abu berarti orang lain, merah berarti dihapus. */
-@font-face { font-family: Inter; src: url(../font/inter.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Inter; src: url(../font/inter.woff2) format('woff2'); font-weight: 100 900; font-display: fallback; }
 .wa {
   --acc: #21C063; --own: #134D37; --bot: #17394F; --in: #222524; --gone: #5B1F22; --tint: rgba(82, 84, 84, .38); --card: #1C1E1D; --line: #232525; --dim: #9A9C9C; --base: #0B0B0B; --ink: #04130A; --blue: var(--acc);
   position: fixed; inset: 0; z-index: 4; display: flex; overflow: hidden; background: var(--base); font-family: Inter, system-ui, sans-serif; font-size: 16px; letter-spacing: -.012em;
