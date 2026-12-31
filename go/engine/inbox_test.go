@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -481,7 +482,7 @@ func TestRiwayatDanBatasSimpanan(t *testing.T) {
 	if len(list) != 50 || list[49].Text != "lama aa" {
 		t.Fatal(len(list))
 	}
-	if err := r.call("older", map[string]any{"chat": sari.String()}, nil); err != nil || r.older == nil || r.older.ID != "ch" {
+	if err := r.call("older", map[string]any{"chat": sari.String()}, nil); err != nil || r.older == nil || r.older.ID != "dv" {
 		t.Fatal(err, r.older)
 	}
 	old := &waHistorySync.Conversation{ID: proto.String(sari.String()), Messages: []*waHistorySync.HistorySyncMsg{web("zz", r.now().Add(-5*time.Hour))}}
@@ -491,7 +492,7 @@ func TestRiwayatDanBatasSimpanan(t *testing.T) {
 		More bool
 	}
 	_ = r.call("messages", map[string]any{"chat": sari.String(), "limit": 500}, &out)
-	if len(out.Msgs) != 61 || out.Msgs[0].ID != "zz" || out.More || r.chats()[0].Unread != 3 {
+	if len(out.Msgs) != 101 || out.Msgs[0].ID != "zz" || out.More || r.chats()[0].Unread != 3 {
 		t.Fatal(len(out.Msgs), out.More)
 	}
 	// Obrolan yang tidak berubah tidak dikirim ulang ke halaman.
@@ -542,5 +543,97 @@ func TestJenisPesan(t *testing.T) {
 		if got := extFor("application/x-lain", in); got != want {
 			t.Errorf("%q menjadi %q", in, got)
 		}
+	}
+}
+
+// Grup dan chat yang ada sebelum fitur ini dipasang ikut tampil, dan pesan lamanya diminta sendiri.
+func TestChatLamaIkutTampil(t *testing.T) {
+	r := newChatRig(t)
+	fillGap, fillWait = time.Millisecond, time.Millisecond
+	budi, lama := types.NewJID("628555", types.DefaultUserServer), types.NewJID("12099", types.GroupServer)
+	db, err := sql.Open("sqlite3", "file:"+filepath.Join(r.dir, "wa.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE whatsmeow_message_secrets(our_jid TEXT, chat_jid TEXT, sender_jid TEXT, message_id TEXT, key bytea NOT NULL, PRIMARY KEY(our_jid,chat_jid,sender_jid,message_id))`); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range [][3]string{{sari.String(), sari.String(), "S1"}, {group.String(), sari.String(), "K1"}, {group.String(), budi.String(), "K2"}, {sari.String(), me.String(), "S2"},
+		{"status@broadcast", sari.String(), "Z1"}, {group.String(), me.String(), "K3"}, {budi.String(), budi.String(), "B1"}} {
+		if _, err := db.Exec(`INSERT INTO whatsmeow_message_secrets VALUES('a',?,?,?,x'00')`, s[0], s[1], s[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var asked []string
+	r.line.known = func() []knownChat { return sessionChats(r.dir, me, myLID) }
+	r.line.senderOf = func(chat, id string) string { return sessionSender(r.dir, chat, id) }
+	r.line.groups = func() ([]*types.GroupInfo, error) {
+		return []*types.GroupInfo{{JID: group, GroupName: types.GroupName{Name: "Kelas E1"}}, {JID: lama, GroupName: types.GroupName{Name: "Alumni"}}}, nil
+	}
+	r.line.older = func(i *types.MessageInfo, _ int) error {
+		asked = append(asked, i.Chat.User+" "+i.ID+map[bool]string{true: " aku", false: ""}[i.IsFromMe])
+		r.answered.Add(1)
+		return nil
+	}
+	// Ingatan bot tentang grup itu dari beberapa hari terakhir.
+	now := r.now().Unix()
+	r.roomMu.Lock()
+	o := r.openRoom(group.String())
+	o.Used = now
+	o.Msgs = []heard{{ID: "K1", Who: "Sari", At: now - 60, Text: "besok bawa laptop"}, {ID: "K3", Who: "Mhy (pemilik akun bot)", At: now - 50, Text: "siap"}}
+	r.saveRoom(group.String(), o)
+	r.rooms = map[string]*room{}
+	r.roomMu.Unlock()
+
+	r.prime()
+	var names []string
+	for _, c := range r.chats() {
+		names = append(names, c.Name)
+	}
+	if got := strings.Join(names, ", "); got != "Kelas E1, +628555, Alumni, Sari Dewi" {
+		t.Fatal(got)
+	}
+	list := r.msgs(group)
+	if len(list) != 2 || list[0].Text != "besok bawa laptop" || list[0].Who != "Sari Dewi" || list[0].Mine || !list[1].Mine || list[1].Who != "Kamu" {
+		t.Fatalf("%+v", list)
+	}
+	// Yang sudah ada isinya dimulai dari pesan tertuanya, yang lain dari pesan yang dikenal sesi.
+	if got := strings.Join(asked, ", "); got != "12036 K1, 628555 B1, 628222 S2 aku, 628222 S1" {
+		t.Fatal(got)
+	}
+	n := len(asked)
+	r.groupsAt = time.Time{}
+	r.prime()
+	if len(asked) != n {
+		t.Fatal("permintaan awalnya cukup sekali", asked)
+	}
+	if err := r.call("older", map[string]any{"chat": lama.String()}, nil); err == nil || !strings.Contains(err.Error(), "Belum ada pesan yang dikenal") {
+		t.Fatal(err)
+	}
+	// Chat yang dihapus di WhatsApp tidak muncul lagi.
+	r.chatEvent(&events.DeleteChat{JID: lama}, nil)
+	for _, c := range r.chats() {
+		if c.Name == "Alumni" {
+			t.Fatal("chat yang dihapus masih tampil")
+		}
+	}
+}
+
+// Kalau HP utama diam, permintaannya berhenti dan dicoba lagi lain kali.
+func TestHPUtamaTidakMenjawab(t *testing.T) {
+	r := newChatRig(t)
+	fillGap, fillWait = time.Millisecond, time.Millisecond
+	asked := 0
+	r.line.older = func(*types.MessageInfo, int) error { asked++; return nil }
+	for i := range 9 {
+		j := types.NewJID("62877"+string(rune('0'+i)), types.DefaultUserServer)
+		r.come(j, j, "P"+string(rune('0'+i)), false, text("halo"))
+	}
+	for range 5 {
+		r.fill()
+	}
+	if asked != 3*fillTries || r.view.meta("filled") != "xxx" {
+		t.Fatal(asked, r.view.meta("filled"))
 	}
 }

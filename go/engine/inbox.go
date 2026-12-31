@@ -23,7 +23,7 @@ import (
 const (
 	statusRoom   = "status"
 	inboxPerChat = 1000 // pesan yang disimpan tiap obrolan
-	inboxHistory = 60   // pesan lama tiap obrolan saat baru ditautkan
+	inboxHistory = 100  // pesan lama tiap obrolan saat baru ditautkan
 	inboxTotal   = 60000
 	statusTTL    = 24 * time.Hour
 	thumbMost    = 30 << 10
@@ -45,7 +45,14 @@ CREATE TABLE IF NOT EXISTS msgs(
 	UNIQUE(chat, id));
 CREATE INDEX IF NOT EXISTS msgs_at ON msgs(chat, at, n);
 CREATE TABLE IF NOT EXISTS reacts(chat TEXT NOT NULL, id TEXT NOT NULL, sender TEXT NOT NULL, who TEXT NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY(chat, id, sender));
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `
+
+// Kolom yang menyusul sesudah versi pertama. Kalau sudah ada, perintahnya gagal dan diabaikan.
+var inboxLater = []string{
+	`ALTER TABLE chats ADD COLUMN rank INTEGER NOT NULL DEFAULT 0`,  // urutan dari sesi WhatsApp, minus satu berarti dihapus
+	`ALTER TABLE chats ADD COLUMN anchors TEXT NOT NULL DEFAULT ''`, // pesan yang dikenal sesi, dipakai untuk meminta riwayat
+}
 
 type inbox struct {
 	mu      sync.Mutex // satu penulis pada satu waktu
@@ -81,6 +88,9 @@ func openInbox(dir string) (*inbox, error) {
 	if _, err := db.Exec(inboxSchema); err != nil {
 		db.Close()
 		return nil, err
+	}
+	for _, q := range inboxLater {
+		_, _ = db.Exec(q)
 	}
 	x := &inbox{db: db, dir: dir, early: map[string]int{}, rooms: map[string]int64{}}
 	x.version.Store(1)
@@ -118,6 +128,8 @@ type line struct {
 	contacts func() map[types.JID]types.ContactInfo
 	settings func(types.JID) types.LocalChatSettings
 	groups   func() ([]*types.GroupInfo, error)
+	known    func() []knownChat
+	senderOf func(chat, id string) string
 	fetch    fetcher
 	retry    func(*types.MessageInfo, []byte) (string, error)
 	markRead func(ids []types.MessageID, at time.Time, chat, sender types.JID) error
@@ -444,11 +456,7 @@ func (b *bot) put(room string, info types.MessageInfo, m *waE2E.Message, e slip,
 	if added == 0 {
 		return
 	}
-	if x.exec(`INSERT OR IGNORE INTO chats(jid) VALUES(?)`, room) > 0 && b.line != nil && b.line.settings != nil {
-		if s := b.line.settings(info.Chat); s.Found {
-			x.exec(`UPDATE chats SET pinned=?, archived=?, muted=? WHERE jid=?`, flagInt(s.Pinned), flagInt(s.Archived), s.MutedUntil.Unix(), room)
-		}
-	}
+	b.ensure(room, info.Chat)
 	x.exec(`UPDATE chats SET at=MAX(at,?), raw=?, name=CASE WHEN ?='' THEN name ELSE ? END WHERE jid=?`, at.Unix(), info.Chat.ToNonAD().String(), name, name, room)
 	if live {
 		x.exec(`UPDATE chats SET expiry=?, unread=CASE WHEN ?=1 AND ?=0 THEN 0 WHEN ?=1 THEN unread ELSE unread+1 END WHERE jid=?`,
@@ -458,6 +466,17 @@ func (b *bot) put(room string, info types.MessageInfo, m *waE2E.Message, e slip,
 		x.tidy(b.now())
 	}
 	x.changed(room)
+}
+
+// ensure membuat baris obrolannya bila belum ada, lengkap dengan sematan dan arsipnya. Dipanggil dengan mu terkunci.
+func (b *bot) ensure(room string, chat types.JID) {
+	x := b.view
+	if x.exec(`INSERT OR IGNORE INTO chats(jid,raw) VALUES(?,?)`, room, chat.ToNonAD().String()) == 0 || b.line == nil || b.line.settings == nil {
+		return
+	}
+	if s := b.line.settings(chat); s.Found {
+		x.exec(`UPDATE chats SET pinned=?, archived=?, muted=? WHERE jid=?`, flagInt(s.Pinned), flagInt(s.Archived), s.MutedUntil.Unix(), room)
+	}
 }
 
 func flagInt(v bool) int {

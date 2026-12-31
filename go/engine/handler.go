@@ -79,6 +79,10 @@ type bot struct {
 
 	view *inbox // tampilan Chat di aplikasi, kosong bila tidak bisa dibuka
 	line *line
+
+	answered atomic.Int32 // jawaban HP utama atas permintaan pesan lama
+	filling  atomic.Bool
+	groupsAt time.Time // terakhir kali daftar grup diambil
 }
 
 func newBot(dir string, host Host, wa waClient) *bot {

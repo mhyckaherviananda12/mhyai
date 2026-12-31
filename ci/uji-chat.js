@@ -16,7 +16,7 @@ module.exports = async (page, cek, out) => {
   cek('beranda menunjukkan chat baru', await text('#goChatNew') === '1 chat baru');
   await foto('hp-beranda-chat');
   await klik('#goChat'); await wait(500);
-  cek('daftar chat tampil', await page.$$eval('#chatList .wa-row', l => l.length) === 3 && await sembunyi('#navBot'));
+  cek('daftar chat tampil', await page.$$eval('#chatList .wa-row', l => l.length) === 4 && await sembunyi('#navBot'));
   await foto('hp-chat-daftar');
   await klik('#chatFilter button:nth-child(3)'); await wait(100);
   cek('saringan chat yang memakai bot', await page.$$eval('#chatList .wa-row', l => l.length) === 1);
@@ -84,6 +84,14 @@ module.exports = async (page, cek, out) => {
   cek('pesan baru langsung tampil', (await page.$eval('#msgList .m:last-child', e => e.textContent)).includes('pesan baru masuk'));
   cek('kembali ke daftar', await kembali() && await sembunyi('#roomBox') && !(await sembunyi('#chatList')));
 
+  cek('grup tanpa pesan baru tetap terdaftar', (await text('#chatList')).includes('Belum ada pesan baruAlumni SMAKetuk untuk memuat pesan lama'));
+  await klik('#chatList .wa-row[data-id="12099@g.us"]'); await wait(250);
+  cek('pesan lama diminta sendiri saat dibuka', (await text('#moreMsgs')).startsWith('Mengambil pesan lama') && await ada('chat older {"chat":"12099@g.us"}'));
+  await wait(1700);
+  cek('pesan lama masuk', (await text('#msgList')).includes('Reuni bulan depan ya') && (await text('#moreMsgs')).startsWith('Ambil pesan lama'));
+  await foto('hp-chat-lama');
+  await kembali();
+
   await klik('#viewStatus'); await wait(500);
   await foto('hp-status');
   await klik('#statusList .wa-row'); await wait(300);
@@ -100,7 +108,7 @@ module.exports = async (page, cek, out) => {
   cek('kembali dari status ke chat', !(await sembunyi('#chatList')));
 
   await klik('#chatNew'); await wait(400);
-  cek('kontak untuk chat baru', await text('#chatTitle') === 'Chat baru' && await page.$$eval('#chatList .wa-row', l => l.length) === 3);
+  cek('kontak untuk chat baru', await text('#chatTitle') === 'Chat baru' && await page.$$eval('#chatList .wa-row', l => l.length) === 4);
   await kembali(); await wait(100);
   await klik('#chatMenu'); await wait(300);
   await foto('hp-chat-menu');

@@ -19,7 +19,7 @@
   var shown = false, isOnline = false, isEnabled = false, ready = !!(A && A.chatCall);
   var version = -1, listBusy = false, chats = [], people = [], statuses = [], fresh = 0;
   var tab = 'chats', filter = 'all', picking = false;
-  var room = null, roomVersion = 0, limit = 50, hasMore = false, msgs = [], nodes = {}, open = {}, pending = [], asking = 0;
+  var room = null, roomVersion = 0, limit = 50, hasMore = false, msgs = [], nodes = {}, open = {}, pending = [], asking = 0, asked = {};
   var replying = null, attached = null, loading = {}, view = null, drafts = {};
 
   function el(tag, cls, text) {
@@ -151,7 +151,7 @@
       else if (c.group) p.appendChild(el('b', '', c.who.split(' ')[0]));
       if (p.firstChild) p.appendChild(document.createTextNode('  '));
       p.appendChild(document.createTextNode(c.last));
-    }
+    } else if (!picking) p.textContent = 'Ketuk untuk memuat pesan lama';
     low.appendChild(p);
     if (c.muted) low.appendChild(icon('mute'));
     if (c.pinned) low.appendChild(icon('pin'));
@@ -196,7 +196,11 @@
         return matches(c, q) && (filter === 'all' || filter === 'unread' && c.unread || filter === 'bot' && c.bot || filter === 'group' && c.group);
       });
       var main = list.filter(function (c) { return !c.archived; }), old = list.filter(function (c) { return c.archived; });
-      main.forEach(function (c) { out.appendChild(chatRow(c)); });
+      var quiet = false;
+      main.forEach(function (c) {
+        if (!c.at && !c.pinned && !quiet) { quiet = true; out.appendChild(el('h4', '', 'Belum ada pesan baru')); }
+        out.appendChild(chatRow(c));
+      });
       if (old.length) out.appendChild(el('h4', '', 'Diarsipkan'));
       old.forEach(function (c) { out.appendChild(chatRow(c)); });
       if (!list.length) {
@@ -286,13 +290,32 @@
     call('messages', { chat: id, limit: limit, version: jump || keep ? 0 : roomVersion }).then(function (r) {
       if (!room || room.id !== id || r.same) return;
       var box = $('msgs'), end = jump || atEnd(), tall = box.scrollHeight, top = box.scrollTop, last = msgs.length ? msgs[msgs.length - 1].id : '';
-      if (asking && r.msgs.length && msgs.length && r.msgs[0].at < msgs[0].at) asking = 0;
+      if (asking && r.msgs.length && (!msgs.length || r.msgs[0].at < msgs[0].at)) asking = 0;
       roomVersion = r.version; msgs = r.msgs; hasMore = r.more;
       drawRoom();
       if (end) toEnd();
       else if (keep) box.scrollTop = top + box.scrollHeight - tall;
       else if (msgs.length && msgs[msgs.length - 1].id !== last) $('toEnd').hidden = false;
+      // Chat yang isinya masih sedikit langsung dimintakan pesan lamanya, sekali saja.
+      if (msgs.length < 20 && !hasMore && isOnline && !asked[id]) older(true);
     }, fail);
+  }
+
+  // Pesan lama datang belakangan dari HP utama. auto berarti diminta sendiri saat chatnya dibuka.
+  function older(auto) {
+    var id = room.id, mark = asking = Date.now();
+    asked[id] = 1;
+    limit += 50;
+    drawRoom();
+    function stop(text) {
+      if (asking !== mark || !room || room.id !== id) return;
+      asking = 0;
+      drawRoom();
+      if (text) toast(text);
+    }
+    call('older', { chat: id }).then(function () {
+      setTimeout(function () { stop('HP utama belum mengirim pesan lama. Buka WhatsApp di HP itu, lalu coba lagi.'); }, 25000);
+    }, function (e) { stop(auto ? '' : e.message); });
   }
 
   function drawRoom() {
@@ -323,8 +346,7 @@
     var more = $('moreMsgs');
     more.hidden = false;
     more.disabled = asking > 0;
-    more.textContent = !msgs.length ? 'Belum ada pesan di sini' : hasMore ? 'Tampilkan pesan sebelumnya' : asking ? 'Menunggu HP utama' : 'Ambil pesan lama dari HP utama';
-    if (!msgs.length) more.disabled = true;
+    more.textContent = hasMore ? 'Tampilkan pesan sebelumnya' : asking ? 'Mengambil pesan lama dari HP utama' : 'Ambil pesan lama dari HP utama';
   }
 
   function bubble(m, first) {
@@ -789,6 +811,7 @@
           if (room) leave();
           call('wipe').then(function () { toast('Sudah dikosongkan'); }, fail);
         });
+        box.appendChild(el('p', '', 'Mau semua riwayat sekaligus? Putuskan tautan di Pengaturan lalu tautkan lagi. WhatsApp akan mengirim daftar chat beserta pesan beberapa bulan terakhir. Suara, kunci, dan pengaturanmu tidak hilang.'));
         box.appendChild(el('p', '', 'Yang dikosongkan cuma salinan di MhyAi. WhatsApp di HP-mu tidak berubah.'));
       });
     }, fail);
@@ -845,19 +868,7 @@
   $('toEnd').onclick = toEnd;
   $('msgs').onscroll = function () { if (atEnd()) $('toEnd').hidden = true; };
   $('moreMsgs').onclick = function () {
-    if (hasMore) { limit += 50; loadRoom(false, true); return; }
-    asking = Date.now();
-    var mark = asking;
-    limit += 50;
-    drawRoom();
-    call('older', { chat: room.id }).then(function () {
-      setTimeout(function () {
-        if (asking !== mark) return;
-        asking = 0;
-        if (room) drawRoom();
-        toast('Tidak ada kiriman pesan lama. Pastikan WhatsApp di HP utama online.');
-      }, 25000);
-    }, function (e) { asking = 0; drawRoom(); fail(e); });
+    if (hasMore) { limit += 50; loadRoom(false, true); } else older(false);
   };
   $('replyOff').onclick = function () { quote(null); };
   $('attachOff').onclick = function () { attach(null); };

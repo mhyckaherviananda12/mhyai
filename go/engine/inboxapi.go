@@ -200,7 +200,8 @@ func (x *inbox) list() (any, error) {
 	rows, err := x.db.Query(`SELECT c.jid,c.name,c.at,c.unread,c.pinned,c.archived,c.muted,c.bot,
 		IFNULL(m.kind,''),IFNULL(SUBSTR(m.text,1,200),''),IFNULL(m.name,''),IFNULL(m.who,''),IFNULL(m.mine,0),IFNULL(m.bot,0),IFNULL(m.state,0),IFNULL(m.del,0)
 		FROM chats c LEFT JOIN msgs m ON m.n=(SELECT n FROM msgs WHERE chat=c.jid ORDER BY at DESC, n DESC LIMIT 1)
-		WHERE c.at>0 AND c.jid<>? ORDER BY c.pinned DESC, c.at DESC LIMIT 500`, statusRoom)
+		WHERE c.jid<>? AND (c.at>0 OR c.name<>'' AND c.rank>=0 AND (c.rank>0 OR c.jid LIKE '%@g.us'))
+		ORDER BY c.pinned DESC, c.at DESC, c.name COLLATE NOCASE LIMIT 800`, statusRoom)
 	if err != nil {
 		return nil, err
 	}
@@ -630,20 +631,30 @@ func (b *bot) chatRevoke(ctx context.Context, a chatArgs) error {
 // chatOlder meminta pesan yang lebih lama ke HP utama. Jawabannya datang belakangan.
 func (b *bot) chatOlder(room string) error {
 	x := b.view
-	var id string
-	var mine bool
-	var at int64
-	if x.db.QueryRow(`SELECT id,mine,at FROM msgs WHERE chat=? ORDER BY at, n LIMIT 1`, room).Scan(&id, &mine, &at) != nil {
-		return userError("Belum ada pesan di sini, jadi pesan lamanya belum bisa diminta.")
-	}
 	to, err := x.address(room)
 	if err != nil {
 		return err
 	}
-	info := &types.MessageInfo{ID: id, Timestamp: time.Unix(at, 0), MessageSource: types.MessageSource{Chat: to, IsFromMe: mine}}
-	if err := b.line.older(info, 50); err != nil {
-		logs.add("Pesan lama gagal diminta, " + err.Error())
-		return userError("Pesan lama gagal diminta. Coba lagi sebentar.")
+	var a anchor
+	var at int64
+	from := []anchor{}
+	if x.db.QueryRow(`SELECT id,mine,at FROM msgs WHERE chat=? ORDER BY at, n LIMIT 1`, room).Scan(&a.ID, &a.Mine, &at) == nil {
+		from = append(from, a)
+	} else {
+		var saved string
+		_ = x.db.QueryRow(`SELECT anchors FROM chats WHERE jid=?`, room).Scan(&saved)
+		_ = json.Unmarshal([]byte(saved), &from)
+		at = b.now().Unix()
+	}
+	if len(from) == 0 {
+		return userError("Belum ada pesan yang dikenal dari chat ini, jadi pesan lamanya belum bisa diminta.")
+	}
+	for _, a := range from {
+		info := &types.MessageInfo{ID: a.ID, Timestamp: time.Unix(at, 0), MessageSource: types.MessageSource{Chat: to, IsFromMe: a.Mine}}
+		if err := b.line.older(info, 50); err != nil {
+			logs.add("Pesan lama gagal diminta, " + err.Error())
+			return userError("Pesan lama gagal diminta. Coba lagi sebentar.")
+		}
 	}
 	return nil
 }
@@ -863,6 +874,9 @@ func (b *bot) learnGroups() {
 		return
 	}
 	for _, g := range list {
+		b.view.mu.Lock()
+		b.ensure(g.JID.ToNonAD().String(), g.JID)
+		b.view.mu.Unlock()
 		b.view.rename(g.JID, g.Name)
 	}
 }
@@ -936,7 +950,7 @@ func (b *bot) chatEvent(evt any, parse func(types.JID, *webMessage) (*events.Mes
 		x.remove(`chat=?`, room)
 		x.exec(`UPDATE chats SET unread=0 WHERE jid=?`, room)
 		if _, ok := v.(*events.DeleteChat); ok {
-			x.exec(`UPDATE chats SET at=0 WHERE jid=?`, room)
+			x.exec(`UPDATE chats SET at=0, rank=-1 WHERE jid=?`, room)
 		}
 		x.changed(room)
 		x.mu.Unlock()
@@ -949,18 +963,29 @@ func (b *bot) chatEvent(evt any, parse func(types.JID, *webMessage) (*events.Mes
 func (b *bot) history(v *events.HistorySync, parse func(types.JID, *webMessage) (*events.Message, error)) {
 	x := b.view
 	asked := v.Data.GetSyncType() == historyOnDemand
+	if asked {
+		b.answered.Add(1)
+	}
 	total := 0
 	for _, c := range v.Data.GetConversations() {
 		j, err := types.ParseJID(c.GetID())
 		if err != nil {
 			continue
 		}
-		msgs := c.GetMessages()
+		msgs := append([]*waHistorySync.HistorySyncMsg{}, c.GetMessages()...)
+		sort.SliceStable(msgs, func(i, k int) bool {
+			return msgs[i].GetMessage().GetMessageTimestamp() > msgs[k].GetMessage().GetMessageTimestamp()
+		})
 		if !asked && len(msgs) > inboxHistory {
-			msgs = msgs[:inboxHistory] // yang terbaru lebih dulu
+			msgs = msgs[:inboxHistory] // yang terbaru saja
 		}
+		// Pasangan LID dan nomornya mungkin belum sempat tersimpan saat riwayatnya datang.
+		pn, _ := types.ParseJID(c.GetPnJID())
 		for _, m := range msgs {
 			if e, err := parse(j, m.GetMessage()); err == nil {
+				if j.Server == types.HiddenUserServer && pn.User != "" {
+					e.Info.SenderAlt, e.Info.RecipientAlt = pn, pn
+				}
 				b.record(e, false)
 				total++
 			}
@@ -971,7 +996,7 @@ func (b *bot) history(v *events.HistorySync, parse func(types.JID, *webMessage) 
 		if j.Server == types.GroupServer {
 			x.rename(j, c.GetName())
 		}
-		room := b.roomKey(types.MessageInfo{MessageSource: types.MessageSource{Chat: j}})
+		room := b.roomKey(types.MessageInfo{MessageSource: types.MessageSource{Chat: j, SenderAlt: pn}})
 		x.mu.Lock()
 		x.exec(`UPDATE chats SET unread=?, archived=?, pinned=?, expiry=? WHERE jid=?`, c.GetUnreadCount(), flagInt(c.GetArchived()), flagInt(c.GetPinned() > 0), c.GetEphemeralExpiration(), room)
 		x.mu.Unlock()

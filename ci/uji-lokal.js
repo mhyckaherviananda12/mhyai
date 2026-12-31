@@ -22,7 +22,8 @@ const chatMock = window => {
     [SARI]: [m(70, { text: 'Kak, tugasnya sudah?' }), m(65, { text: 'Jangan lupa ya' })],
     [RAKA]: [m(9000, Object.assign({}, kamu, { text: 'Makasih bro' }))]
   };
-  const names = { [E1]: 'Kelas Mekatronika E1', [SARI]: 'Sari Dewi', [RAKA]: 'Raka Pratama' }, unread = { [SARI]: 2 };
+  const LAMA = '12099@g.us';
+  const names = { [E1]: 'Kelas Mekatronika E1', [SARI]: 'Sari Dewi', [RAKA]: 'Raka Pratama', [LAMA]: 'Alumni SMA' }, unread = { [SARI]: 2 };
   const people = [{ who: 'Sari Dewi', chat: SARI, at: now - 3000, fresh: 2, items: [
     m(55, { kind: 'teks', text: 'Akhirnya libur juga', bg: 0xFF7A3E9D }), m(50, { kind: 'foto', w: 900, h: 1600, size: 900000, thumb: kecil, text: 'Pantai pagi ini' })] }];
   const label = { foto: 'Foto', stiker: 'Stiker', suara: 'Pesan suara', berkas: 'Berkas' };
@@ -31,8 +32,8 @@ const chatMock = window => {
   const jawab = {
     list: () => ({ version, status: people[0].fresh, chats: Object.keys(rooms).map(id => {
       const l = rooms[id][rooms[id].length - 1];
-      return { id, name: names[id], group: id === E1, at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
-    }).sort((a, b) => b.at - a.at) }),
+      return { id, name: names[id], group: id.endsWith('g.us'), at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
+    }).sort((a, b) => b.at - a.at).concat(rooms[LAMA] ? [] : [{ id: LAMA, name: names[LAMA], group: true, at: 0, last: '' }]) }),
     messages: a => a.version === version ? { same: true, version } : { version, msgs: rooms[a.chat] || [], more: false },
     statuses: () => ({ people }), contacts: () => ({ people: Object.keys(names).map(id => ({ id, name: names[id], group: id === E1, last: '' })) }),
     open: a => { if (unread[a.chat]) { unread[a.chat] = 0; version++; } return true; },
@@ -42,7 +43,7 @@ const chatMock = window => {
     download: a => { const x = find(a); x.file = x.kind === 'berkas' ? 'a.pdf' : 'logo.jpg'; version++; return { file: x.file }; },
     removeFile: a => { delete find(a).file; version++; return true; },
     react: a => { find(a).reacts = a.emoji ? [{ e: a.emoji, who: 'Kamu' }] : []; version++; return true; },
-    revoke: a => { find(a).del = 1; version++; return true; }, older: () => true,
+    revoke: a => { find(a).del = 1; version++; return true; }, older: a => { if (!rooms[a.chat]) setTimeout(() => { rooms[a.chat] = [m(9100, { text: 'Reuni bulan depan ya' }), m(9090, { sender: RAKA, who: 'Raka Pratama', text: 'Gas' })]; version++; }, 500); return true; },
     usage: () => ({ media: 3400000, files: 4, text: 220000, messages: n }), clearMedia: () => { version++; return {}; }, wipe: () => { Object.keys(rooms).forEach(k => delete rooms[k]); version++; return {}; }
   };
   Object.assign(window.Android, {
