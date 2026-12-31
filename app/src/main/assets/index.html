@@ -183,25 +183,24 @@
   </section>
 
   <section id="tabChat" class="tab wa" hidden>
-    <div class="wa-side">
+    <div class="wa-side" id="chatSide">
       <header class="wa-bar">
         <button class="wa-ic" id="chatHome" aria-label="Kembali"></button>
-        <h2 id="chatTitle">Chat</h2>
-        <button class="wa-ic" id="chatMenu" aria-label="Menu chat"></button>
+        <span class="mid" id="chatSmall" aria-hidden="true">Chat</span>
+        <button class="wa-ic" id="chatMenu" aria-label="Pengaturan Chat"></button>
+        <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
       </header>
-      <p class="wa-note" id="chatNote" hidden></p>
       <div class="wa-scroll" id="chatScroll">
+        <h2 id="chatTitle">Chat</h2>
+        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari" aria-label="Cari nama atau nomor"></label>
+        <p class="wa-note" id="chatNote" hidden></p>
         <div class="wa-stories" id="stories" role="group" aria-label="Status" hidden></div>
         <div class="wa-chips" id="chatFilter" role="group" aria-label="Saring chat"></div>
         <div id="chatList"></div>
       </div>
-      <div class="wa-dock">
-        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari nama atau nomor" aria-label="Cari nama atau nomor"></label>
-        <button class="wa-ic" id="chatNew" aria-label="Chat baru"></button>
-      </div>
     </div>
     <div class="wa-main" id="chatRoom">
-      <div class="wa-blank" id="roomBlank"><img src="logo.jpg" alt=""><p>Pilih chat di sebelah kiri untuk membacanya.</p></div>
+      <div class="wa-blank" id="roomBlank"><p>Pilih chat di sebelah kiri untuk membacanya.</p></div>
       <div class="wa-room" id="roomBox" hidden>
         <header class="wa-bar">
           <button class="wa-ic" id="roomBack" aria-label="Kembali ke daftar chat"></button>
@@ -210,12 +209,12 @@
         <div class="wa-msgs" id="msgs"><button class="wa-more" id="moreMsgs"></button><div id="msgList"></div></div>
         <button class="wa-down" id="toEnd" aria-label="Ke pesan terbaru" hidden></button>
         <div class="wa-write">
+          <button class="wa-ic" id="attach" aria-label="Lampirkan berkas"></button>
           <div class="wa-box">
             <div class="wa-extra" id="replyBar" hidden><div><strong id="replyWho"></strong><span id="replyText"></span></div><button class="wa-ic" id="replyOff" aria-label="Batal membalas"></button></div>
             <div class="wa-extra" id="attachBar" hidden><img id="attachImg" alt="" hidden><div><strong id="attachName"></strong><span id="attachSize"></span></div><button class="wa-ic" id="attachOff" aria-label="Batal mengirim berkas"></button></div>
-            <div class="wa-type"><button class="wa-ic" id="attach" aria-label="Lampirkan berkas"></button><textarea id="chatText" rows="1" placeholder="Tulis pesan" aria-label="Tulis pesan"></textarea></div>
+            <div class="wa-type"><textarea id="chatText" rows="1" placeholder="Pesan" aria-label="Tulis pesan"></textarea><button class="wa-ic wa-send" id="chatSend" aria-label="Kirim" disabled></button></div>
           </div>
-          <button class="wa-ic wa-send" id="chatSend" aria-label="Kirim" disabled></button>
         </div>
       </div>
     </div>
@@ -224,7 +223,7 @@
       <header class="wa-bar"><button class="wa-ic" id="viewBack" aria-label="Tutup"></button><span id="viewFace"></span><span class="wa-name"><strong id="viewName"></strong><small id="viewTime"></small></span><button class="wa-ic" id="viewSave" aria-label="Simpan ke HP"></button></header>
       <div class="wa-stage" id="viewStage"></div>
       <p class="wa-cap" id="viewCap"></p>
-      <div class="wa-write" id="viewReply"><div class="wa-box"><div class="wa-type"><textarea id="viewText" rows="1" placeholder="Balas status" aria-label="Balas status"></textarea></div></div><button class="wa-ic wa-send" id="viewSend" aria-label="Kirim balasan" disabled></button></div>
+      <div class="wa-write" id="viewReply"><div class="wa-box"><div class="wa-type"><textarea id="viewText" rows="1" placeholder="Balas status" aria-label="Balas status"></textarea><button class="wa-ic wa-send" id="viewSend" aria-label="Kirim balasan" disabled></button></div></div></div>
     </div>
     <div class="wa-shade" id="sheet" hidden><div class="wa-sheet" id="sheetBox"></div></div>
   </section>

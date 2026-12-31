@@ -35,8 +35,12 @@ module.exports = async (page, cek, out) => {
   cek('mulai dari pesan terbaru', await page.$eval('#msgs', e => e.scrollHeight - e.scrollTop - e.clientHeight < 5));
   await foto('hp-chat-isi-bawah');
   cek('pesan sekali lihat ada tandanya', (await text(pesan(16) + ' .wa-card')) === '1Foto sekali lihatIsinya tidak dikirim ke sini' && (await text(pesan(12) + ' .wa-card')).includes('Buka lewat WhatsApp di HP'));
-  cek('bot punya wajah sendiri', await page.$eval(pesan(4) + ' .wa-spot img', e => e.src.endsWith('logo.jpg')));
-  cek('jam tidak menindih tulisan', await page.$$eval('#msgList .wa-meta.in', l => l.every(e => { const g = e.parentNode.querySelector('.wa-gap').getBoundingClientRect(), r = e.getBoundingClientRect(); return r.left >= g.left - 1 && r.width <= g.width + 3; })));
+  const warna = i => page.$eval(pesan(i) + ' .wa-bub', e => getComputedStyle(e).backgroundColor);
+  cek('warna bot, kamu, dan orang lain berbeda', new Set([await warna(2), await warna(4), await warna(6)]).size === 3);
+  await klik(pesan(6) + ' .wa-bub'); await wait(100);
+  cek('ketuk balon menampilkan jam', /^\d\d\.\d\d, Dibaca$/.test(await text(pesan(6) + ' .wa-when')));
+  await klik(pesan(6) + ' .wa-bub'); await wait(100);
+  cek('keadaan cuma ditulis di pesan terakhirmu', await page.$$eval('#msgList .wa-when', l => l.map(e => e.textContent).join()) === 'Diubah, Dibaca');
   await page.$eval(pesan(4), e => e.scrollIntoView({ block: 'start' })); await wait(300);
   await foto('hp-chat-isi');
   await klik(pesan(5) + ' .wa-pic'); await wait(400);
@@ -72,7 +76,7 @@ module.exports = async (page, cek, out) => {
   cek('menarik pesan perlu dua ketukan', !(await ada('chat revoke')));
   await klik('#sheetBox button.danger'); await wait(1300);
   cek('pesan bot bisa ditarik', await ada('chat revoke') && (await text(pesan(4))).includes('Sudah ditarik'));
-  cek('pesan yang dihapus tetap terbaca dengan tanda merah', (await text(pesan(11) + ' .wa-bub')).startsWith('Raka PratamaDihapus pengirimEh salah kirim, abaikan ya') && await page.$eval(pesan(11) + ' .wa-bub', e => { const [m, h, b] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return m > 80 && m > 2.5 * h && m > 2.5 * b; }));
+  cek('pesan yang dihapus tetap terbaca dengan tanda merah', (await text(pesan(11) + ' .wa-col')).startsWith('Raka PratamaDihapus pengirimEh salah kirim, abaikan ya') && await page.$eval(pesan(11) + ' .wa-bub', e => { const [m, h, b] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return m > 80 && m > 2.5 * h && m > 2.5 * b; }));
   await page.$eval(pesan(11), e => e.scrollIntoView({ block: 'center' })); await wait(150);
   await foto('hp-chat-dihapus');
   await sentuh(pesan(2), 80, 30); await wait(150);
@@ -128,6 +132,7 @@ module.exports = async (page, cek, out) => {
   await kembali(); await wait(100);
 
   await klik('#chatNew'); await wait(400);
+  await foto('hp-chat-baru');
   cek('kontak untuk chat baru', await text('#chatTitle') === 'Chat baru' && await page.$$eval('#chatList .wa-row', l => l.length) === 4);
   await kembali(); await wait(100);
   await klik('#chatMenu'); await wait(300);
@@ -135,16 +140,6 @@ module.exports = async (page, cek, out) => {
   cek('tanda dibaca mati dari awal', !(await page.$eval('#chatRead', e => e.checked)));
   await klik('#chatRead'); await wait(100);
   cek('tanda dibaca bisa dinyalakan', await page.evaluate(() => JSON.parse(window.Android.getConfig()).chatRead === true));
-  await klik('.wa-tones button:nth-child(3)'); await klik('.wa-backs .gambar'); await wait(150);
-  cek('warna dan latar bisa diganti dan diingat', await page.$eval('#tabChat', e => e.dataset.back + e.style.getPropertyValue('--own1')) === 'gambar#14704F' && await page.evaluate(() => localStorage.getItem('chatTema')) === '{"tone":"hijau","back":"gambar"}');
-  await foto('hp-chat-menu-hijau');
-  await kembali(); await klik('#chatList .wa-row[data-id="12036@g.us"]'); await wait(500);
-  await page.$eval(pesan(5), e => e.scrollIntoView({ block: 'center' })); await wait(150);
-  await foto('hp-chat-gambar');
-  await kembali(); await klik('#chatMenu'); await wait(300);
-  await klik('.wa-tones button:nth-child(2)'); await klik('.wa-backs .hitam'); await kembali(); await wait(100);
-  await foto('hp-chat-hitam');
-  await klik('#chatMenu'); await wait(300); await klik('.wa-tones button:first-child'); await klik('.wa-backs .buram');
   await kembali();
 
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true }); await wait(300);
@@ -159,7 +154,7 @@ module.exports = async (page, cek, out) => {
   cek('layar kecil tidak meluber', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#msgs').scrollWidth <= document.querySelector('#msgs').clientWidth));
   const kecilTombol = await page.$$eval('#tabChat button', l => l.filter(e => e.offsetParent && !e.matches('.wa-q') && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.className || e.textContent));
   cek('tombol cukup besar untuk jari ' + kecilTombol.join(' '), !kecilTombol.length);
-  cek('tidak ada titik dua buatan aplikasi', !(await page.$$eval('#tabChat .wa-bar, #tabChat .wa-chips, #tabChat .wa-note, #tabChat .wa-by, #tabChat .wa-meta', l => l.some(e => e.textContent.includes(':')))));
+  cek('tidak ada titik dua buatan aplikasi', !(await page.$$eval('#tabChat .wa-bar, #tabChat .wa-chips, #tabChat .wa-note, #tabChat .wa-by, #tabChat .wa-when', l => l.some(e => e.textContent.includes(':')))));
   await kembali(); await kembali(); await wait(200);
   cek('kembali terakhir pulang ke beranda', !(await sembunyi('#tabBot')) && await sembunyi('#tabChat'));
 };
