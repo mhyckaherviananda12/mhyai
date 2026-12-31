@@ -247,9 +247,11 @@ func TestRumus(t *testing.T) {
 		`Harga $5 dan $10 saja, _miring_ dan *tebal*.`:        "Harga $5 dan $10 saja, _miring_ dan *tebal*.",
 		`$\lim_{x \to 0} \frac{\sin x}{x} = 1$`:               "lim(x→0) (sin x)/x = 1",
 		`$\|a\|_\eta \leq |b|$, $P(A|B)$`:                     "‖a‖_η ≤ |b|, P(A ∣ B)",
-		"\\[ a = b \\]":                                       "a = b",
-		`Biaya \$5, C:\Users\alpha`:                           `Biaya \$5, C:\Usersα`,
-		"`$HOME` dan $PATH":                                   "`$HOME` dan $PATH",
+		`$|E| = \frac{1}{2}\sum_v \deg(v)$, $2\frac{1}{3}$`:   "|E| = (1/2)∑ᵥ deg(v), 2(1/3)",
+		`$\frac{d}{dx} f(x) = \sqrt{2}x + \frac{a}{b}$`:       "(d/dx)f(x) = √2 x + a/b",
+		"\\[ a = b \\]":             "a = b",
+		`Biaya \$5, C:\Users\alpha`: `Biaya \$5, C:\Usersα`,
+		"`$HOME` dan $PATH":         "`$HOME` dan $PATH",
 	} {
 		if in == `Biaya \$5, C:\Users\alpha` {
 			continue // perintah yang tercecer memang diganti

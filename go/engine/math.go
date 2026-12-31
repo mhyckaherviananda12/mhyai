@@ -858,6 +858,14 @@ func rowPlain(list []*mnode) string {
 	var out strings.Builder
 	for i, n := range list {
 		s := n.plain()
+		// 2 lalu 1/3 lalu x harus terbaca 2(1/3)x, bukan 21/3x.
+		before := i > 0 && (strings.IndexByte("o)", list[i-1].kindClass()) >= 0 || list[i-1].kind == mAtom && list[i-1].class == 'f')
+		after := i+1 < len(list) && strings.IndexByte("oLf(", list[i+1].kindClass()) >= 0
+		if n.kind == mFrac && (before || after) {
+			s = "(" + s + ")"
+		} else if n.kind == mRoot && after {
+			s += " "
+		}
 		switch k := n.kindClass(); {
 		case (k == 'r' || k == 'b') && spaced(list, i):
 			s = " " + s + " "
