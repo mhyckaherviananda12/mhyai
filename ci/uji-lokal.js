@@ -132,6 +132,11 @@ module.exports = async (page, catat, out) => {
   cek('reaksi bisa dimatikan', (await pilihan()).reaction === 'mati' && await text('#reaction .chip.on') === 'Mati');
   await tekan('#reaction .chip:first-child'); await wait(150);
   cek('reaksi bisa dikembalikan', (await pilihan()).reaction === '');
+  cek('jawaban panjang bawaannya PDF', await text('#longAnswer .chip.on') === 'PDF' && (await text('#longNote')).includes('PDF'));
+  await tekan('#longAnswer .chip:nth-child(2)'); await wait(150);
+  cek('jawaban panjang bisa jadi Word', (await pilihan()).longAnswer === 'word' && await text('#longAnswer .chip.on') === 'Word');
+  await tekan('#longAnswer .chip:first-child'); await wait(150);
+  cek('jawaban panjang bisa dikembalikan', (await pilihan()).longAnswer === '');
   await tekan('#useContext'); await wait(150);
   cek('obrolan sekitar bisa dimatikan', (await pilihan()).noContext === true && !(await page.$eval('#useContext', e => e.checked)));
   await tekan('#useContext'); await wait(150);

@@ -82,9 +82,13 @@ func writes(doc, pick string) {
 		if strings.Contains(body, "memilih gambar") {
 			answer = pick
 		}
-		data, _ := json.Marshal(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]string{"text": answer}}}}}})
-		return 200, string(data)
+		return 200, candidate(answer)
 	}
+}
+
+func candidate(answer string) string {
+	data, _ := json.Marshal(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]string{"text": answer}}}}}})
+	return string(data)
 }
 
 func TestFotoMasukDokumen(t *testing.T) {

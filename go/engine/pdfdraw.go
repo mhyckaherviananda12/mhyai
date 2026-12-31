@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -61,11 +62,12 @@ const coverGap = 3.0 // jarak di bawah gambar di sampul
 func drawPDF(text string, lead float64, art gallery) (*sheet, string, error) {
 	opts, body := splitLayout(clip(text, 60000))
 	l := readLayout(opts, body)
+	body = guardTable(findMath(body))
 	var lines []string
 	for _, s := range strings.Split(body, "\n") {
 		lines = append(lines, strings.TrimRight(printable(s), " "))
 	}
-	l.header, l.footer = printable(l.header), printable(l.footer)
+	l.header, l.footer = onlyBody(l.header), onlyBody(l.footer)
 	blocks := parseBlocks(lines)
 	var s *sheet
 	last, start := 0, 0
@@ -145,6 +147,13 @@ func (s *sheet) open() error {
 			return err
 		}
 		s.pdf.AddUTF8FontFromBytes("isi", style, data)
+	}
+	for _, f := range [][3]string{{"rumus", "", "rumus"}, {"rumus", "I", "rumusI"}, {"rumus", "B", "rumusB"}, {"kode", "", "kode"}} {
+		data, err := fontFiles.ReadFile("huruf/" + f[2] + ".ttf")
+		if err != nil {
+			return err
+		}
+		s.pdf.AddUTF8FontFromBytes(f[0], f[1], data)
 	}
 	return s.pdf.Error()
 }
@@ -304,7 +313,9 @@ func (s *sheet) furniture() {
 type word struct {
 	pieces []piece
 	width  float64
-	glue   bool // menempel pada kata sebelumnya, dipakai kata panjang yang dipenggal
+	up     float64 // tinggi rumusnya di atas garis dasar
+	down   float64 // dan di bawahnya
+	glue   bool    // menempel pada kata sebelumnya, dipakai kata panjang yang dipenggal
 }
 
 func (s *sheet) measure(text, style string, size float64) float64 {
@@ -328,18 +339,60 @@ func (s *sheet) words(text, style string, size float64) []word {
 			now = word{}
 		}
 	}
+	add := func(p piece) {
+		now.pieces = append(now.pieces, p)
+		if p.math == nil {
+			now.width += s.measure(p.text, p.style, size)
+			return
+		}
+		b := s.mathBox(p.math, size, 1)
+		now.width += b.w
+		now.up, now.down = math.Max(now.up, b.up), math.Max(now.down, b.down)
+	}
 	for _, p := range inline(text, style) {
+		if p.math != nil {
+			for i, c := range mathChunks(p.math, cutAny) {
+				if i > 0 { // boleh pindah baris di sini, tetapi tanpa spasi
+					flush()
+					now.glue = true
+				}
+				add(piece{math: c, style: p.style})
+			}
+			continue
+		}
 		for i, part := range strings.Split(p.text, " ") {
 			if i > 0 {
 				flush()
+				now.glue = false
 			}
-			if part != "" {
-				now.pieces = append(now.pieces, piece{part, p.style})
-				now.width += s.measure(part, p.style, size)
+			for _, q := range symbolRuns(part, p.style) {
+				add(q)
 			}
 		}
 	}
 	flush()
+	return out
+}
+
+// symbolRuns menyisihkan simbol yang tidak ada di huruf dokumennya, misalnya tanda elemen, supaya digambar dengan huruf rumus.
+func symbolRuns(s, style string) []piece {
+	var out []piece
+	from := 0
+	for i, c := range s {
+		if glyphs[c] {
+			continue
+		}
+		if i > from {
+			out = append(out, piece{text: s[from:i], style: style})
+		}
+		from = i + utf8.RuneLen(c)
+		if n := symbolNode(c); n != nil {
+			out = append(out, piece{text: string(c), style: style, math: &mnode{kind: mRow, list: []*mnode{n}}})
+		}
+	}
+	if from < len(s) {
+		out = append(out, piece{text: s[from:], style: style})
+	}
 	return out
 }
 
@@ -379,6 +432,16 @@ func (s *sheet) wrap(text, style string, size, width, first float64) []row {
 		}
 		// Kata yang lebih lebar dari barisnya, misalnya tautan, dipenggal.
 		p := w.pieces[0]
+		if p.math != nil || len(w.pieces) > 1 && w.up > 0 { // rumus tidak bisa dipenggal
+			if len(now.words) > 0 {
+				push(false)
+				queue = append([]word{w}, queue...)
+				continue
+			}
+			now.words, now.width = append(now.words, w), room
+			push(false)
+			continue
+		}
 		r, free := []rune(p.text), room-now.width
 		if len(now.words) > 0 {
 			free -= gap
@@ -395,11 +458,11 @@ func (s *sheet) wrap(text, style string, size, width, first float64) []row {
 			}
 			n = 1
 		}
-		now.words = append(now.words, word{pieces: []piece{{string(r[:n]), p.style}}, width: s.measure(string(r[:n]), p.style, size)})
+		now.words = append(now.words, word{pieces: []piece{{text: string(r[:n]), style: p.style}}, width: s.measure(string(r[:n]), p.style, size)})
 		now.width = room
 		rest := word{glue: true}
 		if n < len(r) {
-			rest.pieces = append(rest.pieces, piece{string(r[n:]), p.style})
+			rest.pieces = append(rest.pieces, piece{text: string(r[n:]), style: p.style})
 		}
 		rest.pieces = append(rest.pieces, w.pieces[1:]...)
 		for _, q := range rest.pieces {
@@ -431,6 +494,12 @@ func (s *sheet) put(r row, x, y, width, h, size float64, align string) {
 			x += gap
 		}
 		for k, p := range w.pieces {
+			if p.math != nil {
+				b := s.mathBox(p.math, size, 1)
+				b.draw(x, y+h/2+0.3*size*pt)
+				x += b.w
+				continue
+			}
 			s.pdf.SetFont("isi", p.style, size)
 			s.pdf.SetXY(x, y)
 			text, wide := p.text, s.measure(p.text, p.style, size)
@@ -442,6 +511,27 @@ func (s *sheet) put(r row, x, y, width, h, size float64, align string) {
 			x += wide
 		}
 	}
+}
+
+// spread mengembalikan tambahan tinggi di atas dan di bawah satu baris yang memuat rumus tinggi.
+func (r row) spread(line, size float64) (top, bottom float64) {
+	base := line/2 + 0.3*size*pt
+	for _, w := range r.words {
+		if w.up > 0 {
+			top, bottom = math.Max(top, w.up+0.06*size*pt-base), math.Max(bottom, w.down+0.06*size*pt-(line-base))
+		}
+	}
+	return top, bottom
+}
+
+// tall adalah tinggi semua baris termasuk tambahannya.
+func tall(rows []row, line, size float64) float64 {
+	sum := 0.0
+	for _, r := range rows {
+		a, b := r.spread(line, size)
+		sum += line + a + b
+	}
+	return sum
 }
 
 type look struct {
@@ -465,13 +555,15 @@ func (s *sheet) text(t string, k look) {
 		if len(rows) > 3 && i == len(rows)-2 && s.y+2*k.line > s.bottom() {
 			s.need(2 * k.line)
 		}
-		s.need(k.line)
+		over, under := r.spread(k.line, k.size)
+		s.need(k.line + over + under)
+		s.y += over
 		x, w := s.left()+k.indent, width
 		if i == 0 {
 			x, w = x+k.first, w-k.first
 		}
 		s.put(r, x, s.y, w, k.line, k.size, k.align)
-		s.y += k.line
+		s.y += k.line + under
 	}
 }
 
@@ -585,8 +677,9 @@ func (s *sheet) drawBlock(b docBlock) {
 		s.text(b.text, look{size: size, line: line, align: s.l.align, indent: at + step})
 	case "butir", "nomor", "centang":
 		s.space()
-		s.need(line)
-		x := s.left() + at
+		over, under := s.wrap(b.text, "", size, s.width()-at-step, 0)[0].spread(line, size)
+		s.need(line + over + under)
+		x, top := s.left()+at, s.y+over // tandanya sebaris dengan tulisan pertama
 		switch b.kind {
 		case "butir":
 			if s.l.look != "resmi" {
@@ -596,7 +689,7 @@ func (s *sheet) drawBlock(b docBlock) {
 			if b.level%2 == 1 {
 				mark = "–"
 			}
-			s.put(row{words: []word{{pieces: []piece{{mark, ""}}}}}, x+1.5, s.y, step, line, size, "L")
+			s.put(row{words: []word{{pieces: []piece{{text: mark}}}}}, x+1.5, top, step, line, size, "L")
 			s.black()
 		case "nomor":
 			style := ""
@@ -605,11 +698,11 @@ func (s *sheet) drawBlock(b docBlock) {
 				s.accent()
 			}
 			step = math.Max(step, s.measure(b.mark, style, size)+1.5)
-			s.put(row{words: []word{{pieces: []piece{{b.mark, style}}}}}, x, s.y, step, line, size, "L")
+			s.put(row{words: []word{{pieces: []piece{{text: b.mark, style: style}}}}}, x, top, step, line, size, "L")
 			s.black()
 		case "centang":
 			box := size * pt * 0.75
-			y := s.y + (line-box)/2
+			y := top + (line-box)/2
 			s.pdf.SetLineWidth(0.3)
 			s.pdf.SetDrawColor(70, 70, 70)
 			s.pdf.Rect(x+0.8, y, box, box, "D")
@@ -671,6 +764,10 @@ func (s *sheet) drawBlock(b docBlock) {
 		s.drawTable(b)
 	case "gambar":
 		s.drawPics(b.pics)
+	case "rumus":
+		s.drawMath(b.text)
+	case "kode":
+		s.drawCode(b.text)
 	}
 }
 
@@ -707,6 +804,49 @@ func (s *sheet) drawPics(pics []docPic) {
 		s.y += r.high + 1.5 + float64(most)*line
 		s.gap = s.lh(s.l.size) * 0.5
 	}
+}
+
+// drawCode menggambar kode program atau matriks dengan huruf yang lebarnya sama. Ukurannya mengecil supaya baris terpanjangnya muat.
+func (s *sheet) drawCode(t string) {
+	const pad = 2.5
+	lines := strings.Split(t, "\n")
+	size, most := math.Min(9.5, s.l.size-1.5), 0
+	for _, l := range lines {
+		most = max(most, len([]rune(l)))
+	}
+	room := s.width() - 2*pad
+	size = math.Max(6, math.Min(size, room/(float64(most)*0.6002*pt)))
+	fit := max(8, int(room/(size*pt*0.6002)))
+	line := size * pt * 1.32
+	var rows []string
+	for _, l := range lines {
+		r := []rune(l)
+		for len(r) > fit {
+			rows, r = append(rows, string(r[:fit])), r[fit:]
+		}
+		rows = append(rows, string(r))
+	}
+	s.gap = math.Max(s.gap, 2)
+	s.space()
+	s.need(math.Min(float64(len(rows)), 4)*line + 2*pad)
+	paint := func(h float64) {
+		s.pdf.SetFillColor(243, 244, 246)
+		s.pdf.Rect(s.left(), s.y, s.width(), h, "F")
+	}
+	paint(pad)
+	s.y += pad
+	for _, l := range rows {
+		if s.y+line > s.bottom() {
+			s.next()
+		}
+		paint(line + 0.05)
+		s.pdf.SetFont("kode", "", size)
+		s.pdf.Text(s.left()+pad, s.y+line/2+0.3*size*pt, l)
+		s.y += line
+	}
+	paint(pad)
+	s.y += pad
+	s.gap = 3
 }
 
 func (s *sheet) drawTitle(t string) {
@@ -862,10 +1002,11 @@ func (s *sheet) drawFields(rows [][]string) {
 	size, line := s.l.size, s.lh(s.l.size)
 	key := s.keyWidth(rows)
 	for _, r := range rows {
-		s.need(line)
-		x, y := s.left(), s.y
+		over, under := s.wrap(r[1], "", size, s.width()-key-3.5, 0)[0].spread(line, size)
+		s.need(line + over + under)
+		x, y := s.left(), s.y+over
 		s.put(row{words: s.words(r[0], "", size)}, x, y, key, line, size, "L")
-		s.put(row{words: []word{{pieces: []piece{{":", ""}}}}}, x+key, y, 3, line, size, "L")
+		s.put(row{words: []word{{pieces: []piece{{text: ":"}}}}}, x+key, y, 3, line, size, "L")
 		s.text(r[1], look{size: size, line: line, align: "L", indent: key + 3.5})
 	}
 }
@@ -990,7 +1131,7 @@ func (s *sheet) drawBox(inner []docBlock) {
 			}
 			one.rows = s.wrap(strings.ReplaceAll(t, "\n", " "), style, size, w, 0)
 			items = append(items, one)
-			high += one.gap + line*float64(len(one.rows))
+			high += one.gap + tall(one.rows, line, size)
 			it.gap, gap = 0, 0
 		}
 	}
@@ -1019,18 +1160,20 @@ func (s *sheet) drawBox(inner []docBlock) {
 	for _, it := range items {
 		s.y += it.gap
 		for i, r := range it.rows {
+			over, under := r.spread(line, size)
 			if !framed {
-				s.need(line)
+				s.need(line + over + under)
 			}
+			s.y += over
 			x, w := s.left()+pad+1+it.indent, width-it.indent
 			if it.mark != "" {
 				if i == 0 {
-					s.put(row{words: []word{{pieces: []piece{{it.mark, ""}}}}}, x, s.y, 6, line, size, "L")
+					s.put(row{words: []word{{pieces: []piece{{text: it.mark}}}}}, x, s.y, 6, line, size, "L")
 				}
 				x, w = x+6, w-6
 			}
 			s.put(r, x, s.y, w, line, size, "L")
-			s.y += line
+			s.y += line + under
 		}
 	}
 	if framed {
@@ -1135,7 +1278,7 @@ func (s *sheet) drawTable(b docBlock) {
 	line := size * pt * 1.25
 	type cell struct{ rows []row }
 	layoutRow := func(n int) ([]cell, float64) {
-		out, most := make([]cell, cols), 1
+		out, most := make([]cell, cols), line
 		for i := range out {
 			if i < len(b.rows[n]) {
 				style := ""
@@ -1146,9 +1289,9 @@ func (s *sheet) drawTable(b docBlock) {
 					out[i].rows = append(out[i].rows, s.wrap(strings.TrimSpace(part), style, size, wide[i]-2*padX, 0)...)
 				}
 			}
-			most = max(most, len(out[i].rows))
+			most = max(most, tall(out[i].rows, line, size))
 		}
-		return out, float64(most)*line + 2*padY
+		return out, most + 2*padY
 	}
 	paint := func(n int, cells []cell, from, count int, h float64) {
 		x := s.left()
@@ -1178,11 +1321,12 @@ func (s *sheet) drawTable(b docBlock) {
 			part := c.rows[min(from, len(c.rows)):min(from+count, len(c.rows))]
 			y := s.y + padY
 			if head {
-				y = s.y + (h-float64(len(part))*line)/2
+				y = s.y + (h-tall(part, line, size))/2
 			}
 			for _, r := range part {
-				s.put(r, x+padX, y, wide[i]-2*padX, line, size, align)
-				y += line
+				over, under := r.spread(line, size)
+				s.put(r, x+padX, y+over, wide[i]-2*padX, line, size, align)
+				y += line + over + under
 			}
 			x += wide[i]
 		}
@@ -1307,7 +1451,7 @@ func (s *sheet) drawCover(title, t string) {
 			at := math.Max(0, (s.width()-key-val-6)/2)
 			for _, r := range rows {
 				s.put(row{words: s.words(r[0], "", k.size)}, s.left()+at, s.y, key, k.line, k.size, "L")
-				s.put(row{words: []word{{pieces: []piece{{":", ""}}}}}, s.left()+at+key+2.5, s.y, 3, k.line, k.size, "L")
+				s.put(row{words: []word{{pieces: []piece{{text: ":"}}}}}, s.left()+at+key+2.5, s.y, 3, k.line, k.size, "L")
 				s.text(r[1], look{size: k.size, line: k.line, indent: at + key + 6, align: "L"})
 			}
 			return

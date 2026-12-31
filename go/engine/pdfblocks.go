@@ -26,16 +26,28 @@ var plainer = strings.NewReplacer("\u00a0", " ", "\u202f", " ", "\u2009", " ", "
 
 // printable membuang karakter yang tidak ada di huruf PDF, misalnya emoji.
 func printable(s string) string {
+	return besideMath(s, func(s string) string {
+		return strings.Map(func(c rune) rune {
+			if glyphs[c] || mathGlyphs[c] || superDigit[c] != 0 {
+				return c
+			}
+			return -1
+		}, plainer.Replace(s))
+	})
+}
+
+// onlyBody membuang simbol yang hanya ada di huruf rumus, untuk tulisan yang digambar langsung.
+func onlyBody(s string) string {
 	return strings.Map(func(c rune) rune {
 		if glyphs[c] {
 			return c
 		}
 		return -1
-	}, plainer.Replace(s))
+	}, mathWords(s))
 }
 
 type docBlock struct {
-	kind   string // judul, bab, sub, teks, butir, nomor, centang, kutip, tabel, data, garis, halaman, ttd, kotak, sampul, rata, gambar, celah
+	kind   string // judul, bab, sub, teks, butir, nomor, centang, kutip, tabel, data, garis, halaman, ttd, kotak, sampul, rata, gambar, rumus, kode, celah
 	text   string
 	mark   string
 	level  int
@@ -48,18 +60,19 @@ type docBlock struct {
 }
 
 var (
-	reHead    = regexp.MustCompile(`^(#{1,6})\s*(.+?)\s*#*$`)
-	reDot     = regexp.MustCompile(`^(\s*)[-*+•▪●]\s+(.*)$`)
-	reTick    = regexp.MustCompile(`^\[([ xXv])\]\s*(.*)$`)
-	reCount   = regexp.MustCompile(`^(\s*)(\(?(?:\d{1,3}|[a-zA-Z])[.)])\s+(\S.*)$`)
-	reRule    = regexp.MustCompile(`^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$`)
-	reSplit   = regexp.MustCompile(`^\s*:?-{2,}:?\s*$|^\s*:?-:?\s*$`)
-	reBreak   = regexp.MustCompile(`(?i)^\s*(?:\\?(?:halaman|pagebreak|newpage)|:::\s*halaman(?:\s*baru)?|<!--\s*pagebreak\s*-->|\[halaman baru\])\s*(?::::)?\s*$`)
-	reOpen    = regexp.MustCompile(`^\s*:{3,}\s*([\p{L} ]+?)\s*$`)
-	reClose   = regexp.MustCompile(`^\s*:{3,}\s*$`)
-	reField   = regexp.MustCompile(`^(?:\*\*)?(\p{L}[\p{L}\d /.,()-]{0,30}?)(?:\*\*)?\s*:(?:\*\*)?(?:\s+(.*))?$`)
-	reBR      = regexp.MustCompile(`(?i)<br\s*/?>`)
-	reChapter = regexp.MustCompile(`(?i)^(?:bab\s+[ivxlc\d]+\b|pendahuluan\b)`)
+	reHead     = regexp.MustCompile(`^(#{1,6})\s*(.+?)\s*#*$`)
+	reDot      = regexp.MustCompile(`^(\s*)[-*+•▪●]\s+(.*)$`)
+	reTick     = regexp.MustCompile(`^\[([ xXv])\]\s*(.*)$`)
+	reCount    = regexp.MustCompile(`^(\s*)(\(?(?:\d{1,3}|[a-zA-Z])[.)])\s+(\S.*)$`)
+	reRule     = regexp.MustCompile(`^\s*(?:-{3,}|\*{3,}|_{3,}|={3,})\s*$`)
+	reSplit    = regexp.MustCompile(`^\s*:?-{2,}:?\s*$|^\s*:?-:?\s*$`)
+	reBreak    = regexp.MustCompile(`(?i)^\s*(?:\\?(?:halaman|pagebreak|newpage)|:::\s*halaman(?:\s*baru)?|<!--\s*pagebreak\s*-->|\[halaman baru\])\s*(?::::)?\s*$`)
+	reOpen     = regexp.MustCompile(`^\s*:{3,}\s*([\p{L} ]+?)\s*$`)
+	reMathLine = regexp.MustCompile(`^\$\$(.+?)\$\$[.,;]?$`)
+	reClose    = regexp.MustCompile(`^\s*:{3,}\s*$`)
+	reField    = regexp.MustCompile(`^(?:\*\*)?(\p{L}[\p{L}\d /.,()-]{0,30}?)(?:\*\*)?\s*:(?:\*\*)?(?:\s+(.*))?$`)
+	reBR       = regexp.MustCompile(`(?i)<br\s*/?>`)
+	reChapter  = regexp.MustCompile(`(?i)^(?:bab\s+[ivxlc\d]+\b|pendahuluan\b)`)
 )
 
 func cellsOf(t string) []string {
@@ -168,7 +181,22 @@ func parseBlocks(lines []string) []docBlock {
 			depth = nil
 			continue
 		}
-		if reClose.MatchString(t) || strings.HasPrefix(t, "```") {
+		if strings.HasPrefix(t, "```") {
+			end := i + 1
+			for end < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[end]), "```") {
+				end++
+			}
+			if body := strings.Join(lines[i+1:min(end, len(lines))], "\n"); end < len(lines) && strings.TrimSpace(body) != "" && codeName(strings.Trim(strings.Fields(t + " x")[0], "`"), body) != "" {
+				out, depth = append(out, docBlock{kind: "kode", text: strings.Trim(body, "\n")}), nil
+				i = end
+			}
+			continue
+		}
+		if reClose.MatchString(t) {
+			continue
+		}
+		if m := reMathLine.FindStringSubmatch(t); m != nil {
+			out, depth = append(out, docBlock{kind: "rumus", text: m[1]}), nil
 			continue
 		}
 		if m := reHead.FindStringSubmatch(t); m != nil {
@@ -297,6 +325,7 @@ func fields(lines []string) ([][]string, int) {
 type piece struct {
 	text  string
 	style string // gabungan B, I, dan U
+	math  *mnode // terisi bila potongannya rumus
 }
 
 var inlineMarks = []struct {
@@ -314,7 +343,43 @@ var inlineMarks = []struct {
 	{regexp.MustCompile(`\[([^\]\n]+)\]\(https?://[^)\s]+\)`), "", false},
 }
 
+// inline memilah tulisan menurut gayanya. Rumusnya disisihkan dulu supaya bintang dan garis bawahnya tidak dikira gaya.
 func inline(s, style string) []piece {
+	spans := mathSpans(s)
+	if !strings.Contains(s, "$") || len(spans) == 0 {
+		return marks(s, style)
+	}
+	const hole = '\ue000'
+	var text strings.Builder
+	var nodes []*mnode
+	at := 0
+	for _, m := range spans {
+		text.WriteString(s[at:m[0]])
+		text.WriteRune(hole + rune(len(nodes)))
+		nodes = append(nodes, parseMath(s[m[2]:m[3]]))
+		at = m[1]
+	}
+	text.WriteString(s[at:])
+	var out []piece
+	for _, p := range marks(text.String(), style) {
+		from := 0
+		for i, c := range p.text {
+			if n := int(c - hole); n >= 0 && n < len(nodes) {
+				if i > from {
+					out = append(out, piece{text: p.text[from:i], style: p.style})
+				}
+				out = append(out, piece{text: nodes[n].plain(), style: p.style, math: nodes[n]})
+				from = i + len(string(c))
+			}
+		}
+		if from < len(p.text) {
+			out = append(out, piece{text: p.text[from:], style: p.style})
+		}
+	}
+	return out
+}
+
+func marks(s, style string) []piece {
 	at, end, from, to, add := len(s), 0, 0, 0, ""
 	for _, m := range inlineMarks {
 		for off := 0; off < len(s); {
@@ -337,11 +402,11 @@ func inline(s, style string) []piece {
 		if s == "" {
 			return nil
 		}
-		return []piece{{s, style}}
+		return []piece{{text: s, style: style}}
 	}
 	var out []piece
 	if at > 0 {
-		out = append(out, piece{s[:at], style})
+		out = append(out, piece{text: s[:at], style: style})
 	}
 	inside := style
 	for _, c := range add {
@@ -349,8 +414,8 @@ func inline(s, style string) []piece {
 			inside += string(c)
 		}
 	}
-	out = append(out, inline(s[from:to], inside)...)
-	return append(out, inline(s[end:], style)...)
+	out = append(out, marks(s[from:to], inside)...)
+	return append(out, marks(s[end:], style)...)
 }
 
 func wordy(c rune) bool { return c == '_' || unicode.IsLetter(c) || unicode.IsDigit(c) }

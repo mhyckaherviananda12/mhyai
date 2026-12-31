@@ -186,6 +186,10 @@ func (b *bot) persona(r *request, summary string) string {
 	if name := clip(strings.Join(strings.Fields(r.info.PushName), " "), 40); name != "" {
 		s += " Nama WhatsApp penanya adalah \"" + name + "\", pakai seperlunya saja."
 	}
+	s += mathPrompt
+	if cfg().LongAnswer != asChat {
+		s += longPrompt
+	}
 	if summary != "" {
 		s += " Catatan dari obrolan sebelumnya dengan penanya ini. " + summary
 	}

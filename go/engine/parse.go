@@ -210,6 +210,7 @@ var (
 
 // waText mengubah format Markdown dari AI menjadi format WhatsApp.
 func waText(s string) string {
+	s = mathWords(s)
 	s = reBold.ReplaceAllString(s, "*$1*")
 	s = reHeader.ReplaceAllString(s, "*$1*")
 	s = strings.ReplaceAll(s, "**", "*")

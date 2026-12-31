@@ -134,8 +134,7 @@ func (b *bot) collecting(key string) bool {
 }
 
 func (b *bot) answer(ctx context.Context, r *request, question, answer string) error {
-	b.remember(r.key(), r.info.PushName, question, answer)
-	return b.reply(ctx, r, waText(answer))
+	return b.finish(ctx, r, question, answer, "")
 }
 
 // think menjawab pertanyaan teks, dengan pencarian internet bila perlu.
@@ -252,7 +251,38 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 	if doc != "" && (m.empty() || m.image != nil) && wantsPicture(q, m.image != nil) {
 		return b.revise(ctx, r, doc, change)
 	}
+	film, _, _, _ := m.film()
+	link := ""
+	if m.empty() {
+		if link = youTube(q, r.quoteText); link == "" && closedClip(q+" "+r.quoteText) {
+			return b.reply(ctx, r, "Tautan TikTok, Instagram, dan Facebook tidak bisa kubuka. Unduh videonya lalu kirim ke sini, nanti kutonton.")
+		}
+	}
 	switch {
+	case film != nil || link != "":
+		p := part{uri: link, coarse: true}
+		if film != nil {
+			var err error
+			if p, err = b.videoPart(ctx, r, m); err != nil {
+				return err
+			}
+		}
+		if q == "" || strings.TrimSpace(reYouTube.ReplaceAllString(q, "")) == "" {
+			q = strings.TrimSpace(q + " Jelaskan isi video ini.")
+		}
+		r.doing("lihat")
+		a, err := runAI(ctx, jobSee, system+filePrompt, past, []part{p, {text: q + b.around(r, r.args)}})
+		if err != nil {
+			if link != "" && !isQuota(err) {
+				logs.add("Video YouTube gagal dibuka, " + err.Error())
+				return b.reply(ctx, r, "Video YouTube-nya tidak bisa kubuka. Bisa jadi videonya pribadi atau terlalu panjang.")
+			}
+			return err
+		}
+		if owesFile(r.args, a) {
+			return b.makeFile(ctx, r, r.args)
+		}
+		return b.answer(ctx, r, "(mengirim video) "+q, a)
 	case m.image != nil || m.sticker != nil:
 		r.doing("lihat")
 		var data []byte
@@ -304,6 +334,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		}
 		// VN dibalas VN, kecuali diminta teks atau sedang merangkum.
 		voice := r.cmd == "ai" && !reWantsText.MatchString(q+" "+heard) && cfg().GeminiKey != ""
+		system += filePrompt
 		if voice {
 			system += spokenPrompt
 		}
@@ -316,11 +347,15 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		if err != nil {
 			return err
 		}
+		if owesFile(heard, a) {
+			again := *r
+			again.own, again.quoted = media{}, media{}
+			return b.makeFile(ctx, &again, heard)
+		}
 		if voice {
 			return b.sayBack(ctx, r, prompt, a, sources, reMaleVoice.MatchString(q+" "+heard))
 		}
-		b.remember(r.key(), r.info.PushName, prompt, a)
-		return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
+		return b.finish(ctx, r, prompt, a, sources)
 	case m.doc != nil:
 		return b.readDocument(ctx, r, m, q)
 	}
@@ -346,9 +381,12 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 			"dihapus sebagian, ditambah, dikirim lagi, atau memberi data untuk mengisinya, jawab hanya dengan satu kata " + reviseWord +
 			". Selain itu jawab seperti biasa dan jangan menulis ulang dokumennya.\n\n" + clip(doc, 5000)
 	}
-	a, sources, err := b.think(ctx, r, system, past, q+b.around(r, r.args), search)
+	a, sources, err := b.think(ctx, r, system+filePrompt, past, q+b.around(r, r.args), search)
 	if err != nil {
 		return err
+	}
+	if owesFile(r.args, a) {
+		return b.makeFile(ctx, r, r.args)
 	}
 	if saidLast {
 		if done, err := b.switchTo(ctx, r, said, a); done {
@@ -361,8 +399,7 @@ func (b *bot) ask(ctx context.Context, r *request) error {
 		}
 		return b.revise(ctx, r, doc, change)
 	}
-	b.remember(r.key(), r.info.PushName, q, a)
-	return b.reply(ctx, r, strings.TrimSpace(waText(a)+"\n\n"+sources))
+	return b.finish(ctx, r, q, a, sources)
 }
 
 // docPart mengunduh berkas kiriman dan menyiapkannya untuk AI.

@@ -13,7 +13,11 @@ import (
 const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsung dijadikan berkas PDF atau Word siap cetak, jadi isinya harus lengkap dan tata letaknya rapi. " +
 	"Jenisnya bebas, misalnya tugas, makalah, surat, proposal, laporan, CV, notulen, modul, atau daftar. Ikuti permintaan penanya soal isi, bahasa, " +
 	"panjang, susunan, dan tata letak. Bila tidak disebutkan, pakai bahasa Indonesia yang baik dan susunan yang lazim untuk jenis itu, " +
-	"dan tulis isinya lengkap, bukan kerangka. Tulis hanya dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji.\n\n" +
+	"dan tulis isinya lengkap, bukan kerangka. " +
+	"Bila penanya sudah memberi naskahnya, misalnya tulis ini dalam pdf, pertahankan semua isi dan urutannya, cukup rapikan bentuknya, jangan dirangkum. " +
+	"Bila permintaannya berupa tugas atau soal, kerjakan sampai selesai dan jawab setiap bagiannya secara lengkap, bukan mengulang soalnya, lalu periksa lagi hitungannya. " +
+	"Bagian yang tidak bisa kamu pastikan kebenarannya dikatakan terus terang di dokumennya. Jangan mengarang angka, hasil perhitungan, atau bukti. " +
+	"Tulis hanya dokumennya, tanpa sapaan atau penjelasan di luar dokumen dan tanpa emoji.\n\n" +
 	"Awali dengan pilihan tata letak di antara dua garis ---, satu pilihan per baris berbentuk nama: nilai. Tulis hanya yang perlu, sisanya otomatis. Pilihannya\n" +
 	"gaya: resmi (surat, makalah, tugas kuliah, laporan), modern (proposal acara, brosur, CV, panduan, jadwal), atau minimalis (catatan, ringkasan)\n" +
 	"kertas: A4, A5, F4, Letter, atau Legal\narah: tegak atau mendatar (mendatar untuk tabel yang berkolom banyak)\nmargin: kiri atas kanan bawah dalam cm, misalnya 4 4 3 3\n" +
@@ -30,6 +34,8 @@ const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsun
 	"Blok khusus dibuka ::: dan ditutup ::: di baris sendiri. :::sampul berisi baris sampul tanpa judul, kelompoknya dipisah baris kosong, kelompok pertama di bawah judul " +
 	"dan kelompok terakhir di kaki sampul. :::tengah dan :::kanan untuk perataan, misalnya tempat dan tanggal surat. :::kotak untuk catatan penting. " +
 	":::ttd untuk tanda tangan, kolom kiri dan kanan dipisah garis tegak dan satu baris kosong menjadi ruang tanda tangan.\n" +
+	"Rumus ditulis LaTeX, $...$ di dalam kalimat dan $$...$$ di baris sendiri dengan \\tag{1} bila perlu nomor. Rumus di bahan yang tanda dolarnya hilang dibetulkan. " +
+	"Kode program, keluaran program, dan matriks angka yang panjang ditulis di antara tiga tanda petik balik di baris sendiri.\n" +
 	"Gambar ditulis di baris sendiri berbentuk ![keterangan singkat](sumber), tepat sesudah paragraf yang membahasnya atau di tempat yang diminta. " +
 	"Sumbernya foto 1 untuk foto kiriman penanya, cari diikuti dua sampai empat kata kunci bahasa Inggris untuk foto asli dari internet, misalnya cari siemens s7-300 plc, " +
 	"atau buat diikuti deskripsi bahasa Inggris untuk ilustrasi buatan AI. Dua atau tiga gambar di satu baris akan berdampingan. Ukurannya bisa diatur dengan | kecil atau | besar di akhir sumber. " +
@@ -215,7 +221,7 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if r.quoteText != "" && r.quoteText != r.args {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
-	if ask == "" && m.doc == nil && m.image == nil && m.audio == nil {
+	if ask == "" && m.doc == nil && m.image == nil && m.audio == nil && m.video == nil {
 		return b.reply(ctx, r, "Tulis dokumen yang diminta, contoh\n!berkas makalah energi surya, spasi 1,5, pakai daftar isi\n!berkas proposal lomba gaya modern warna biru\n!word surat izin tidak masuk kuliah\n!word laporan praktikum, masukin foto tadi di bagian hasil")
 	}
 	if doc, _, _ := b.lastDocument(r.key()); doc != "" && m.empty() && reAgain.MatchString(r.args) {
@@ -236,7 +242,20 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if err != nil {
 		return err
 	}
+	film, _, _, _ := m.film()
+	link := ""
+	if m.empty() {
+		link = youTube(r.args, r.quoteText)
+	}
 	switch {
+	case film != nil || link != "":
+		p := part{uri: link, coarse: true}
+		if film != nil {
+			if p, err = b.videoPart(ctx, r, m); err != nil {
+				return err
+			}
+		}
+		parts = append(photos, p, part{text: "Buatkan dokumen sesuai permintaan ini dengan bahan dari video itu. " + ask + photoNote(from, to)})
 	case m.doc != nil:
 		p, name, err := b.docPart(ctx, r, m)
 		if err != nil {
@@ -274,7 +293,10 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	}
 	if k := fileKind(wish); k != "" {
 		r.kind = k
+	} else if r.kind == "" && cfg().LongAnswer == asWord && isTask(r.args) {
+		r.kind = asWord
 	}
+	wish = orders(wish)
 	return b.deliver(ctx, r, "Buatkan berkas, "+ask, addUnused(obey(text, wish), r.args, from, to))
 }
 

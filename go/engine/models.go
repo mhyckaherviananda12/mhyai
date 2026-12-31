@@ -29,25 +29,30 @@ type brain struct {
 	name  string
 	think string // seberapa dalam berpikir, kosong berarti bawaan modelnya
 	groq  bool
+	code  bool // boleh menjalankan kode Python untuk menghitung
 }
 
+// reCompute mengenali pekerjaan yang hasilnya lebih baik dihitung dengan kode daripada dikira kira.
+var reCompute = regexp.MustCompile(`(?i)\b(?:hitung\w*|tentukan|konstruksikan|buktikan|matriks|eksak|integral|turunan|diferensial|determinan|eigen\w*|polinomial|statistik\w*|rata-rata|standar deviasi|varians|regresi|` +
+	`korelasi|simulasi|probabilitas|peluang|persamaan|optimasi|graf|faktorisasi|numerik|compute|calculate|solve|prove|python)\b`)
+
 var (
-	groqSmall = brain{"openai/gpt-oss-20b", "low", true}
-	groqBig   = brain{"openai/gpt-oss-120b", "low", true}
-	lite      = brain{"gemini-3.5-flash-lite", "low", false}
-	liteOld   = brain{"gemini-3.1-flash-lite", "", false}
-	liteLast  = brain{"gemini-2.5-flash-lite", "", false}
-	strong    = brain{"gemini-3.8-flash", "", false}
-	strongOld = brain{"gemini-3.6-flash", "", false}
-	flashOld  = brain{"gemini-3.5-flash", "", false}
+	groqSmall = brain{"openai/gpt-oss-20b", "low", true, false}
+	groqBig   = brain{"openai/gpt-oss-120b", "low", true, false}
+	lite      = brain{"gemini-3.5-flash-lite", "low", false, false}
+	liteOld   = brain{"gemini-3.1-flash-lite", "", false, false}
+	liteLast  = brain{"gemini-2.5-flash-lite", "", false, false}
+	strong    = brain{"gemini-3.8-flash", "", false, false}
+	strongOld = brain{"gemini-3.6-flash", "", false, false}
+	flashOld  = brain{"gemini-3.5-flash", "", false, false}
 
 	routes = map[job][]brain{
 		jobUsual: {lite, liteOld, groqBig, groqSmall, liteLast},
 		jobLight: {groqSmall, lite, liteOld, groqBig, liteLast},
-		jobHard:  {strong, strongOld, {lite.name, "high", false}, {groqBig.name, "medium", true}, flashOld, liteOld},
+		jobHard:  {strong, strongOld, {lite.name, "high", false, false}, {groqBig.name, "medium", true, false}, flashOld, liteOld},
 		jobVoice: {lite, liteOld, groqBig, groqSmall, liteLast},
 		jobSee:   {lite, liteOld, flashOld, strongOld, liteLast},
-		jobWrite: {strong, strongOld, {lite.name, "medium", false}, flashOld, liteOld, groqBig},
+		jobWrite: {strong, strongOld, {lite.name, "medium", false, false}, flashOld, liteOld, groqBig},
 	}
 )
 
@@ -126,7 +131,7 @@ func runAI(ctx context.Context, kind job, system string, history []turn, parts [
 	media := false
 	words := ""
 	for _, p := range parts {
-		media = media || p.data != nil
+		media = media || p.data != nil || p.uri != ""
 		words = strings.TrimSpace(words + "\n\n" + p.text)
 	}
 	if c.GeminiKey == "" && (media || c.GroqKey == "") {
@@ -156,6 +161,7 @@ func runAI(ctx context.Context, kind job, system string, history []turn, parts [
 		if m.groq {
 			a, err = groqOne(ctx, m, system, append(append([]turn{}, history...), turn{"user", words}))
 		} else {
+			m.code = (kind == jobHard || kind == jobWrite) && reCompute.MatchString(words)
 			a, err = geminiOne(ctx, m, system, history, parts)
 		}
 		if err == nil {

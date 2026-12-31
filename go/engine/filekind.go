@@ -66,6 +66,7 @@ func wantsWord(ask string) bool {
 
 // fileKind mengembalikan jenis berkas yang disebut, atau kosong bila tidak disebut.
 func fileKind(ask string) string {
+	ask = orders(ask)
 	s := reNotKind.ReplaceAllString(ask, " ")
 	pdf, word := rePDFName.MatchString(s), wantsWord(s)
 	if pdf && reWordName.MatchString(s) {

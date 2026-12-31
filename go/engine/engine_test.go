@@ -138,6 +138,7 @@ func fakeAPIs(t *testing.T) {
 		requests = append(requests, r.URL.Path+" "+string(body))
 		requestMu.Unlock()
 		p := r.URL.Path
+		w.Header().Set("X-Goog-Upload-URL", "http://"+r.Host+"/unggah")
 		if apiHook != nil {
 			if status, answer := apiHook(p, string(body)); status != 0 {
 				w.WriteHeader(status)

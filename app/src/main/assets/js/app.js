@@ -146,12 +146,15 @@
   function showOptions() {
     var c = parse(A ? A.getConfig() : '{}', {});
     $('useContext').checked = !c.noContext;
-    var limit = typeof c.dailyLimit === 'number' ? c.dailyLimit : 20, reaction = REACTIONS[c.reaction] ? c.reaction : '';
+    var limit = typeof c.dailyLimit === 'number' ? c.dailyLimit : 20, reaction = REACTIONS[c.reaction] ? c.reaction : '',
+      long = LONG[c.longAnswer] ? c.longAnswer : '';
     chips('dailyLimit', [10, 20, 50, 0], limit, function (n) { return n ? String(n) : 'Bebas'; }, function (n) {
       return n ? 'Batasnya ' + n + ' permintaan sehari' : 'Tanpa batas harian';
     });
     chips('reaction', ['', 'gerak', 'mati'], reaction, function (k) { return REACTIONS[k][0]; }, function (k) { return REACTIONS[k][1]; });
     $('reactionNote').textContent = REACTIONS[reaction][2];
+    chips('longAnswer', ['', 'word', 'teks'], long, function (k) { return LONG[k][0]; }, function (k) { return LONG[k][1]; });
+    $('longNote').textContent = LONG[long][2];
   }
 
   // Nama, pesan setelah dipilih, dan keterangan tiap pilihan reaksi.
@@ -159,6 +162,13 @@
     '': ['Sekali', 'Reaksi paling banyak sekali', 'Paling banyak satu emoji untuk satu permintaan, dan hanya kalau pengerjaannya lebih dari 3 detik. Jadi notifikasi tidak berisik.'],
     gerak: ['Bergerak', 'Reaksi bergerak menyala', 'Emojinya tetap ganti, tapi pelan. Muncul setelah 3 detik, ganti sekitar 9 detik kemudian, lalu makin jarang. Paling banyak empat kali untuk satu permintaan.'],
     mati: ['Mati', 'Reaksi dimatikan', 'Tidak ada emoji sama sekali, langsung jawabannya saja.']
+  };
+
+  // Bentuk jawaban panjang, dengan susunan yang sama.
+  var LONG = {
+    '': ['PDF', 'Jawaban panjang dikirim sebagai PDF', 'Tugas kuliah dan jawaban panjang lain otomatis jadi PDF yang rapi. Balas filenya dengan jadikan word kalau mau versi Word.'],
+    word: ['Word', 'Jawaban panjang dikirim sebagai Word', 'Tugas kuliah dan jawaban panjang lain otomatis jadi Word yang bisa diedit, termasuk rumusnya.'],
+    teks: ['Teks', 'Jawaban panjang tetap di chat', 'Semua dijawab di chat. PDF dan Word hanya dibuat kalau diminta.']
   };
 
   // Deretan pilihan yang langsung tersimpan saat ditekan.

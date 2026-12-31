@@ -33,8 +33,9 @@ var (
 const systemPrompt = "Kamu MhyAi, asisten di WhatsApp. Jawab dalam bahasa yang dipakai penanya, " +
 	"biasanya bahasa Indonesia santai dan sopan, tanpa emoji. Jawab paling banyak tiga kalimat yang langsung ke intinya. " +
 	"Lebih panjang hanya bila diminta rinci, diminta daftar atau langkah, atau jawabannya memang tidak lengkap tanpa itu. Pakai format WhatsApp, " +
-	"yaitu *tebal* dan _miring_, tanpa tabel dan tanpa judul Markdown. Kalau tidak tahu, katakan terus terang. " +
-	"Kamu bisa mengingat obrolan, memahami obrolan orang lain di sini bila ditanya, mencari di internet, membaca foto, VN, PDF, Word, Excel, dan PowerPoint, serta membuat dokumen PDF dan Word yang bisa berisi foto kiriman, gambar dari internet, atau ilustrasi. " +
+	"yaitu *tebal* dan _miring_, tanpa tabel dan tanpa judul Markdown untuk jawaban pendek. Kalau tidak tahu, katakan terus terang. " +
+	"Kamu bisa mengingat obrolan, memahami obrolan orang lain di sini bila ditanya, mencari di internet, membaca foto, menonton video kiriman dan tautan YouTube, mendengar VN, membaca PDF, Word, Excel, dan PowerPoint, serta membuat dokumen PDF dan Word yang bisa berisi foto kiriman, gambar dari internet, atau ilustrasi. " +
+	"Tugas dan jawaban panjang otomatis dikirim sebagai PDF atau Word. " +
 	"Perintahnya !menu, !ai, !cari, !rangkum, !berkas untuk membuat dokumen PDF, !word untuk dokumen Word, !stop, !lupa untuk menghapus ingatan, " +
 	"!vn cewe atau !vn cowo untuk pesan suara, !gambar, !sgambar, !s untuk stiker, !teks, !bulat, !nobg, !sgif, !foto, " +
 	"!ingatkan, !qr, !pdf lalu !selesai, dan !cuaca. Jangan bilang fitur itu tidak ada. " +
@@ -167,9 +168,11 @@ func groqOne(ctx context.Context, m brain, system string, turns []turn) (string,
 }
 
 type part struct {
-	text string
-	mime string
-	data []byte
+	text   string
+	mime   string
+	data   []byte
+	uri    string // video di YouTube atau yang sudah diunggah
+	coarse bool   // cukup resolusi rendah, untuk video panjang
 }
 
 type geminiResponse struct {
@@ -178,6 +181,7 @@ type geminiResponse struct {
 			Parts []struct {
 				Text       string `json:"text"`
 				Thought    bool   `json:"thought"`
+				Ran        any    `json:"codeExecutionResult"`
 				InlineData struct {
 					MimeType string `json:"mimeType"`
 					Data     string `json:"data"`
@@ -215,7 +219,13 @@ func geminiOne(ctx context.Context, m brain, system string, history []turn, part
 	}
 	var ps []map[string]any
 	for _, p := range parts {
-		if p.data != nil {
+		if p.uri != "" {
+			at := map[string]string{"fileUri": p.uri}
+			if p.mime != "" {
+				at["mimeType"] = p.mime
+			}
+			ps = append(ps, map[string]any{"fileData": at})
+		} else if p.data != nil {
 			ps = append(ps, map[string]any{"inlineData": map[string]string{"mimeType": p.mime, "data": base64.StdEncoding.EncodeToString(p.data)}})
 		} else {
 			ps = append(ps, map[string]any{"text": p.text})
@@ -229,34 +239,62 @@ func geminiOne(ctx context.Context, m brain, system string, history []turn, part
 	restMu.Lock()
 	plain := noThink[m.name]
 	restMu.Unlock()
+	if m.code {
+		payload["tools"] = []map[string]any{{"code_execution": map[string]any{}}}
+	}
+	config := map[string]any{}
 	if m.think != "" && !plain {
-		payload["generationConfig"] = map[string]any{"thinkingConfig": map[string]any{"thinkingLevel": m.think}}
+		config["thinkingConfig"] = map[string]any{"thinkingLevel": m.think}
+	}
+	for _, p := range parts {
+		if p.coarse {
+			config["mediaResolution"] = "MEDIA_RESOLUTION_LOW"
+		}
+	}
+	if len(config) > 0 {
+		payload["generationConfig"] = config
 	}
 	out, err := geminiCall(ctx, m.name, payload)
 	var e *apiError
-	if errors.As(err, &e) && e.status == http.StatusBadRequest && payload["generationConfig"] != nil && strings.Contains(strings.ToLower(e.body), "think") {
+	if errors.As(err, &e) && e.status == http.StatusBadRequest && config["thinkingConfig"] != nil && strings.Contains(strings.ToLower(e.body), "think") {
 		// Pengaturan berpikirnya tidak dikenal model ini, jadi dipakai bawaannya.
 		restMu.Lock()
 		noThink[m.name] = true
 		restMu.Unlock()
-		delete(payload, "generationConfig")
+		if delete(config, "thinkingConfig"); len(config) == 0 {
+			delete(payload, "generationConfig")
+		}
+		out, err = geminiCall(ctx, m.name, payload)
+	}
+	if errors.As(err, &e) && e.status == http.StatusBadRequest && m.code {
+		// Model ini tidak bisa menjalankan kode, jadi dihitung sendiri.
+		delete(payload, "tools")
 		out, err = geminiCall(ctx, m.name, payload)
 	}
 	if err != nil {
 		return "", err
 	}
 	var sb strings.Builder
+	whole := ""
 	if len(out.Candidates) > 0 {
 		for _, p := range out.Candidates[0].Content.Parts {
+			if p.Ran != nil { // tulisan sebelum hasil kodenya biasanya cuma rencana
+				whole += sb.String()
+				sb.Reset()
+			}
 			if !p.Thought {
 				sb.WriteString(p.Text)
 			}
 		}
 	}
-	if strings.TrimSpace(sb.String()) == "" {
+	a := sb.String()
+	if len(strings.TrimSpace(a))*2 < len(strings.TrimSpace(whole)) {
+		a = whole + a
+	}
+	if strings.TrimSpace(a) == "" {
 		return "", userError("AI tidak bisa menjawab yang itu.")
 	}
-	return sb.String(), nil
+	return a, nil
 }
 
 // chatAI menjalankan satu pekerjaan teks.

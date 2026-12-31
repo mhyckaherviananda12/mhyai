@@ -19,6 +19,7 @@ import (
 const wordMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 const wordSpaces = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ` +
+	`xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" ` +
 	`xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14"`
 
 const xmlHead = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n"
@@ -168,6 +169,10 @@ func (d *wordDoc) runs(text, style, color string, size float64) string {
 			s.WriteString("<w:r><w:br/></w:r>")
 		}
 		for _, p := range inline(line, style) {
+			if p.math != nil {
+				s.WriteString("<m:oMath>" + omml(p.math, d.mathProps(p.style, color, size)) + "</m:oMath>")
+				continue
+			}
 			s.WriteString(run(p.text, d.props(p.style, color, size)))
 		}
 	}
@@ -469,6 +474,10 @@ func (d *wordDoc) block(b docBlock) {
 		d.grid(b)
 	case "gambar":
 		d.pictures(b.pics)
+	case "rumus":
+		d.equation(b.text)
+	case "kode":
+		d.code(b.text)
 	}
 }
 
@@ -1035,6 +1044,7 @@ func (d *wordDoc) styles() string {
 	}
 	style("ListParagraph", "List Paragraph", "Normal", "", "<w:qFormat/>", "", "")
 	style("Caption", "caption", "Normal", "Normal", "<w:qFormat/>", auto(small, 0)+`<w:jc w:val="center"/>`, sizes(size-1))
+	style("Kode", "Kode", "Normal", "", "<w:qFormat/>", `<w:shd w:val="clear" w:color="auto" w:fill="F3F4F6"/>`+auto(1.05, 0)+`<w:jc w:val="left"/>`, `<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>`+sizes(math.Min(9.5, size-1.5)))
 	style("Quote", "Quote", "Normal", "Normal", "<w:qFormat/>", "", "<w:i/><w:iCs/>")
 	tiny := math.Min(9.5, size-1.5)
 	if l.look == "resmi" {
@@ -1171,6 +1181,7 @@ func writeWord(text string, art gallery) ([]byte, string, error) {
 	text = clip(text, 60000)
 	opts, body := splitLayout(text)
 	l := readLayout(opts, body)
+	body = guardTable(findMath(body))
 	s, title, err := drawPDF(text, wordLead[l.font], art)
 	if err != nil {
 		return nil, "", err
@@ -1185,7 +1196,7 @@ func writeWord(text string, art gallery) ([]byte, string, error) {
 	}
 	var lines []string
 	for _, t := range strings.Split(body, "\n") {
-		lines = append(lines, strings.TrimRight(wordText.Replace(t), " "))
+		lines = append(lines, strings.TrimRight(besideMath(t, wordText.Replace), " "))
 	}
 	d.compose(parseBlocks(lines), title)
 

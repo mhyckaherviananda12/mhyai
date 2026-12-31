@@ -80,7 +80,13 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 		return "", "", false
 	}
 	picture := m.image != nil || m.video != nil || m.sticker != nil
+	if m.empty() && isTask(q) {
+		return "berkas", strings.TrimSpace(q), true
+	}
 
+	if asksFile(s) && fromMaterial(s, m) {
+		return "berkas", s, true
+	}
 	if _, yes := take(&s, reRemind); yes {
 		skip(&s, reFiller)
 		if _, text, good := parseReminder(s, now); good && text != "" {
@@ -194,7 +200,7 @@ var reWork = words(`kerjakan|kerjain|jawab(?:in|kan)?|ketik(?:in|kan)?|salin|tul
 // fromMaterial menentukan apakah lampirannya bahan untuk dokumen baru. Foto yang cuma minta dijadikan
 // PDF bukan bahan tulisan, jadi dibiarkan.
 func fromMaterial(s string, m media) bool {
-	if m.video != nil || m.sticker != nil {
+	if m.sticker != nil {
 		return false
 	}
 	if m.image == nil || fileKind(s) == asWord {
@@ -218,6 +224,9 @@ func fromMaterial(s string, m media) bool {
 // documentRequest mengenali permintaan membuat berkas, misalnya "buatkan surat izin".
 func documentRequest(s string) (string, bool) {
 	whole := s
+	if asksFile(whole) {
+		return whole, true
+	}
 	if _, yes := take(&s, reWrite); !yes {
 		// "jadikan itu pdf" atau "kerjakan soal ini dalam bentuk pdf"
 		if (reToPDF.MatchString(whole) || reToWord.MatchString(whole)) && !reHowTo.MatchString(whole) {

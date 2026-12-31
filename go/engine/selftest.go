@@ -86,7 +86,7 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 	if p, err := shrink(photo, pictureMax); err == nil {
 		art["foto 1"] = p
 	}
-	const sample = "---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n![Foto uji](foto 1 | kecil)\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n"
+	const sample = "---\ngaya: modern\nwarna: biru\ndaftar isi: ya\n---\n# Uji Dokumen\n\n:::sampul\nContoh\n\nMhyAi\n:::\n\n## Isi\n\nTulisan **tebal** dan *miring*.\n\n![Foto uji](foto 1 | kecil)\n\n| A | B |\n|---|---:|\n| satu | Rp 1.000 |\n\nRumus $x_1^2$ dalam kalimat.\n\n$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$\n\n```\nprint(1)\n```\n"
 	check("dokumen", "rapi.pdf", func() ([]byte, error) {
 		if len(art) == 0 {
 			return nil, errors.New("fotonya tidak terbaca")

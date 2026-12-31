@@ -9,6 +9,9 @@ Kemampuan lain
 - `!cari` dan pertanyaan tentang hal terbaru dijawab memakai umpan berita Bing dan Wikipedia, lengkap dengan tautan sumber
 - Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
+- Menonton video yang dikirim atau dibalas dengan `!ai jelasin video ini`, gambar beserta suaranya, paling besar 50 MB. Tautan YouTube publik juga bisa. Hasilnya bisa langsung diminta sebagai dokumen
+- Tugas dan jawaban panjang otomatis dikirim sebagai PDF. Di Pengaturan bisa diganti Word atau tetap teks, dan `di chat aja` berlaku untuk satu pertanyaan
+- Rumus ditulis sebagai simbol di chat, digambar utuh di PDF, dan menjadi persamaan yang bisa diedit di Word
 - Video dengan `!s` atau `!sgif` menjadi stiker bersuara, atau tanpa suara lewat `!s bisu`
 - `!berkas`, `!surat`, atau kalimat seperti `!ai buatkan surat izin` menghasilkan PDF, sedangkan `!word` atau kalimat yang menyebut Word menghasilkan `.docx` yang bisa diedit dengan gaya judul, daftar, tabel, dan daftar isi bawaan Word. Sesudah dokumennya jadi, `jadikan word` atau `kirim pdfnya` mengganti bentuknya tanpa memakai AI. Foto yang dikirim di chat, gambar dari Wikimedia Commons beserta sumbernya, dan ilustrasi AI bisa dimasukkan ke dokumennya, misalnya `!word laporan praktikum, masukin foto tadi di bagian hasil`. Letaknya dipilih AI atau disebut penanya, dan gambarnya disimpan di HP paling lama 6 jam selama dokumennya masih bisa diubah. Gaya, kertas, huruf, spasi, margin, kolom, warna, sampul, daftar isi, dan nomor halaman mengikuti permintaan
 - Obrolan orang lain di tempat yang sama dipahami bila ditanya, dan `!rangkum` tanpa lampiran meringkas obrolan itu. Catatannya paling banyak 80 pesan selama 3 hari, disimpan di HP, dan bisa dimatikan di Pengaturan
@@ -25,7 +28,7 @@ Di Pengaturan ada dua mode. Publik menjawab semua orang. Privat hanya menjawab a
 Susunan folder
 
 - `go/engine` berisi mesin bot (pustaka whatsmeow) beserta ujinya
-- `go/engine/huruf` berisi huruf untuk PDF, yaitu potongan Liberation Serif, Liberation Sans, dan Carlito yang diganti namanya (SIL OFL 1.1)
+- `go/engine/huruf` berisi huruf untuk PDF, yaitu potongan Liberation Serif, Liberation Sans, Liberation Mono, dan Carlito, serta STIX Two untuk rumus, yang diganti namanya (SIL OFL 1.1)
 - `app` berisi aplikasi Android
 - `ci` berisi uji layar dan uji emulator
 
