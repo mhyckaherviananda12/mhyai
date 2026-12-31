@@ -61,6 +61,13 @@ func TestServerRamaiSaatBuatBerkas(t *testing.T) {
 		t.Fatal(models())
 	}
 
+	// Yang tersisa cuma server ramai, jadi tidak perlu menunggu sampai jatahnya terisi.
+	wakeAll()
+	calls = -1000
+	if got := textOfReply(t, r.sayFrom(text("!berkas makalah energi surya"), true)); !strings.Contains(got, "semenit") {
+		t.Fatal(got)
+	}
+
 	// Semua jatah habis, jamnya memakai waktu HP.
 	wakeAll()
 	apiHook = func(string, string) (int, string) { return 429, dayOut }

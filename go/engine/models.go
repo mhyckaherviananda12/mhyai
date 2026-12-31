@@ -223,6 +223,9 @@ func runAI(ctx context.Context, kind job, system string, history []turn, parts [
 		}
 		order = busy
 	}
+	if len(busy) > 0 && (isQuota(first) || crowded(first)) {
+		return "", errCrowded
+	}
 	if isQuota(first) {
 		return "", quotaError(wake)
 	}
@@ -234,6 +237,8 @@ var (
 	heavyLimit = 170 * time.Second
 	busyPause  = 3 * time.Second
 )
+
+var errCrowded = userError("Server AI-nya lagi ramai. Coba lagi sekitar semenit ya.")
 
 // rest menunggu sebentar. Hasilnya false bila waktu perintahnya keburu habis.
 func rest(ctx context.Context, d time.Duration) bool {
