@@ -78,8 +78,19 @@ js "window.__r=''; Promise.all(['/media/wa.db','/media/..%2Fwa.db','/kirim/../wa
 periksa "berkas bot tidak bisa dibaca halaman" "window.__r" "^404 404 404 404$"
 js "document.querySelector('#chatText').value='halo'; document.querySelector('#chatText').oninput(); document.querySelector('#chatSend').click(); 'ok'" >/dev/null; sleep 1
 periksa "belum tertaut tidak bisa mengirim" "document.querySelector('#chatText').value + ' ' + document.querySelector('#chatNote').textContent.slice(0, 15)" "^halo Belum tersambun"
-ke_aplikasi
-adb shell input keyevent KEYCODE_BACK; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 3
+# Dialog peluncur emulator bisa menelan satu ketukan, jadi tiap langkah dicek dan diulang paling banyak tiga kali.
+kembali_sampai() {
+  local i
+  for i in 1 2 3; do
+    ke_aplikasi
+    adb shell input keyevent KEYCODE_BACK; sleep 3
+    [ "$(js "String($1)")" = "true" ] && return 0
+    catat "INFO  tombol kembali diulang, $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
+  done
+}
+kembali_sampai "document.querySelector('#roomBox').hidden"
+periksa "tombol kembali menutup obrolan dulu" "String(document.querySelector('#roomBox').hidden && !document.querySelector('#tabChat').hidden)" "true"
+kembali_sampai "document.querySelector('#tabChat').hidden"
 periksa "tombol kembali pulang dari Chat" "String(document.querySelector('#tabChat').hidden && !document.querySelector('#tabBot').hidden)" "true"
 
 # 4. Proses dimatikan paksa, harus menyala sendiri
