@@ -3,7 +3,7 @@ package app.mhyai;
 import java.io.IOException;
 
 /**
- * Pintu ke mesin suara yang jauh lebih mirip, yaitu ZONOS3-Mini dari Zyphra (kode MIT, model Apache 2.0) yang berjalan di HP.
+ * Pintu ke mesin suara yang jauh lebih mirip, yaitu ZONOS3-Mini dari Zyphra (Apache 2.0) yang berjalan di HP.
  * Isinya di cpp/suara.cpp. Hanya dipakai untuk suara yang pemiliknya sudah membaca kalimat izin.
  */
 final class VoiceTwin {

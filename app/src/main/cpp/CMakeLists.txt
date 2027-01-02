@@ -1,4 +1,4 @@
-# Mesin suara yang meniru dari satu rekaman. Sumbernya ZONOS3-Mini dari Zyphra (kode MIT, model Apache 2.0) di atas ggml (MIT),
+# Mesin suara yang meniru dari satu rekaman. Sumbernya ZONOS3-Mini dari Zyphra (Apache 2.0) di atas ggml (MIT),
 # diambil ci/bangun-suara.sh pada versi yang dikunci. Yang dipakai hanya bagian pembuat suaranya, tanpa server.
 cmake_minimum_required(VERSION 3.18)
 project(suara C CXX)
