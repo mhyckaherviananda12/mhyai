@@ -130,6 +130,13 @@ final class SelfTestRunner {
             byte[] spare = tools.speakAs(say, voice[1]);
             ok &= spare.length > 48000;
             note.append(String.format(java.util.Locale.US, " pendek %.1f detik, sesudah prosesnya mati tetap jadi %.1f detik. rata-rata %.2f dari %.2f", seconds, spare.length / 48000.0, twin, usual));
+            // Satu suara ditinggalkan di daftar untuk menguji perekam kalimat izin di halaman Suara.
+            byte[] pcm = new byte[(wav[1].length - 44) / 2 * 2], longer = new byte[pcm.length * 3];
+            System.arraycopy(wav[1], 44, pcm, 0, pcm.length);
+            for (int i = 0; i < 3; i++) System.arraycopy(pcm, 0, longer, i * pcm.length, pcm.length);
+            short[] all = new short[longer.length / 2];
+            java.nio.ByteBuffer.wrap(longer).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(all);
+            Engine.addVoice(new File(c.getFilesDir(), "engine").getAbsolutePath(), "Uji", AudioClip.wav(all), tools);
             return (ok ? "ok " : "salah ") + note;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Membangun mesin suara yang mirip (ZONOS3-Mini dari Zyphra, Apache 2.0) untuk Android. Versinya dikunci, dan hanya
+# Membangun mesin suara yang mirip (ZONOS3-Mini dari Zyphra, kode MIT) untuk Android. Versinya dikunci, dan hanya
 # bagian pembuat suaranya yang diambil.
 set -e
 ZONOS_SHA=9d9dfaae33f8b8303f22966e7b047fb976f261b2

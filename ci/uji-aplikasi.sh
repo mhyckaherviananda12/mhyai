@@ -50,6 +50,22 @@ sleep 3
 periksa "QR bisa ditutup" "String(JSON.parse(Android.status()).qrState === '')" "true"
 js "document.querySelector('#navKey').click(); 'ok'" >/dev/null; sleep 2; layar 10c_kunci
 js "document.querySelector('#navBot').click(); document.querySelector('#navVoice').click(); 'ok'" >/dev/null; sleep 2; layar 10c2_suara
+# Perekam kalimat izin, lewat tanya izin mikrofon yang sesungguhnya. Emulatornya sunyi, jadi akhirnya memang harus ditolak.
+periksa "suara baru menunggu izin pemiliknya" "JSON.parse(Android.voices()).map(function(v){return v.twin}).join()" "^kunci$"
+js "document.querySelector('.twin button').click(); 'ok'" >/dev/null; sleep 1
+periksa "kalimat izin tampil" "document.querySelector('.twin .sentence').textContent" "^Aku setuju suaraku ditiru"
+js "document.querySelector('.twin .row button:last-child').click(); 'ok'" >/dev/null; sleep 4; layar 10c3_tanya_mikrofon
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+TITIK=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep permission_allow_foreground_only_button | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | awk 'NR==1{print int(($1+$3)/2), int(($2+$4)/2)}')
+[ -n "$TITIK" ] && { lulus "izin mikrofon ditanyakan"; adb shell input tap $TITIK; } || { gagal "izin mikrofon ditanyakan"; adb shell input keyevent KEYCODE_BACK; adb shell pm grant $PKG android.permission.RECORD_AUDIO; }
+sleep 7; layar 10c4_merekam
+periksa "sedang merekam" "document.querySelector('.twin .row button:last-child').textContent" "^Selesai membaca$"
+js "document.querySelector('.twin .row button:last-child').click(); 'ok'" >/dev/null
+tunggu_js "document.querySelector('.twin .row button:last-child').textContent === 'Mulai rekam'" 90 >/dev/null
+layar 10c5_ditolak
+periksa "rekaman sunyi ditolak dengan alasannya" "document.querySelector('.twin [role=status]').textContent" "diperiksa|terdengar|cocok|pendek|kosong"
+periksa "tetap terkunci" "JSON.parse(Android.voices())[0].twin" "^kunci$"
+js "Android.removeVoice(1); 'ok'" >/dev/null; sleep 1
 js "document.querySelector('#navBot').click(); document.querySelector('#navSet').click(); 'ok'" >/dev/null; sleep 2; layar 10d_atur
 periksa "mode privat tersimpan" "document.querySelector('#modePrivate').click(); String(JSON.parse(Android.getConfig()).private)" "true"
 sleep 2; layar 10e_privat

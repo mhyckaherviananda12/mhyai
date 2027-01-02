@@ -24,7 +24,7 @@ Halaman Suara membuat suara tiruan yang diolah di HP dan dipanggil dengan namany
 
 Nadanya mengikuti isi kalimat. AI memberi penanda `[marah]`, `[senang]`, `[kaget]`, `[sedih]`, `[lembut]`, atau `[biasa]`, yang juga bisa ditulis sendiri di pesannya. Suara biasa orangnya selalu jadi dasar, dan geserannya dikurangi sendiri bila suaranya mulai tidak mirip. Tiap frasa di antara dua tanda baca diucapkan sendiri lalu disambung dengan jeda yang mengikuti tanda baca, emosi, dan kebiasaan jeda orangnya. Contoh nada tiap emosi bisa ditambahkan di halaman Suara.
 
-Suara bisa dibuat jauh lebih mirip sesudah pemiliknya membaca satu kalimat acak langsung di HP ini. Bacaannya dicek isinya oleh AI dan suaranya dicocokkan di HP, jadi suara orang yang tidak hadir tidak bisa dibuka. Mesinnya ZONOS3-Mini dari Zyphra (Apache 2.0), diunduh sekali sekitar 1,1 GB, perlu HP 64 bit dengan RAM 6 GB ke atas, dan berjalan di proses terpisah. Bila gagal, pesannya dibuat mesin biasa. Contoh nada yang ditambahkan juga harus dari orang yang sama.
+Suara bisa dibuat jauh lebih mirip sesudah pemiliknya membaca satu kalimat acak langsung di HP ini. Bacaannya dicek isinya oleh AI dan suaranya dicocokkan di HP, jadi suara orang yang tidak hadir tidak bisa dibuka. Mesinnya ZONOS3-Mini dari Zyphra (kode MIT, model Apache 2.0), diunduh sekali sekitar 1,1 GB, perlu HP 64 bit dengan RAM 6 GB ke atas, dan berjalan di proses terpisah. Bila gagal, pesannya dibuat mesin biasa. Contoh nada yang ditambahkan juga harus dari orang yang sama.
 
 Mesin biasanya diunduh aplikasi saat pertama dipakai, yaitu Pocket TTS Indonesia dari anak10thn yang dibangun di atas Kyutai Pocket TTS (CC BY 4.0), dan WeSpeaker ResNet34-LM (CC BY 4.0).
 
