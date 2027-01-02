@@ -4,10 +4,16 @@ import android.content.Context;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,24 +33,18 @@ import ai.onnxruntime.TensorInfo;
 /**
  * Suara tiruan di HP. Ucapannya dibuat Pocket TTS Indonesia (CC BY 4.0, anak10thn dan Kyutai),
  * pencocokan pembicara memakai WeSpeaker ResNet34-LM (CC BY 4.0). Modelnya diunduh sekali.
- * Suara yang pemiliknya sudah membaca kalimat izin memakai mesin yang jauh lebih mirip, lihat VoiceTwin.
  */
 final class VoiceLab {
     /** Kemiripan paling rendah agar dua rekaman dianggap orang yang sama. */
     static final double SAME = 0.55;
     static final int RATE = AudioClip.RATE;
-    /** Kemiripan paling rendah antara yang membaca kalimat izin dan rekamannya. */
-    private static final double CONSENTING = 0.5;
-    /** Nama isian di berkas suara untuk ciri mesin yang mirip dan tanda izin pemiliknya. Dibaca juga oleh mesin Go. */
-    static final String TWIN = "kembar", CONSENT = "izin";
-    /** Seberapa kuat mesin yang mirip berpegang pada suara contohnya. Lebih dari ini kata-katanya mulai kabur. */
-    private static final float GUIDE = 1.5f;
     private static final int PROMPT = 12 * RATE, FRAME = 1920, WIDTH = 1024, LATENT = 32, PRINT = 256;
     private static final float TEMPERATURE = 0.3f, END = -6f;
     /** Langkah tambahan sesudah tanda selesai, karena ekor kata terakhir masih berbunyi. */
     private static final int TAIL = 10;
     /** Detik per huruf paling cepat yang masih wajar. */
     private static final double SHORTEST = 0.04;
+    private static final String HUB = "https://huggingface.co/";
     private static final String POCKET = "anak10thn/pocket-tts-indonesian/resolve/382fe85ca848546efb04bf1b7fdba78c6396e2ce/onnx/";
     private static final String[][] MODELS = {
             {"penyandi.onnx", POCKET + "mimi_encoder.onnx", "ec1ec959af10d161776a4385043448409e371312ceed5d7ff2ee7e47c24b766a"},
@@ -67,10 +67,36 @@ final class VoiceLab {
         return true;
     }
 
-    /** Unduh model yang belum ada. */
+    /** Unduh model yang belum ada. Isinya harus cocok dengan sidik SHA-256. */
     private void prepare() throws Exception {
-        for (String old : new String[]{"warna.onnx", "ciri.onnx"}) new File(dir, old).delete(); // mesin versi lama
-        for (String[] m : MODELS) ModelStore.fetch(dir, m, null);
+        synchronized (VoiceLab.class) {
+            dir.mkdirs();
+            for (String old : new String[]{"warna.onnx", "ciri.onnx"}) new File(dir, old).delete(); // mesin versi lama
+            for (String[] m : MODELS) {
+                File f = new File(dir, m[0]);
+                if (f.exists()) continue;
+                File part = new File(dir, m[0] + ".unduh");
+                MessageDigest sha = MessageDigest.getInstance("SHA-256");
+                HttpURLConnection h = (HttpURLConnection) new URL(HUB + m[1]).openConnection();
+                h.setConnectTimeout(20000);
+                h.setReadTimeout(30000);
+                try {
+                    if (h.getResponseCode() != 200) throw new IOException("Mesin suara gagal diunduh (" + h.getResponseCode() + "), coba lagi nanti");
+                    try (InputStream in = h.getInputStream(); OutputStream o = new FileOutputStream(part)) {
+                        byte[] buf = new byte[65536];
+                        for (int n; (n = in.read(buf)) > 0; ) { o.write(buf, 0, n); sha.update(buf, 0, n); }
+                    }
+                } catch (java.net.SocketException | java.net.SocketTimeoutException | java.net.UnknownHostException e) {
+                    throw new IOException("Mesin suara gagal diunduh, periksa internet");
+                } finally {
+                    h.disconnect();
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte b : sha.digest()) hex.append(String.format("%02x", b));
+                if (!hex.toString().equals(m[2])) { part.delete(); throw new IOException("Unduhan mesin suara rusak, coba lagi"); }
+                if (!part.renameTo(f)) throw new IOException("Mesin suara gagal disimpan");
+            }
+        }
     }
 
     /** Sesi model yang dibuka bersama dan ditutup bersama, supaya memori lekas kembali. */
@@ -158,18 +184,6 @@ final class VoiceLab {
         return learn(VoiceDsp.fromPcm(sampleWav, 44));
     }
 
-    /** Tambahkan ciri untuk mesin yang mirip ke berkas suaranya. */
-    static byte[] withTwin(byte[] voice, byte[] twin) {
-        Map<String, byte[]> box = VoiceBox.open(voice);
-        box.put(TWIN, twin);
-        return VoiceBox.pack(box);
-    }
-
-    /** Ciri suara untuk mesin yang mirip, dari rekaman yang sama. */
-    static byte[] twinPrint(float[] sample, File model, int threads) throws IOException {
-        return bytes(VoiceTwin.learn(model.getAbsolutePath(), VoiceDsp.resample(VoiceDsp.tidy(sample, RATE), RATE, 16000), threads));
-    }
-
     /** Isinya ciri pembicara untuk menilai hasil, contoh suara yang sudah disandikan, catatan gaya bicaranya, lalu kebiasaan jedanya. */
     byte[] learn(float[] sample) throws Exception {
         float[] clean = VoiceDsp.tidy(sample, RATE);
@@ -250,236 +264,35 @@ final class VoiceLab {
         Line(VoicePhrase phrase, VoiceMood feel) { this.phrase = phrase; this.feel = feel; }
     }
 
-    static Map<String, byte[]> unpack(byte[] voice) {
+    /**
+     * Membacakan teks dengan suara yang sudah dipelajari. Hasilnya PCM 24 kHz. Penanda seperti [marah] berlaku sampai
+     * penanda berikutnya.
+     */
+    byte[] speak(String text, byte[] voice) throws Exception {
         Map<String, byte[]> box = VoiceBox.open(voice);
         if (VoiceBox.open(box.get("")).size() > 1) { // contoh emosi buatan pemiliknya membungkus berkas suara aslinya
             Map<String, byte[]> own = VoiceBox.open(box.remove(""));
             own.putAll(box);
             box = own;
         }
-        return box;
-    }
+        Person person = new Person(box.get(""));
+        float[] habit = box.containsKey("jeda") ? floats(box.get("jeda")) : null;
 
-    /** Pecah teks menjadi frasa beserta emosinya. Penanda seperti [marah] berlaku sampai penanda berikutnya. */
-    private static List<Line> lines(String text) throws IOException {
         List<Line> lines = new ArrayList<>();
         java.util.regex.Matcher tag = TAG.matcher(text);
         VoiceMood mood = VoiceMood.PLAIN;
-        int at = 0;
+        int at = 0, length = 0;
         for (boolean more = true; more; ) {
             more = tag.find();
-            for (VoicePhrase p : VoicePhrase.split(WordPieces.plain(text.substring(at, more ? tag.start() : text.length())))) lines.add(new Line(p, mood));
+            for (VoicePhrase p : VoicePhrase.split(WordPieces.plain(text.substring(at, more ? tag.start() : text.length())))) {
+                lines.add(new Line(p, mood));
+                length += p.text.length();
+            }
             if (!more) break;
             at = tag.end();
             mood = VoiceMood.of(tag.group(1));
         }
         if (lines.isEmpty()) throw new IOException("Tidak ada kata yang bisa dibacakan");
-        return lines;
-    }
-
-    /** Suara ini punya ciri untuk mesin yang mirip dan pemiliknya sudah memberi izin. */
-    static boolean allowed(byte[] voice) {
-        Map<String, byte[]> box = unpack(voice);
-        return box.containsKey(TWIN) && box.containsKey(CONSENT);
-    }
-
-    /**
-     * Cocokkan orang yang baru membaca kalimat izin dengan suara yang mau ditiru. Bila orangnya sama, berkas suaranya
-     * dikembalikan dengan tanda izin.
-     */
-    byte[] consent(byte[] voice, float[] live) throws Exception {
-        Map<String, byte[]> box = VoiceBox.open(voice);
-        if (!box.containsKey(TWIN)) throw new IOException("Suara ini ditambahkan di versi lama. Hapus lalu tambahkan lagi rekamannya dulu");
-        float[] clean = VoiceDsp.tidy(live, RATE);
-        if (clean.length < 2 * RATE) throw new IOException("Suaranya tidak terdengar jelas, coba baca lagi lebih dekat ke HP");
-        double alike;
-        try (Models m = new Models(2)) { alike = VoiceDsp.cosine(new Person(box.get("")).who, person(m, clean)); }
-        if (alike < CONSENTING) throw new IOException("Suara yang membaca tidak cocok dengan rekamannya. Yang membaca harus pemilik suaranya sendiri");
-        box.put(CONSENT, new byte[]{1});
-        return VoiceBox.pack(box);
-    }
-
-    /** Frasa yang diucapkan dalam satu tarikan oleh mesin yang mirip, bisa lebih dari satu kalimat. */
-    private static final class Group {
-        /** Kata terbanyak dalam satu tarikan, dan paling sedikit supaya tidak ada kata tambahan di ujungnya. */
-        static final int MOST = 26, LEAST = 6;
-        /** Kalimat penutup untuk teks yang sangat pendek. Mesinnya suka menambah kata sendiri di situ, jadi ia diberi kalimat ini lalu bagiannya dibuang. */
-        static final String FILLER = " Burung kecil terbang di atas sungai yang tenang.";
-        static final int FILLER_BEATS = VoicePace.syllables("burung kecil terbang di atas sungai yang tenang");
-
-        final List<VoicePhrase> phrases = new ArrayList<>();
-        final VoiceMood feel;
-        int words, beats;
-        final List<int[]> made = new ArrayList<>();
-        final List<Boolean> moody = new ArrayList<>();
-
-        Group(VoiceMood feel) { this.feel = feel; }
-
-        void add(VoicePhrase p) {
-            phrases.add(p);
-            words += p.words();
-            beats += VoicePace.syllables(p.text);
-        }
-
-        VoicePhrase last() { return phrases.get(phrases.size() - 1); }
-
-        boolean takes(Group next) { return feel == next.feel && last().longer == 0 && words + next.words <= MOST; }
-
-        boolean brief() { return words <= 3; }
-
-        String spoken() {
-            StringBuilder s = new StringBuilder();
-            boolean fresh = true;
-            for (VoicePhrase p : phrases) {
-                if (s.length() > 0) s.append(' ');
-                s.append(fresh ? Character.toUpperCase(p.text.charAt(0)) + p.text.substring(1) : p.text);
-                s.append(p.mark == '\u2026' ? "..." : p.mark == ' ' ? "" : String.valueOf(p.mark));
-                fresh = !p.open();
-            }
-            if (last().mark == ' ') s.append(',');
-            return brief() ? s + (last().open() ? "." : "") + FILLER : s.toString();
-        }
-
-        String marked() {
-            StringBuilder s = new StringBuilder();
-            for (VoicePhrase p : phrases) s.append(s.length() > 0 ? " " : "").append(p.text).append(p == last() && p.open() ? ',' : p.mark);
-            return s.toString();
-        }
-
-        /** Letak tiap tanda baca di tengahnya, dari 0 sampai 1 menurut suku kata. */
-        double[] where() {
-            double[] out = new double[phrases.size() - 1];
-            int sum = 0;
-            for (int i = 0; i < out.length; i++) out[i] = (sum += VoicePace.syllables(phrases.get(i).text)) / (double) beats;
-            return out;
-        }
-
-        double[] wants(float[] habit, double pace, Random random) {
-            double[] out = new double[phrases.size() - 1];
-            for (int i = 0; i < out.length; i++) {
-                VoicePhrase p = phrases.get(i);
-                out[i] = p.mark == ' ' ? 0 : p.mark == ',' ? p.comma(feel, habit, pace) : p.rest(feel, habit, pace, random);
-            }
-            return out;
-        }
-    }
-
-    /**
-     * Sama seperti speak, tetapi memakai mesin yang jauh lebih mirip. Kalimatnya diucapkan utuh, jadi lagunya wajar,
-     * lalu jeda di tanda bacanya dipanjangkan sesuai kebiasaan orangnya. files berisi pembuat ucapan dan pembaca suaranya.
-     */
-    byte[] speakTwin(String text, byte[] voice, File[] files, int threads) throws Exception {
-        Map<String, byte[]> box = unpack(voice);
-        Person person = new Person(box.get(""));
-        float[] habit = box.containsKey("jeda") ? floats(box.get("jeda")) : null, twin = floats(box.get(TWIN));
-        List<Group> groups = new ArrayList<>();
-        int beats = 0;
-        for (Line l : lines(text)) {
-            Group g = groups.isEmpty() ? null : groups.get(groups.size() - 1), next = new Group(l.feel);
-            next.add(l.phrase);
-            beats += next.beats;
-            if (g != null && g.takes(next) && (g.last().open() || g.words < Group.LEAST)) g.add(l.phrase);
-            else groups.add(next);
-        }
-        for (int i = groups.size() - 1; i > 0; i--) {
-            Group g = groups.get(i), before = groups.get(i - 1);
-            if (g.words >= Group.LEAST || !before.takes(g)) continue;
-            for (VoicePhrase p : g.phrases) before.add(p);
-            groups.remove(i);
-        }
-        Map<String, float[]> moods = new HashMap<>();
-        for (Group g : groups) {
-            String sample = sampleFor(box, g.feel);
-            if (sample == null || moods.containsKey(sample)) continue;
-            Map<String, byte[]> own = VoiceBox.open(box.get(sample));
-            // Contoh nadanya harus dari orang yang sama, karena izinnya hanya untuk orang itu.
-            boolean same = own.containsKey(TWIN) && VoiceDsp.cosine(person.who, new Person(own.get("")).who) > CONSENTING;
-            moods.put(sample, same ? floats(own.get(TWIN)) : null);
-        }
-
-        Random random = new Random();
-        long pen = VoiceTwin.openPen(files[0].getAbsolutePath(), threads);
-        try {
-            int tries = beats <= 110 ? 2 : 1;
-            long begun = System.nanoTime();
-            double written = 0;
-            for (Group g : groups) {
-                int n = g.beats + (g.brief() ? Group.FILLER_BEATS : 0);
-                double usual = n / VoicePace.target(g.marked(), g.feel.tempo(person.style)), most = usual * 1.5 + 0.7 * g.phrases.size() + 0.8;
-                String sample = sampleFor(box, g.feel);
-                float[] special = sample == null ? null : moods.get(sample);
-                int[] spare = null;
-                double far = Double.MAX_VALUE;
-                int enough = g.brief() ? 3 : tries;
-                for (int i = 0; i < enough + 3 && g.made.size() < enough; i++) {
-                    boolean own = special != null && g.made.isEmpty();
-                    int[] made = VoiceTwin.write(pen, g.spoken(), own ? special : twin, GUIDE, random.nextInt(1 << 30), (int) ((most + 2) * 15));
-                    double seconds = made[0] < 0 ? 99 : (made[0] - made[1]) / 15.0;
-                    written += (made.length - 2) / 150.0;
-                    // Di HP yang pelan cukup satu kali coba, supaya pesannya tidak kelamaan.
-                    if ((System.nanoTime() - begun) / 1e9 > 20 + 1.6 * written) tries = enough = 1;
-                    // Yang tidak pernah selesai, terlalu pendek, atau terlalu panjang berarti ada kata yang hilang atau bertambah.
-                    if (seconds > usual * 0.5 && seconds < most) { g.made.add(made); g.moody.add(own); }
-                    else if (Math.abs(seconds - usual) < far) { far = Math.abs(seconds - usual); spare = made; }
-                }
-                if (g.made.isEmpty()) { g.made.add(spare); g.moody.add(false); }
-            }
-        } finally {
-            VoiceTwin.closePen(pen);
-        }
-
-        List<VoicePart> parts = new ArrayList<>();
-        double[] pause = new double[groups.size()];
-        long mouth = VoiceTwin.openMouth(files[1].getAbsolutePath(), threads);
-        try (Models m = new Models(2)) {
-            for (int i = 0; i < groups.size(); i++) {
-                Group g = groups.get(i);
-                float[] style = g.feel.tempo(person.style);
-                String chunk = g.marked();
-                double[] where = g.where();
-                VoicePart best = null;
-                double score = -99, alike = 0;
-                for (int k = 0; k < g.made.size(); k++) {
-                    VoicePart p = VoicePart.whole(VoiceDsp.resample(VoiceTwin.speakOut(mouth, g.made.get(k)), 44100, RATE), RATE);
-                    double s = 0;
-                    if (g.brief()) {
-                        boolean[] sure = new boolean[1];
-                        p = p.before(RATE, g.beats / (double) (g.beats + Group.FILLER_BEATS), sure);
-                        if (!sure[0]) s = -2;
-                    }
-                    boolean tiny = p.spoken < RATE / 5;
-                    double same = tiny ? 0 : VoiceDsp.cosine(person.who, person(m, p.speech()));
-                    s += tiny ? -5 : VoicePace.score(same, p.speech(), RATE, chunk, style) - 0.03 * Math.max(0, where.length - VoicePace.gaps(p.speech(), RATE).size());
-                    if (g.moody.get(k)) s += LOSS * 2;
-                    if (s > score) { score = s; best = p; alike = same; }
-                }
-                best = finish(m, best, alike, g.feel, person, style, chunk, g.last(), false);
-                double pace = VoicePace.target(chunk, style);
-                if (where.length > 0) best = best.breathe(RATE, where, g.wants(habit, pace, random));
-                parts.add(best.level(RATE, LEVEL * Math.pow(10, g.feel.loud / 20)));
-                pause[i] = g.last().rest(g.feel, habit, pace, random);
-                if (i + 1 < groups.size() && groups.get(i + 1).feel != g.feel && !g.last().open()) pause[i] += 0.12;
-            }
-        } finally {
-            VoiceTwin.closeMouth(mouth);
-        }
-        pause[pause.length - 1] = 0.3;
-        float[] out = VoicePart.join(parts, pause, RATE);
-        VoiceMood.soften(out);
-        return VoiceDsp.toPcm(out);
-    }
-
-    /**
-     * Membacakan teks dengan suara yang sudah dipelajari. Hasilnya PCM 24 kHz. Penanda seperti [marah] berlaku sampai
-     * penanda berikutnya.
-     */
-    byte[] speak(String text, byte[] voice) throws Exception {
-        Map<String, byte[]> box = unpack(voice);
-        Person person = new Person(box.get(""));
-        float[] habit = box.containsKey("jeda") ? floats(box.get("jeda")) : null;
-        List<Line> lines = lines(text);
-        int length = 0;
-        for (Line l : lines) length += l.phrase.text.length();
 
         List<VoicePart> parts = new ArrayList<>();
         double[] pause = new double[lines.size()];
@@ -572,11 +385,6 @@ final class VoiceLab {
             if (moody.get(i)) s += LOSS * 2;
             if (s > score) { score = s; best = p; alike = same; }
         }
-        return finish(m, best, alike, feel, person, style, chunk, phrase, true);
-    }
-
-    /** Emosi, nada sambung, dan laju untuk ucapan yang terpilih. */
-    private static VoicePart finish(Models m, VoicePart best, double alike, VoiceMood feel, Person person, float[] style, String chunk, VoicePhrase phrase, boolean falling) throws Exception {
         if (best.spoken >= RATE / 4) {
             float[] sound = best.sound();
             // Nadanya diubah sebanyak yang masih terdengar seperti orangnya.
@@ -586,7 +394,7 @@ final class VoiceLab {
                 best = p;
                 break;
             }
-            if (falling && phrase.open()) best = best.with(VoiceMood.hold(best.sound(), RATE));
+            if (phrase.open()) best = best.with(VoiceMood.hold(best.sound(), RATE));
             double pace = VoicePace.longer(best.speech(), RATE, chunk, style);
             // Suara lama belum punya catatan laju, jadi laju emosinya dipasang langsung.
             best = best.pace(RATE, person.style == null ? pace / feel.pace : pace);

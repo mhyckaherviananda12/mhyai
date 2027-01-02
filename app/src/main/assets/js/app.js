@@ -273,102 +273,11 @@
       };
       item.appendChild(label);
       item.appendChild(remove);
-      item.appendChild(twinRow(v));
       item.appendChild(styleNote(v));
       item.appendChild(moodRow(v));
       box.appendChild(item);
     });
   }
-
-  // Mesin yang sangat mirip. Terbuka sesudah pemilik suaranya membaca satu kalimat acak langsung di HP ini.
-  var proving = { n: 0, sentence: '', state: '', msg: '' }, twinTimer = 0;
-
-  function make(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text) e.textContent = text;
-    return e;
-  }
-
-  function size(mb) { return mb >= 950 ? (mb / 1000).toFixed(1).replace('.', ',') + ' GB' : mb + ' MB'; }
-
-  function twinRow(v) {
-    var wrap = make('div', 'style twin'), t = parse(A && A.twinState ? A.twinState() : '{}', {});
-    if (!t.bisa) { wrap.hidden = true; return wrap; }
-    if (v.twin === 'lama') {
-      wrap.appendChild(make('p', 'hint', 'Mau jauh lebih mirip? Hapus suara ini, lalu tambahkan lagi rekamannya.'));
-      return wrap;
-    }
-    if (v.twin === 'izin') {
-      if (t.siap) { wrap.appendChild(make('p', 'twin-on', 'Sangat mirip aktif')); return wrap; }
-      var get = make('button', 'soft wide', t.persen >= 0 ? 'Mengunduh mesin ' + t.persen + '%' : 'Unduh mesin suaranya, ' + size(t.sisa));
-      get.disabled = t.persen >= 0;
-      get.dataset.twin = '1';
-      get.onclick = function () { A.twinDownload(); watchTwin(); showVoices(); };
-      wrap.appendChild(get);
-      wrap.appendChild(make('p', 'hint', 'Cukup sekali, sebaiknya pakai Wi-Fi. Sebelum selesai, suaranya masih memakai mesin biasa.'));
-      if (t.persen >= 0) watchTwin();
-      return wrap;
-    }
-    if (proving.n !== v.n) {
-      var open = make('button', 'soft wide', 'Buat jauh lebih mirip');
-      open.onclick = function () { proving = { n: v.n, sentence: A.voiceSentence(), state: '', msg: '' }; showVoices(); };
-      wrap.appendChild(open);
-      return wrap;
-    }
-    wrap.appendChild(make('p', 'hint', 'Pemilik suaranya perlu membaca kalimat ini langsung di HP ini, tanda dia setuju suaranya ditiru. Suara orang yang tidak ada di sini tidak bisa dibuka.'));
-    wrap.appendChild(make('p', 'sentence', proving.sentence));
-    var row = make('div', 'row'), on = proving.state === 'rekam', wait = proving.state === 'cek';
-    var go = make('button', on ? 'primary' : 'soft', wait ? 'Mencocokkan' : on ? 'Selesai membaca' : 'Mulai rekam'), no = make('button', 'soft', 'Batal');
-    go.disabled = wait;
-    go.onclick = function () {
-      proving.msg = '';
-      if (on) { proving.state = 'cek'; A.recordStop(v.n, proving.sentence); showVoices(); } else A.recordStart();
-    };
-    no.disabled = wait;
-    no.onclick = function () { A.recordCancel(); proving = { n: 0, sentence: '', state: '', msg: '' }; showVoices(); };
-    row.appendChild(no);
-    row.appendChild(go);
-    wrap.appendChild(row);
-    var msg = make('p', 'hint', on ? 'Merekam. Baca dengan suara biasa, lalu ketuk Selesai membaca.' : proving.msg);
-    msg.setAttribute('role', 'status');
-    wrap.appendChild(msg);
-    return wrap;
-  }
-
-  // 'izin' berarti Android sedang menanyakan izin mikrofon.
-  window.onRecord = function (err) {
-    if (err === 'izin' || !proving.n) return;
-    proving.state = err ? '' : 'rekam';
-    proving.msg = err;
-    showVoices();
-  };
-
-  window.onProof = function (err, n) {
-    if (err) {
-      // Kalimatnya diganti tiap percobaan.
-      proving = { n: n, sentence: A.voiceSentence(), state: '', msg: err };
-    } else {
-      proving = { n: 0, sentence: '', state: '', msg: '' };
-      Native.toast(parse(A.twinState(), {}).siap ? 'Cocok. Sekarang suaranya jauh lebih mirip' : 'Cocok. Tinggal unduh mesin suaranya');
-    }
-    showVoices();
-  };
-
-  function watchTwin() {
-    clearInterval(twinTimer);
-    twinTimer = setInterval(function () {
-      var t = parse(A.twinState(), {}), b = document.querySelectorAll('[data-twin]');
-      if (t.persen < 0) return;
-      for (var i = 0; i < b.length; i++) { b[i].disabled = true; b[i].textContent = t.persen > 99 ? 'Memeriksa unduhan' : 'Mengunduh mesin ' + t.persen + '%'; }
-    }, 1000);
-  }
-
-  window.onTwin = function (err) {
-    clearInterval(twinTimer);
-    Native.toast(err || 'Mesin suaranya siap. Suaramu sekarang jauh lebih mirip');
-    showVoices();
-  };
 
   // Catatan gaya bicara di bawah tiap suara. Ketuk untuk mengubah.
   function styleNote(v) {

@@ -84,13 +84,12 @@ func Voices(dir string) string {
 		Style string `json:"style,omitempty"`
 
 		Extra []string `json:"extra,omitempty"` // contoh nada yang sudah ditambahkan
-		Twin  string   `json:"twin"`            // bisa tidaknya dibuat sangat mirip, lihat twinState
 	}
 	list := []row{}
 	saved := loadVoices(dir)
 	calls := voiceCalls(saved)
 	for _, v := range saved {
-		list = append(list, row{v.N, v.Name, v.nick(), calls[v.N], v.Style, extrasOf(dir, v.N), twinState(dir, v.N)})
+		list = append(list, row{v.N, v.Name, v.nick(), calls[v.N], v.Style, extrasOf(dir, v.N)})
 	}
 	data, _ := json.Marshal(list)
 	return string(data)

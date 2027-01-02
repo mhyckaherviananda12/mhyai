@@ -79,8 +79,6 @@ type fakeHost struct {
 	frames []byte
 	menu   []byte
 	sound  []byte
-
-	stranger bool // yang membaca kalimat izin orang lain
 }
 
 func (h *fakeHost) Event(string, string)                 {}
@@ -111,12 +109,6 @@ func (h *fakeHost) PdfPage(path string, page, width int) ([]byte, error) {
 func (h *fakeHost) Thumbnail([]byte) ([]byte, error)         { return []byte{0xff, 0xd8}, nil }
 func (h *fakeHost) MenuImage() ([]byte, error)               { return h.menu, nil }
 func (h *fakeHost) VoicePrint(sample []byte) ([]byte, error) { return []byte("ciri"), nil }
-func (h *fakeHost) VoiceConsent(tone, live []byte) ([]byte, error) {
-	if h.stranger {
-		return nil, errors.New("java.io.IOException: Suara yang membaca tidak cocok dengan rekamannya")
-	}
-	return append(tone, "\x04izin\x01\x00\x00\x00\x01"...), nil
-}
 func (h *fakeHost) SpeakAs(text string, tone []byte) ([]byte, error) {
 	h.calls = append(h.calls, string(tone)+" "+text)
 	return make([]byte, 48000), nil

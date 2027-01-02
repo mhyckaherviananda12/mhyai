@@ -129,31 +129,10 @@ public class MediaTools implements Host {
     }
 
     @Override
-    public byte[] voicePrint(byte[] sample) throws Exception {
-        byte[] voice = new VoiceLab(context).print(sample);
-        try {
-            return TwinService.learn(context, voice, sample);
-        } catch (Exception e) {
-            android.util.Log.w("suara", "Ciri untuk mesin yang mirip gagal dibuat", e);
-            return voice;
-        }
-    }
+    public byte[] voicePrint(byte[] sample) throws Exception { return new VoiceLab(context).print(sample); }
 
-    /** Cocokkan pembaca kalimat izin dengan suaranya. Hasilnya suara yang sama dengan tanda izin. */
-    public byte[] voiceConsent(byte[] voice, byte[] live) throws Exception { return new VoiceLab(context).consent(voice, VoiceDsp.fromPcm(live, 44)); }
-
-    /** Dibuat mesin yang mirip bila pemilik suaranya sudah memberi izin. Bila mesinnya gagal, dipakai mesin biasa supaya pesannya tetap terkirim. */
-    public byte[] speakAs(String text, byte[] voice) throws Exception {
-        if (TwinService.usable(context, voice)) {
-            try {
-                return TwinService.speak(context, text, voice);
-            } catch (Exception e) {
-                android.util.Log.w("suara", "Mesin yang mirip gagal", e);
-                app.mhyai.core.engine.Engine.note("Suara mirip gagal, dipakai mesin biasa. " + e.getMessage());
-            }
-        }
-        return new VoiceLab(context).speak(text, voice);
-    }
+    @Override
+    public byte[] speakAs(String text, byte[] voice) throws Exception { return new VoiceLab(context).speak(text, voice); }
 
     /* ---------------- Stiker ---------------- */
 

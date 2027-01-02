@@ -152,7 +152,7 @@ final class AudioClip {
         return out;
     }
 
-    static byte[] wav(short[] pcm) throws IOException {
+    private static byte[] wav(short[] pcm) throws IOException {
         ByteBuffer b = ByteBuffer.allocate(44 + pcm.length * 2).order(ByteOrder.LITTLE_ENDIAN);
         b.put("RIFF".getBytes("US-ASCII")).putInt(36 + pcm.length * 2).put("WAVEfmt ".getBytes("US-ASCII"));
         b.putInt(16).putShort((short) 1).putShort((short) 1).putInt(RATE).putInt(RATE * 2).putShort((short) 2).putShort((short) 16);

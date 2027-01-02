@@ -28,7 +28,6 @@ final class SelfTestRunner {
             o.put("suara", clips(c));
             o.put("tiru", clone(c, out));
             o.put("rasa", feel(c, out));
-            o.put("mirip", twin(c, tools, out));
             o.put("simpan", keep(c, tools));
             o.put("bunyi", sound(c, tools));
             return o.toString();
@@ -76,61 +75,6 @@ final class SelfTestRunner {
             String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik, panjang%s",
                     same, differ, own, other, length, took, each);
             return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
-        } catch (Throwable e) {
-            return "galat " + android.util.Log.getStackTraceString(e);
-        }
-    }
-
-    /**
-     * Mesin yang sangat mirip di prosesnya sendiri. Orang lain tidak boleh memberi izin, hasilnya harus jauh lebih mirip
-     * daripada mesin biasa, dan bila prosesnya mati pesannya tetap jadi.
-     */
-    private static String twin(Context c, MediaTools tools, File out) {
-        try {
-            VoiceLab lab = new VoiceLab(c);
-            StringBuilder note = new StringBuilder(TwinService.state(c));
-            byte[][] wav = new byte[4][], voice = new byte[4][];
-            for (int i = 0; i < 4; i++) { wav[i] = read(c, "uji-orang" + i + ".mp3"); voice[i] = tools.voicePrint(wav[i]); }
-            boolean ok = true;
-            for (int i = 0; i < 4; i++) {
-                ok &= !VoiceLab.allowed(voice[i]);
-                try { tools.voiceConsent(voice[i], wav[(i + 1) % 4]); ok = false; note.append(" ORANG LAIN DITERIMA"); } catch (java.io.IOException expected) { }
-                voice[i] = tools.voiceConsent(voice[i], wav[i]);
-                ok &= VoiceLab.allowed(voice[i]);
-            }
-            long start = System.currentTimeMillis();
-            TwinService.download(c);
-            note.append(String.format(java.util.Locale.US, " unduh %.0f detik.", (System.currentTimeMillis() - start) / 1000.0));
-            String say = "Menurutku sih, lebih baik kita kerjain sekarang, daripada nanti numpuk. Kamu mau bantu nggak?";
-            double usual = 0, twin = 0;
-            for (int i = 0; i < 4; i++) {
-                float[] real = VoiceDsp.fromPcm(wav[i], 44);
-                start = System.currentTimeMillis();
-                byte[] pcm = TwinService.speak(c, say, voice[i]);
-                double took = (System.currentTimeMillis() - start) / 1000.0;
-                try (OutputStream o = new FileOutputStream(new File(out, "mirip" + i + ".pcm"))) { o.write(pcm); }
-                double a = lab.similarity(real, VoiceDsp.fromPcm(pcm, 0)), b = lab.similarity(real, VoiceDsp.fromPcm(lab.speak(say, voice[i]), 0));
-                twin += a / 4;
-                usual += b / 4;
-                note.append(String.format(java.util.Locale.US, " orang %d %.2f dari %.2f, %.1f detik suara dalam %.1f detik.", i, a, b, pcm.length / 48000.0, took));
-            }
-            ok &= twin > usual + 0.08;
-            byte[] brief = TwinService.speak(c, "Oke siap.", voice[1]);
-            try (OutputStream o = new FileOutputStream(new File(out, "mirip4.pcm"))) { o.write(brief); }
-            double seconds = brief.length / 48000.0;
-            ok &= seconds > 0.5 && seconds < 2.6;
-            // Matikan prosesnya di tengah jalan, seperti saat HP kehabisan memori.
-            new Thread(() -> {
-                for (int i = 0; i < 100; i++) {
-                    try { Thread.sleep(200); } catch (InterruptedException e) { return; }
-                    for (android.app.ActivityManager.RunningAppProcessInfo p : ((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getRunningAppProcesses())
-                        if (p.processName.endsWith(":suara") && i > 12) { android.os.Process.killProcess(p.pid); return; }
-                }
-            }).start();
-            byte[] spare = tools.speakAs(say, voice[1]);
-            ok &= spare.length > 48000;
-            note.append(String.format(java.util.Locale.US, " pendek %.1f detik, sesudah prosesnya mati tetap jadi %.1f detik. rata-rata %.2f dari %.2f", seconds, spare.length / 48000.0, twin, usual));
-            return (ok ? "ok " : "salah ") + note;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }
