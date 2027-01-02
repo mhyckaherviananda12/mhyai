@@ -228,6 +228,16 @@
       <p class="wa-cap" id="viewCap"></p>
       <div class="wa-write" id="viewReply"><div class="wa-box" id="viewInput"><div class="wa-type"><textarea id="viewText" rows="1" placeholder="Balas status" aria-label="Balas status"></textarea></div></div><button class="wa-ic go wa-send" id="viewSend" aria-label="Kirim balasan" disabled></button></div>
     </div>
+    <div class="wa-fresh" id="fresh" hidden>
+      <div class="fresh-dim" id="freshDim"></div>
+      <div class="fresh-leaf" id="freshLeaf" role="dialog" aria-labelledby="freshTitle">
+        <header><button class="wa-ic" id="freshBack" aria-label="Kembali" hidden></button><strong id="freshTitle">Obrolan baru</strong><button class="fresh-next" id="freshNext" hidden>Lanjut</button><button class="wa-ic" id="freshOff" aria-label="Tutup"></button></header>
+        <label class="wa-seek" id="freshSeek"><input id="freshFind" type="text" autocomplete="off" placeholder="Nama atau nomor" aria-label="Cari nama atau nomor"></label>
+        <div class="fresh-picked" id="freshPicked" hidden></div>
+        <div class="fresh-list" id="freshList"></div>
+        <nav class="fresh-index" id="freshIndex" aria-hidden="true"></nav>
+      </div>
+    </div>
     <div class="wa-shade" id="sheet" hidden><div class="wa-sheet" id="sheetBox"></div></div>
   </section>
 
@@ -238,6 +248,7 @@
 <script src="js/gerak.js"></script>
 <script src="js/glass.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/baru.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

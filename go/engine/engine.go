@@ -153,6 +153,12 @@ func lineOf(cli *whatsmeow.Client) *line {
 	return &line{
 		contact: func(j types.JID) types.ContactInfo {
 			c, _ := cli.Store.Contacts.GetContact(bg, j)
+			if savedName(c) == "" && j.Server == types.DefaultUserServer { // namanya bisa tercatat di alamat LID orang itu
+				if lid, err := cli.Store.LIDs.GetLIDForPN(bg, j); err == nil && lid.User != "" {
+					other, _ := cli.Store.Contacts.GetContact(bg, lid)
+					c = fuller(c, other)
+				}
+			}
 			return c
 		},
 		contacts: func() map[types.JID]types.ContactInfo {
@@ -162,6 +168,26 @@ func lineOf(cli *whatsmeow.Client) *line {
 		settings: func(j types.JID) types.LocalChatSettings {
 			s, _ := cli.Store.ChatSettings.GetChatSettings(bg, j)
 			return s
+		},
+		lookup: func(ctx context.Context, digits string) (types.JID, bool, error) {
+			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			defer cancel()
+			list, err := cli.IsOnWhatsApp(ctx, []string{"+" + digits})
+			if err != nil || len(list) == 0 {
+				return types.EmptyJID, false, err
+			}
+			if pn := list[0].PhoneNumber; pn.User != "" {
+				return pn, list[0].IsIn, nil
+			}
+			if list[0].JID.Server == types.DefaultUserServer {
+				return list[0].JID, list[0].IsIn, nil
+			}
+			return types.NewJID(digits, types.DefaultUserServer), list[0].IsIn, nil
+		},
+		create: func(req whatsmeow.ReqCreateGroup) (*types.GroupInfo, error) {
+			ctx, cancel := context.WithTimeout(bg, time.Minute)
+			defer cancel()
+			return cli.CreateGroup(ctx, req)
 		},
 		groups: func() ([]*types.GroupInfo, error) {
 			ctx, cancel := context.WithTimeout(bg, time.Minute)

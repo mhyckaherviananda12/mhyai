@@ -144,10 +144,35 @@ module.exports = async (page, cek, out) => {
   cek('emoji saja tampil besar', await page.$$eval('#msgList .wa-body.big', l => l.length) === 1);
   await kembali(); await wait(100);
 
-  await klik('#chatNew'); await wait(400);
+  // Lembar Obrolan baru, susunannya seperti MhyWa.
+  const judul = () => page.$$eval('#freshList h4', l => l.map(e => e.textContent).join());
+  const ketuk = (sel, isi) => page.$$eval(sel, (l, t) => l.find(e => e.textContent.includes(t)).click(), isi);
+  const tulis = async t => { await page.$eval('#freshFind', e => { e.value = ''; }); await page.type('#freshFind', t); await wait(150); };
+  await klik('#chatNew'); await wait(900);
   await foto('hp-chat-baru');
-  cek('kontak untuk chat baru', await text('#chatTitle') === 'Chat baru' && await page.$$eval('#chatList .wa-row', l => l.length) === 4);
-  await kembali(); await wait(100);
+  cek('Obrolan baru tersusun menurut abjad', (await judul()).startsWith('Sering dihubungi,Kontak di WhatsApp,A,B,C,D') && (await judul()).endsWith('W,Y,#') && await text('#freshList section:nth-child(1)') === 'Grup baru');
+  cek('sering dihubungi dan nomor sendiri di atas', await text('#freshList section:nth-child(2) .pals') === 'Raka PratamaSari Dewi' && await text('#freshList section:nth-child(3) .pals') === 'Nomor saya (Kamu)Catatan saya');
+  await page.$eval('#freshIndex', e => { const b = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, buttons: 1, clientX: b.x + 5, clientY: b.y + 6 + (b.height - 12) * 26.5 / 27 })); }); await wait(300);
+  await foto('hp-chat-baru-bawah');
+  cek('nomor tanpa nama dikumpulkan paling bawah', await text('#freshList section:last-child') === '#+62 812-3456-7890+62 857-1111-2222');
+  await tulis('git');
+  cek('kontak bisa dicari', await text('#freshList') === 'Gita' && await sembunyi('#freshIndex'));
+  await tulis('0812 0000 9999'); await klik('#freshList .wa-pal'); await wait(300);
+  cek('nomor tanpa WhatsApp diberitahukan', await ada('toast Nomor itu belum memakai WhatsApp') && !(await sembunyi('#fresh')));
+  await tulis('0899 1234 567'); await klik('#freshList .wa-pal'); await wait(1000);
+  cek('chat ke nomor baru terbuka', await sembunyi('#fresh') && await text('#roomName') === '+62 899-1234-567');
+  await kembali(); await wait(500);
+  await klik('#chatNew'); await wait(900); await ketuk('#freshList .wa-pal', 'Grup baru'); await wait(400);
+  cek('grup baru memilih anggota dulu', await text('#freshTitle') === 'Tambah anggota' && await page.$eval('#freshNext', e => e.disabled));
+  await ketuk('#freshList .wa-pal', 'Adit'); await ketuk('#freshList .wa-pal', 'Raka Pratama'); await wait(200); await foto('hp-grup-anggota');
+  cek('anggota terpilih tampil di atas', await page.$$eval('#freshPicked button', l => l.length) === 2);
+  await klik('#freshNext'); await wait(500); await foto('hp-grup-nama');
+  cek('kembali dari nama grup ke anggota', await kembali() && await text('#freshTitle') === 'Tambah anggota');
+  await klik('#freshNext'); await wait(500); await page.type('#freshName', 'Kelompok PLC'); await klik('#freshNext'); await wait(1100);
+  cek('grup dibuat lalu terbuka', await page.evaluate(() => window.__calls.some(c => c.startsWith('chat createGroup {"name":"Kelompok PLC","members":["628772@s.whatsapp.net","628333@s.whatsapp.net"]'))) && await text('#roomName') === 'Kelompok PLC' && await sembunyi('#fresh'));
+  await kembali(); await wait(500);
+  await klik('#chatNew'); await wait(900);
+  cek('kembali menutup lembar Obrolan baru', await kembali() && (await wait(600), await sembunyi('#fresh')) && !(await page.$eval('#tabChat', e => e.hidden)));
   await klik('#chatMenu'); await wait(300);
   await foto('hp-chat-menu');
   cek('tanda dibaca mati dari awal', !(await page.$eval('#chatRead', e => e.checked)));

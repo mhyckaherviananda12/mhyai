@@ -40,7 +40,11 @@ const chatMock = window => {
       return { id, name: names[id], group: id.endsWith('g.us'), at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, archived: (window.__arsip || []).includes(id), last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
     }).sort((a, b) => b.at - a.at).concat(rooms[LAMA] ? [] : [{ id: LAMA, name: names[LAMA], group: true, at: 0, last: '' }]) }),
     messages: a => a.version === version ? { same: true, version } : { version, msgs: rooms[a.chat] || [], more: false },
-    statuses: () => ({ people }), contacts: () => ({ people: Object.keys(names).map(id => ({ id, name: names[id], group: id === E1, last: '' })) }),
+    statuses: () => ({ people }), contacts: () => ({ me: '628111@s.whatsapp.net', often: [RAKA, SARI], people: [{ id: '628111@s.whatsapp.net', name: 'Mhycka' }]
+      .concat(['+62 812-3456-7890', '+62 857-1111-2222', 'Adit', 'Bagas', 'Bu Rina', 'Citra', 'Dimas', 'Eka', 'Fajar', 'Gita', 'Hana', 'Indah', 'Joko', 'Kiki', 'Lina', 'Made', 'Nanda', 'Putri', 'Tono', 'Wulan', 'Yoga'].map((name, i) => ({ id: name[0] === '+' ? name.replace(/\D/g, '') + '@s.whatsapp.net' : '62877' + i + '@s.whatsapp.net', name })))
+      .concat(Object.keys(names).map(id => ({ id, name: names[id], group: id.endsWith('g.us') }))) }),
+    lookup: a => { const d = a.text.replace(/\D/g, '').replace(/^0/, '62'); if (d.startsWith('62812000')) throw new Error('Nomor itu belum memakai WhatsApp.'); return { id: d + '@s.whatsapp.net', name: names[d + '@s.whatsapp.net'] = '+62 899-1234-567' }; },
+    createGroup: a => { const id = '12077@g.us'; names[id] = a.name; rooms[id] = [m(0, { kind: 'info', text: 'Grup dibuat' })]; version++; return { id, name: a.name, group: true }; },
     open: a => { if (unread[a.chat]) { unread[a.chat] = 0; version++; } return true; },
     seen: a => { const x = find(a); if (x && !x.seen) { x.seen = true; people[0].fresh--; version++; } return true; },
     send: a => { if (a.text === 'gagal') throw new Error('Pesannya gagal terkirim.'); (rooms[a.chat] = rooms[a.chat] || []).push(m(0, Object.assign({}, kamu, { state: 1, text: a.text, quote: a.quote, quoteWho: a.quote ? 'Sari Dewi' : '', quoteText: a.quote ? 'kutipan' : '' }))); version++; return { id: 'M' + n }; },

@@ -123,6 +123,7 @@ func (b *bot) prime() {
 		b.learnKnown()
 		b.view.setMeta("primed", "1")
 	}
+	b.learnNames()
 	b.fill()
 }
 

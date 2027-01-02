@@ -101,17 +101,18 @@ func ChatVersion(dataDir string) int64 {
 }
 
 type chatArgs struct {
-	Chat    string `json:"chat"`
-	ID      string `json:"id"`
-	Text    string `json:"text"`
-	Quote   string `json:"quote"`
-	QuoteIn string `json:"quoteIn"` // obrolan asal kutipannya, dipakai saat membalas status
-	Emoji   string `json:"emoji"`
-	File    string `json:"file"`
-	Name    string `json:"name"`
-	Mime    string `json:"mime"`
-	Limit   int    `json:"limit"`
-	Version int64  `json:"version"`
+	Chat    string   `json:"chat"`
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	Quote   string   `json:"quote"`
+	QuoteIn string   `json:"quoteIn"` // obrolan asal kutipannya, dipakai saat membalas status
+	Emoji   string   `json:"emoji"`
+	File    string   `json:"file"`
+	Name    string   `json:"name"`
+	Mime    string   `json:"mime"`
+	Members []string `json:"members"`
+	Limit   int      `json:"limit"`
+	Version int64    `json:"version"`
 }
 
 // Chat melayani semua kebutuhan tampilan Chat. Argumen dan hasilnya berbentuk JSON.
@@ -197,6 +198,10 @@ func chatDo(x *inbox, b *bot, online bool, method string, a chatArgs) (any, erro
 		return b.face(ctx, a.Chat)
 	case "photo":
 		return b.photo(ctx, a.Chat)
+	case "lookup":
+		return b.lookup(ctx, a.Text)
+	case "createGroup":
+		return b.createGroup(a)
 	}
 	return nil, errors.New("perintah tidak dikenal")
 }
@@ -844,32 +849,39 @@ func (x *inbox) usage() any {
 	return map[string]any{"media": media, "files": files, "text": text + faces, "messages": count}
 }
 
-// people adalah kontak dan grup untuk memulai chat baru.
+// people adalah kontak dan grup untuk memulai chat baru. Nama di kontak HP selalu didahulukan.
 func (x *inbox) people(b *bot) any {
-	out, had := []chatRow{}, map[string]bool{}
-	if rows, err := x.db.Query(`SELECT jid,name FROM chats WHERE name<>'' AND jid<>?`, statusRoom); err == nil {
+	out, saved, me := []chatRow{}, b.savedNames(), ""
+	if b != nil {
+		if pn, _ := b.ownIDs(); pn.User != "" {
+			me = pn.ToNonAD().String()
+		}
+	}
+	if rows, err := x.db.Query(`SELECT jid,name FROM chats WHERE jid<>?`, statusRoom); err == nil {
 		for rows.Next() {
 			var c chatRow
-			if rows.Scan(&c.ID, &c.Name) == nil {
+			if rows.Scan(&c.ID, &c.Name) != nil {
+				continue
+			}
+			if name := saved[c.ID]; name != "" {
+				c.Name = name
+				delete(saved, c.ID)
+			}
+			if c.Name != "" {
 				c.Group = strings.HasSuffix(c.ID, "@"+types.GroupServer)
-				out, had[c.ID] = append(out, c), true
+				out = append(out, c)
 			}
 		}
 		rows.Close()
 	}
-	if b != nil && b.line != nil && b.line.contacts != nil {
-		for j, c := range b.line.contacts() {
-			name := strings.TrimSpace(c.FullName)
-			if name == "" {
-				name = strings.TrimSpace(c.FirstName)
-			}
-			if name != "" && j.Server == types.DefaultUserServer && !had[j.String()] {
-				out = append(out, chatRow{ID: j.ToNonAD().String(), Name: name})
-			}
-		}
+	for id, name := range saved {
+		out = append(out, chatRow{ID: id, Name: name})
 	}
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
-	return map[string]any{"people": out}
+	sort.Slice(out, func(i, j int) bool {
+		a, z := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+		return a < z || a == z && out[i].ID < out[j].ID
+	})
+	return map[string]any{"people": out, "often": x.often(5), "me": me}
 }
 
 // learnGroups mengambil nama semua grup sekali saat tersambung.
@@ -936,6 +948,12 @@ func (b *bot) chatEvent(evt any, parse func(types.JID, *webMessage) (*events.Mes
 		b.called(v.BasicCallMeta, v.Media == "video")
 	case *events.JoinedGroup:
 		x.rename(v.JID, v.Name)
+	case *events.Contact:
+		if !v.FromFullSync {
+			b.learnNames()
+		}
+	case *events.AppStateSyncComplete:
+		b.learnNames()
 	case *events.Pin:
 		set(v.JID, "pinned", int64(flagInt(v.Action.GetPinned())))
 	case *events.Archive:

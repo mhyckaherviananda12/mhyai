@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -135,6 +137,8 @@ type line struct {
 	contact  func(types.JID) types.ContactInfo
 	contacts func() map[types.JID]types.ContactInfo
 	settings func(types.JID) types.LocalChatSettings
+	lookup   func(ctx context.Context, digits string) (types.JID, bool, error)
+	create   func(whatsmeow.ReqCreateGroup) (*types.GroupInfo, error)
 	groups   func() ([]*types.GroupInfo, error)
 	known    func() []knownChat
 	senderOf func(chat, id string) string
@@ -211,7 +215,7 @@ func (b *bot) nameOf(j types.JID, push string) string {
 		}
 	}
 	if j.Server == types.DefaultUserServer {
-		return "+" + j.User
+		return phoneText(j.User)
 	}
 	return "Tanpa nama"
 }

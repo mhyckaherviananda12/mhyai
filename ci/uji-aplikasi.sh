@@ -67,6 +67,11 @@ js "document.querySelector('#goChat').click(); 'ok'" >/dev/null; sleep 3
 periksa "daftar chat dari mesin" "document.querySelectorAll('#chatList .wa-row').length + ' ' + document.querySelector('#goChatNew').textContent" "^2 1 chat baru$"
 periksa "foto profil tampil" "String((document.querySelector('#chatList .wa-row .wa-face img')||{}).naturalWidth > 10)" "true"
 layar 10f_chat
+js "document.querySelector('#chatNew').click(); 'ok'" >/dev/null; sleep 3
+periksa "obrolan baru tersusun menurut abjad" "Array.from(document.querySelectorAll('#freshList h4')).map(function(e){return e.textContent}).join() + ' ' + document.querySelector('#freshList section:last-child .wa-pal').textContent" "S Sari Contoh$"
+layar 10f2_obrolan_baru
+js "document.querySelector('#freshOff').click(); 'ok'" >/dev/null; sleep 2
+periksa "obrolan baru bisa ditutup" "String(document.querySelector('#fresh').hidden)" "true"
 js "document.querySelector('#chatList .wa-row[data-id=\"12036@g.us\"]').click(); 'ok'" >/dev/null; sleep 3
 periksa "isi chat dari mesin" "String(document.querySelectorAll('#msgList .m').length) + document.querySelector('#msgList .m.bot .wa-by').textContent" "^6MhyAi$"
 periksa "media yang sudah diunduh tampil" "String(document.querySelector('#msgList .wa-pic img:not(.blur)').naturalWidth > 10)" "true"
