@@ -29,7 +29,7 @@ import (
 // Gambar di dalam dokumen. AI menulis ![keterangan](sumber) di tempat gambarnya, dan sumbernya salah satu dari
 //
 //	foto 1            foto yang dikirim penanya
-//	cari solar panel  foto asli dari Wikimedia Commons
+//	cari solar panel  foto asli dari Wikimedia Commons, atau logo lembaga dari halamannya sendiri
 //	buat a robot      ilustrasi buatan AI
 //
 // Gambarnya disimpan di HP selama dokumennya masih bisa diubah, supaya "jadikan word" tidak mengambilnya lagi.
@@ -492,7 +492,7 @@ func (b *bot) illustrate(ctx context.Context, r *request, text string) (string, 
 	credits := map[string]string{}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	searches, paints := 0, 0
+	searches, paints, logos := 0, 0, 0
 	seen := map[string]bool{}
 	for _, m := range rePic.FindAllStringSubmatch(text, -1) {
 		p := readPic(m[1], m[2])
@@ -507,13 +507,16 @@ func (b *bot) illustrate(ctx context.Context, r *request, text string) (string, 
 			}
 		}
 		kind, words, _ := strings.Cut(p.key, " ")
-		switch kind {
-		case "cari":
+		logo := isLogo(kind, words, p.caption)
+		switch {
+		case logo:
+			logos++
+		case kind == "cari":
 			searches++
-		case "buat":
+		case kind == "buat":
 			paints++
 		}
-		if kind == "foto" || kind == "cari" && searches > searchMost || kind == "buat" && paints > paintMost {
+		if kind == "foto" || searches > searchMost && kind == "cari" && !logo || paints > paintMost && kind == "buat" && !logo || logo && logos > logoMost {
 			continue
 		}
 		r.doing("gambar")
@@ -523,7 +526,9 @@ func (b *bot) illustrate(ctx context.Context, r *request, text string) (string, 
 			var data []byte
 			var credit string
 			var err error
-			if kind == "cari" {
+			if logo {
+				data, err = b.findLogo(ctx, words, p.caption)
+			} else if kind == "cari" {
 				data, credit, err = findPicture(ctx, words, p.caption)
 			} else {
 				data, err = paint(ctx, words)
@@ -626,6 +631,36 @@ func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 	return files, nil
 }
 
+// searchArticles mengambil gambar utama artikel Wikipedia bahasa Inggris yang paling cocok.
+func searchArticles(ctx context.Context, q string) ([]commonsFile, error) {
+	data, err := askWiki(ctx, "Wikipedia", wikiEnBase+"?action=query&format=json&generator=search&gsrlimit=6&prop=pageimages&piprop=name%7Cthumbnail&pithumbsize=960&gsrsearch="+url.QueryEscape(q), commonsHeaders)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Query struct {
+			Pages map[string]struct {
+				Index int `json:"index"`
+				Thumb struct {
+					Source string `json:"source"`
+				} `json:"thumbnail"`
+			} `json:"pages"`
+		} `json:"query"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, err
+	}
+	var files []commonsFile
+	for i := 1; i <= 6; i++ {
+		for _, p := range out.Query.Pages {
+			if p.Index == i && p.Thumb.Source != "" {
+				files = append(files, commonsFile{p.Thumb.Source, "Wikipedia"})
+			}
+		}
+	}
+	return files, nil
+}
+
 // findPicture mencari foto asli lalu meminta AI memilih yang benar benar cocok, supaya dokumennya tidak berisi gambar yang salah.
 func findPicture(ctx context.Context, q, caption string) ([]byte, string, error) {
 	var files []commonsFile
@@ -634,7 +669,17 @@ func findPicture(ctx context.Context, q, caption string) ([]byte, string, error)
 	words := strings.Fields(q)
 	for n := min(len(words), 8); n > 0 && len(files) == 0; n = min(n-1, (n+1)/2) {
 		if files, err = searchCommons(ctx, strings.Join(words[:n], " ")); err != nil {
-			return nil, "", err
+			break
+		}
+	}
+	best := 1
+	if len(files) == 0 {
+		// Pencarian Commons sedang sibuk atau kosong, jadi dipakai gambar utama artikel Wikipedia yang membahasnya.
+		if more, e := searchArticles(ctx, q); len(more) > 0 {
+			// Isi artikelnya bisa melenceng, jadi cuma dipakai kalau AI menyatakan cocok.
+			files, err, best = more, nil, 0
+		} else if err == nil {
+			err = e
 		}
 	}
 	var got []picture
@@ -658,7 +703,6 @@ func findPicture(ctx context.Context, q, caption string) ([]byte, string, error)
 		}
 		return nil, "", err
 	}
-	best := 1
 	parts := []part{}
 	for i, p := range got {
 		if small, e := shrink(p.data, 420); e == nil {

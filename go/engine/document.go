@@ -40,7 +40,9 @@ const writerPrompt = "Kamu penyusun dokumen profesional. Hasil tulisanmu langsun
 	"Sumbernya foto 1 untuk foto kiriman penanya, cari diikuti dua sampai empat kata kunci bahasa Inggris untuk foto asli dari internet, misalnya cari siemens s7-300 plc, " +
 	"atau buat diikuti deskripsi bahasa Inggris untuk ilustrasi buatan AI. Dua atau tiga gambar di satu baris akan berdampingan. Ukurannya bisa diatur dengan | kecil atau | besar di akhir sumber. " +
 	"Benda, tempat, dan peristiwa nyata pakai cari, bukan buat. Keterangan ilustrasi buatan AI diakhiri kata (ilustrasi AI). Nomor gambar ditambahkan otomatis. " +
-	"Logo di sampul ditulis sebagai satu kelompok di dalam :::sampul. Pakai cari dan buat hanya bila penanya meminta gambar, dan secukupnya.\n\n" +
+	"Logo lembaga ditulis ![Logo Universitas Negeri Yogyakarta](cari logo universitas negeri yogyakarta), dengan nama resmi lembaganya secara lengkap, bukan singkatan, dan selalu pakai cari, bukan buat. " +
+	"Logo di sampul ditulis sebagai satu kelompok di dalam :::sampul. Sampul tugas kuliah atau sekolah yang lembaganya disebut selalu memakai logonya. " +
+	"Selain logo itu, pakai cari dan buat hanya bila penanya meminta gambar, dan secukupnya.\n\n" +
 	"Sampul dan daftar isi hanya dipakai bila diminta atau bila dokumennya memang panjang dan berbab seperti makalah. Surat, daftar, dan dokumen satu dua halaman tidak memakainya. " +
 	"Pakai tabel, kotak, dan subjudul seperlunya supaya enak dibaca, jangan berlebihan.\n\n" +
 	"Data pribadi yang tidak disebutkan seperti nama, nomor, alamat, atau tanggal jangan dikarang, " +

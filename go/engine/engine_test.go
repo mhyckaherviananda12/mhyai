@@ -184,6 +184,7 @@ func fakeAPIs(t *testing.T) {
 	}))
 	t.Cleanup(s.Close)
 	groqBase, geminiBase, cfBase, geoBase, weatherBase, commonsBase = s.URL, s.URL, s.URL, s.URL, s.URL, s.URL+"/commons"
+	wikiBase, wikiEnBase, wikidataBase = s.URL+"/wiki", s.URL+"/wiki-en", s.URL+"/wikidata"
 	requests, ttsStatus, ttsGone, apiHook = nil, 200, false, nil
 	_ = Configure(`{"groqKey":"g","geminiKey":"m","cfAccount":"a","cfToken":"t"}`)
 }
