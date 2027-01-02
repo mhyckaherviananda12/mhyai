@@ -25,7 +25,7 @@ var (
 
 // Emoji pertama menunjukkan pekerjaannya, yang kedua gantinya bila pekerjaan yang sama masih berjalan.
 var moods = map[string][2]string{
-	"pikir": {"🤔", "💭"}, "baca": {"📖", "👀"}, "lihat": {"👀", "🖼️"}, "dengar": {"🎧", "👂"}, "cari": {"🔎", "🌐"}, "tulis": {"✍️", "📄"},
+	"pikir": {"🤔", "💭"}, "baca": {"📖", "👀"}, "ubah": {"🔄", "📄"}, "lihat": {"👀", "🖼️"}, "dengar": {"🎧", "👂"}, "cari": {"🔎", "🌐"}, "tulis": {"✍️", "📄"},
 	"suara": {"🎙️", "🔊"}, "gambar": {"🎨", "🖌️"}, "stiker": {"✂️", "✨"}, "obrolan": {"💬", "👀"}, "cuaca": {"🌤️", "🌧️"}, "foto": {"📎", "📄"}, "biasa": {"⏳", "⌛"},
 }
 
@@ -39,6 +39,8 @@ func moodOf(cmd string) string {
 		return "cari"
 	case "berkas", "surat", "word":
 		return "tulis"
+	case "ubah":
+		return "ubah"
 	case "gambar", "sgambar":
 		return "gambar"
 	case "s", "sgif", "bulat", "nobg", "teks", "foto":

@@ -31,6 +31,8 @@ type Host interface {
 	// VideoSound mengembalikan suara video sebagai WAV 24 kHz mono, atau kosong bila tidak ada.
 	VideoSound(path string) ([]byte, error)
 	StickerToPng(webp []byte) ([]byte, error)
+	// PdfPage memotret satu halaman PDF sebagai JPEG. Halaman pertama bernomor nol.
+	PdfPage(path string, page int, width int) ([]byte, error)
 	Thumbnail(image []byte) ([]byte, error)
 	MenuImage() ([]byte, error)
 	// VoicePrint mengembalikan ciri suara dari satu rekaman contoh.

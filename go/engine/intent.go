@@ -80,6 +80,9 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 		return "", "", false
 	}
 	picture := m.image != nil || m.video != nil || m.sticker != nil
+	if wantsReshape(s, m) {
+		return "ubah", s, true
+	}
 	if m.empty() && isTask(q) {
 		return "berkas", strings.TrimSpace(q), true
 	}

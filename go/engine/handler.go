@@ -400,6 +400,12 @@ func (b *bot) handle(evt *events.Message) {
 		b.forgetRoom(info.Chat)
 		b.spawn(func() { b.run(req, b.say("Sudah. Ingatanku tentang obrolan kita di sini sudah kuhapus.")) })
 	case "pdf":
+		if req.source().doc != nil {
+			// Berkas yang dibalas langsung dijadikan PDF, bukan memulai kumpulan foto.
+			req.args = "jadikan pdf"
+			b.spawn(func() { b.run(req, b.reshape) })
+			return
+		}
 		b.startPDF(key, req)
 	case "batal":
 		b.mu.Lock()
@@ -432,7 +438,7 @@ func (b *bot) say(text string) action {
 // waktu untuk model cadangannya.
 var patience = func(cmd string) time.Duration {
 	switch cmd {
-	case "ai", "berkas", "word", "surat":
+	case "ai", "berkas", "word", "surat", "ubah":
 		return 9 * time.Minute
 	}
 	return 4 * time.Minute

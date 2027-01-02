@@ -100,8 +100,12 @@ func (h *fakeHost) VideoFrames(p string, _ int) ([]byte, error) {
 	}
 	return h.frames, nil
 }
-func (h *fakeHost) VideoSound(string) ([]byte, error)        { return h.sound, nil }
-func (h *fakeHost) StickerToPng([]byte) ([]byte, error)      { return []byte("\x89PNG...."), nil }
+func (h *fakeHost) VideoSound(string) ([]byte, error)   { return h.sound, nil }
+func (h *fakeHost) StickerToPng([]byte) ([]byte, error) { return []byte("\x89PNG...."), nil }
+func (h *fakeHost) PdfPage(path string, page, width int) ([]byte, error) {
+	h.calls = append(h.calls, fmt.Sprintf("halaman %d", page))
+	return jpg(595, 842), nil
+}
 func (h *fakeHost) Thumbnail([]byte) ([]byte, error)         { return []byte{0xff, 0xd8}, nil }
 func (h *fakeHost) MenuImage() ([]byte, error)               { return h.menu, nil }
 func (h *fakeHost) VoicePrint(sample []byte) ([]byte, error) { return []byte("ciri"), nil }

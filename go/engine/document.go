@@ -220,6 +220,9 @@ func (b *bot) makeDocument(ctx context.Context, r *request) error {
 	if done, err := b.convert(ctx, r, r.args); done {
 		return err
 	}
+	if m.doc != nil && wantsReshape(r.args, m) && r.kind == "" {
+		return b.reshape(ctx, r)
+	}
 	if r.quoteText != "" && r.quoteText != r.args {
 		ask = strings.TrimSpace(ask + "\n\nBahan dari pesan yang dibalas, \"" + clip(r.quoteText, 6000) + "\"")
 	}
@@ -316,6 +319,10 @@ func (b *bot) makeWord(ctx context.Context, r *request) error {
 		if doc, title, _ := b.lastDocument(r.key()); doc != "" && (r.source().empty() || ownDocument(r, r.source(), title)) {
 			r.art = b.lastArt(r.key())
 			return b.deliver(ctx, r, "Jadikan Word", doc)
+		}
+		if r.source().doc != nil {
+			r.args = "jadikan word"
+			return b.reshape(ctx, r)
 		}
 	}
 	return b.makeDocument(ctx, r)

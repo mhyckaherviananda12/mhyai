@@ -24,6 +24,7 @@ const menuText = "*MhyAi*\n" +
 	"> ```!rangkum``` ringkas berkas\n" +
 	"> ```!berkas``` buat PDF\n" +
 	"> ```!word``` buat Word\n" +
+	"> ```!ubah``` ganti jenis file\n" +
 	"> ```!stop``` akhiri obrolan\n" +
 	"> ```!lupa``` hapus ingatan\n" +
 	"\n" +
@@ -85,6 +86,8 @@ func (b *bot) command(cmd string) action {
 		return b.makeLetter
 	case "word":
 		return b.makeWord
+	case "ubah":
+		return b.reshape
 	}
 	if reMyVoice.MatchString(cmd) {
 		n, _ := strconv.Atoi(cmd[2:])

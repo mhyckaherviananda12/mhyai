@@ -11,12 +11,14 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.pdf.PdfRenderer;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaMuxer;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.Build;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -341,6 +343,27 @@ public class MediaTools implements Host {
                 frames = half;
                 step *= 2;
             }
+        }
+    }
+
+    /** Potret satu halaman PDF, dipakai untuk menyalin gambar di dalamnya ke Word. */
+    @Override
+    public byte[] pdfPage(String path, long page, long width) throws Exception {
+        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
+             PdfRenderer doc = new PdfRenderer(fd);
+             PdfRenderer.Page p = doc.openPage((int) page)) {
+            int w = (int) Math.min(width, 2400), h = Math.round(w * (float) p.getHeight() / Math.max(1, p.getWidth()));
+            if (h > 3400) {
+                w = Math.max(1, Math.round(w * 3400f / h));
+                h = 3400;
+            }
+            Bitmap b = Bitmap.createBitmap(w, Math.max(1, h), Bitmap.Config.ARGB_8888);
+            b.eraseColor(Color.WHITE);
+            p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 95, o);
+            b.recycle();
+            return o.toByteArray();
         }
     }
 

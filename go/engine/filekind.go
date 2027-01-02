@@ -18,7 +18,7 @@ const (
 	wordName  = `(?:(?:ms\.?|microsoft)\s+)?\.?(?:word|docx?)`
 	kindGlue  = `(?:(?:itu|ini|aja|saja|yang|tadi|file|filenya|berkas|berkasnya|dokumen|dokumennya|format|bentuk|versi|di|ke|dalam|jadi|juga|pdf|pdfnya|dan|sama)\s+){0,4}`
 	kindFirm  = `(?:dalam|bentuk|format(?:nya)?|versi(?:nya)?|jadi(?:kan|in)?|berupa)`
-	kindLoose = `(?:file(?:nya)?|berkas(?:nya)?|dokumen(?:nya)?|ke|convert|konversi|ekspor|export|simpan|kirim(?:in|kan)?|minta|mau|sama|dan|plus|atau|juga|kasih|pakai|pake|buat(?:in|kan)?|bikin(?:in|kan)?)`
+	kindLoose = `(?:file(?:nya)?|berkas(?:nya)?|dokumen(?:nya)?|ke|convert(?:in|kan)?|konver(?:t|si)(?:in|kan)?|ekspor|export|simpan|kirim(?:in|kan)?|minta|mau|sama|dan|plus|atau|juga|kasih|pakai|pake|buat(?:in|kan)?|bikin(?:in|kan)?)`
 )
 
 var (
@@ -37,7 +37,7 @@ var (
 	reItsFile  = regexp.MustCompile(`(?i)\b(?:(?:pdf|word|docx?|file|berkas|dokumen)-?nya|versi|tadi|dokumen|berkas|file)\b`)
 	reOnlyKind = regexp.MustCompile(`(?i)\b(?:pdf|` + wordName + `)(?:-?nya)?\b|` +
 		`\b(?:tolong(?:in)?|coba(?:in)?|dong|donk|deh|ya+|yah|kak|min|bang|bro|gan|aku|saya|gue|gw|ku|mau|minta|pengen|pingin|ingin|bisa|boleh|ga|gak|nggak|kah|` +
-		`jadi(?:kan|in)?|ubah(?:in|kan)?|ganti(?:in)?|buat(?:in|kan)?|bikin(?:in|kan)?|kirim(?:in|kan)?|kasih|salin|ke|dalam|bentuk|format(?:nya)?|versi(?:nya)?|convert|konversi|export|ekspor|` +
+		`jadi(?:kan|in)?|ubah(?:in|kan)?|ganti(?:in)?|buat(?:in|kan)?|bikin(?:in|kan)?|kirim(?:in|kan)?|kasih|salin|ke|dalam|bentuk|format(?:nya)?|versi(?:nya)?|convert(?:in|kan)?|konver(?:t|si)(?:in|kan)?|export|ekspor|` +
 		`yang|tadi|barusan|itu|ini|aja|saja|lagi|ulang|juga|dan|sama|plus|di|pakai|pake|ada|mana|sekalian|please|pls|plis|oke|ok|hai|halo|mhyai|untuk|buatku|satu|` +
 		`(?:file|berkas|dokumen|surat|makalah|proposal|laporan|artikel|tugas|esai|modul|rpp|lkpd|notulen|cv)(?:nya)?)\b`)
 	reNoise = regexp.MustCompile(`[^\p{L}\p{N}]+`)

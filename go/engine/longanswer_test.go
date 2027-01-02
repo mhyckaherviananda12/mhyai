@@ -59,7 +59,12 @@ func TestMintaBerkas(t *testing.T) {
 		{"gimana cara ubah word ke pdf", media{}, ""},
 		{"bisa jawab dalam pdf?", media{}, ""},
 		{"kerjakan soal ini", photo, ""},
-		{"jadiin pdf", photo, ""},
+		{"jadiin pdf", photo, "ubah"},
+		{"jadiin pdf", doc, "ubah"},
+		{"convert dokumen ini dong", doc, "ubah"},
+		{"tolong convert pdf ini ke word ya", doc, "ubah"},
+		{"bisa jadikan word ga", doc, "ubah"},
+		{"convert ini apa artinya", doc, ""},
 		{"halo apa kabar", media{}, ""},
 		{"jelasin singkat aja ya. " + strings.Repeat("Soal nomor satu tentang tugas hitung dan jelaskan. ", 12), media{}, ""},
 	} {

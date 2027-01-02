@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -104,6 +106,46 @@ func SelfTest(outDir string, host Host, photo []byte, videoPath string) string {
 			if text, err = officeContent("docx", data); err == nil && !strings.Contains(text, "Tulisan tebal dan miring") {
 				err = errors.New("isinya hilang")
 			}
+		}
+		return data, err
+	})
+	check("ubahpdf", "ubah.pdf", func() ([]byte, error) {
+		doc, _, err := writeWord(sample, art)
+		if err != nil {
+			return nil, err
+		}
+		data, pages, lost, err := docxToPDF(doc)
+		if err == nil && (pages != 3 || len(lost) > 0) {
+			err = fmt.Errorf("halamannya %d, yang hilang %v", pages, lost)
+		}
+		return data, err
+	})
+	check("ubahword", "ubah.docx", func() ([]byte, error) {
+		doc, _, _, err := writePDF(sample, art)
+		if err != nil {
+			return nil, err
+		}
+		file := filepath.Join(outDir, "ubah-uji.pdf")
+		if err := os.WriteFile(file, doc, 0o600); err != nil {
+			return nil, err
+		}
+		defer os.Remove(file)
+		shots := 0
+		data, _, lost, err := pdfToWord(doc, func(page int) (image.Image, error) {
+			shot, err := host.PdfPage(file, page, 1700)
+			if err != nil {
+				return nil, err
+			}
+			shots++
+			img, _, err := image.Decode(bytes.NewReader(shot))
+			return img, err
+		})
+		if err != nil {
+			return nil, err
+		}
+		text, err := officeContent("docx", data)
+		if err == nil && (!strings.Contains(text, "Tulisan tebal dan miring") || shots == 0 || len(lost) > 0) {
+			err = fmt.Errorf("isinya kurang, %d potret, yang hilang %v", shots, lost)
 		}
 		return data, err
 	})
