@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -124,5 +125,22 @@ func TestBuatGrup(t *testing.T) {
 	}
 	if r.call("createGroup", map[string]any{"name": "Kosong"}, nil) == nil || r.call("createGroup", map[string]any{"members": []string{sari.String()}}, nil) == nil {
 		t.Fatal("tanpa nama atau tanpa anggota harusnya ditolak")
+	}
+}
+
+// Sebelum tertaut, penyimpanan kontak WhatsApp belum ada. Lembar Obrolan baru tetap harus bisa dibuka.
+func TestKontakSebelumTertaut(t *testing.T) {
+	r := newChatRig(t)
+	r.view.rename(sari, "Sari Dewi")
+	cli := whatsmeow.NewClient(&store.Device{}, nil)
+	r.line = lineOf(cli)
+	r.ownIDs = func() (types.JID, types.JID) { return types.EmptyJID, types.EmptyJID }
+	var out struct{ People []chatRow }
+	if err := r.call("contacts", nil, &out); err != nil || len(out.People) != 1 || out.People[0].Name != "Sari Dewi" {
+		t.Fatal(err, out)
+	}
+	r.learnNames()
+	if r.line.contact(sari).Found || r.line.settings(sari).Found {
+		t.Fatal("harusnya kosong")
 	}
 }

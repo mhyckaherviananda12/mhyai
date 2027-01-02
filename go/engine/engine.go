@@ -130,7 +130,11 @@ func newClientLocked(ctx context.Context) error {
 		return pn, cli.Store.GetLID()
 	}
 	b.connected = cli.IsConnected
+	// Sebelum tertaut, penyimpanan kontak dan pasangan nomornya belum ada sama sekali.
 	b.phoneOf = func(lid types.JID) types.JID {
+		if cli.Store.LIDs == nil {
+			return types.EmptyJID
+		}
 		pn, err := cli.Store.LIDs.GetPNForLID(context.Background(), lid)
 		if err != nil {
 			return types.EmptyJID
@@ -152,8 +156,11 @@ func lineOf(cli *whatsmeow.Client) *line {
 	bg, dir := context.Background(), st.dir
 	return &line{
 		contact: func(j types.JID) types.ContactInfo {
+			if cli.Store.Contacts == nil {
+				return types.ContactInfo{}
+			}
 			c, _ := cli.Store.Contacts.GetContact(bg, j)
-			if savedName(c) == "" && j.Server == types.DefaultUserServer { // namanya bisa tercatat di alamat LID orang itu
+			if savedName(c) == "" && cli.Store.LIDs != nil && j.Server == types.DefaultUserServer { // namanya bisa tercatat di alamat LID orang itu
 				if lid, err := cli.Store.LIDs.GetLIDForPN(bg, j); err == nil && lid.User != "" {
 					other, _ := cli.Store.Contacts.GetContact(bg, lid)
 					c = fuller(c, other)
@@ -162,10 +169,16 @@ func lineOf(cli *whatsmeow.Client) *line {
 			return c
 		},
 		contacts: func() map[types.JID]types.ContactInfo {
+			if cli.Store.Contacts == nil {
+				return nil
+			}
 			all, _ := cli.Store.Contacts.GetAllContacts(bg)
 			return all
 		},
 		settings: func(j types.JID) types.LocalChatSettings {
+			if cli.Store.ChatSettings == nil {
+				return types.LocalChatSettings{}
+			}
 			s, _ := cli.Store.ChatSettings.GetChatSettings(bg, j)
 			return s
 		},

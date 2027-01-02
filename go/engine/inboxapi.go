@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -116,7 +117,13 @@ type chatArgs struct {
 }
 
 // Chat melayani semua kebutuhan tampilan Chat. Argumen dan hasilnya berbentuk JSON.
-func Chat(dataDir, method, args string) (string, error) {
+func Chat(dataDir, method, args string) (result string, failed error) {
+	defer func() { // kesalahan di tampilan tidak boleh ikut mematikan bot
+		if p := recover(); p != nil {
+			logs.add(fmt.Sprintf("Tampilan chat, %s bermasalah, %v", method, p))
+			result, failed = "", errors.New("Gagal memuat, coba lagi")
+		}
+	}()
 	x, err := openInbox(dataDir)
 	if err != nil {
 		return "", errors.New("Penyimpanan chat tidak bisa dibuka")
