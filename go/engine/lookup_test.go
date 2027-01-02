@@ -39,6 +39,27 @@ func TestMintaFoto(t *testing.T) {
 	}
 }
 
+// Berkas yang sama di Wikipedia Indonesia, Inggris, dan Commons cuma dihitung satu.
+func TestFotoKembar(t *testing.T) {
+	const a = "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Pradaksina.jpg/960px-Pradaksina.jpg?utm_source=id.wikipedia.org"
+	const b = "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Pradaksina.jpg/1280px-Pradaksina.jpg?utm_source=en.wikipedia.org"
+	const c = "https://upload.wikimedia.org/wikipedia/commons/8/8c/Pradaksina.jpg?utm_source=commons.wikimedia.org"
+	if sameFile(a) != "pradaksina.jpg" || sameFile(a) != sameFile(b) || sameFile(b) != sameFile(c) || sameFile(a) == sameFile("https://x/960px-Lain.jpg") {
+		t.Fatal(sameFile(a), sameFile(b), sameFile(c))
+	}
+	r := newRig(t)
+	_ = r
+	apiHook = func(path, _ string) (int, string) {
+		if path == "/wiki" || path == "/wiki-en" {
+			return 200, `{"query":{"pages":{"1":{"title":"Borobudur","pageimage":"Pradaksina.jpg","thumbnail":{"source":"https://x/960px-Pradaksina.jpg?utm_source=` + path[1:] + `"}}}}}`
+		}
+		return 0, ""
+	}
+	if files, err := gather(t.Context(), []string{"borobudur"}, "", 1); err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+}
+
 func TestKirimFoto(t *testing.T) {
 	r := newRig(t)
 	words, pick := "ginger cat", "3, 1"

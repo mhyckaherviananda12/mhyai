@@ -669,6 +669,18 @@ func searchArticles(ctx context.Context, q string) ([]commonsFile, error) {
 	return files, nil
 }
 
+// sameFile mengambil nama berkas dari tautannya, karena berkas yang sama bertautan lain di tiap Wikipedia.
+func sameFile(link string) string {
+	link, _, _ = strings.Cut(link, "?")
+	name := link[strings.LastIndex(link, "/")+1:]
+	if s, err := url.PathUnescape(name); err == nil {
+		name = s
+	}
+	return strings.ToLower(reThumb.ReplaceAllString(name, ""))
+}
+
+var reThumb = regexp.MustCompile(`^\d+px-`)
+
 // gather mengumpulkan calon foto. Gambar utama artikel yang judulnya persis paling dulu, lalu hasil pencarian Commons. Bila
 // keduanya kurang dari want, misalnya karena Commons sibuk, ditambah gambar dari artikel yang membahasnya.
 func gather(ctx context.Context, titles []string, q string, want int) ([]commonsFile, error) {
@@ -681,8 +693,8 @@ func gather(ctx context.Context, titles []string, q string, want int) ([]commons
 	var files []commonsFile
 	seen := map[string]bool{}
 	add := func(f commonsFile) {
-		if !seen[f.link] {
-			seen[f.link] = true
+		if k := sameFile(f.link); !seen[k] {
+			seen[k] = true
 			files = append(files, f)
 		}
 	}
