@@ -108,6 +108,25 @@ final class VoiceDsp {
         return ab / Math.sqrt(aa * bb + 1e-12);
     }
 
+    /** Seberapa mirip tiap potongan dengan orang yang paling banyak bicara di rekaman itu. */
+    static double[] near(float[][] who) {
+        int n = who.length, most = Math.min(n, Math.max(3, n / 2));
+        double[] middle = new double[n], out = new double[n];
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            double[] row = new double[n];
+            for (int k = 0; k < n; k++) row[k] = cosine(who[i], who[k]);
+            java.util.Arrays.sort(row);
+            middle[i] = row[n / 2];
+            order[i] = i;
+        }
+        java.util.Arrays.sort(order, (a, b) -> Double.compare(middle[b], middle[a]));
+        float[] center = new float[who[0].length];
+        for (int i = 0; i < most; i++) for (int k = 0; k < center.length; k++) center[k] += who[order[i]][k];
+        for (int i = 0; i < n; i++) out[i] = cosine(center, who[i]);
+        return out;
+    }
+
     /** Buang sunyi di awal dan akhir, lalu samakan kerasnya. */
     static float[] tidy(float[] a, int rate) {
         int w = rate / 50, n = a.length / w;

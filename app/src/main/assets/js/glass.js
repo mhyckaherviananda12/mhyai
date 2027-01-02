@@ -1,7 +1,7 @@
 // Kaca bening. Tepinya membiaskan apa yang ada di belakangnya, seperti lensa. Kalau WebView tidak sanggup, tinggal buram biasa.
 (function () {
   'use strict';
-  var NS = 'http://www.w3.org/2000/svg', count = 0, light = false, all = [];
+  var NS = 'http://www.w3.org/2000/svg', count = 0, light = false, all = [], made = {};
   var able = !!(window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'url(#a) blur(1px)'));
   var defs = document.createElementNS(NS, 'svg');
   defs.setAttribute('width', 0); defs.setAttribute('height', 0); defs.setAttribute('aria-hidden', 'true');
@@ -17,7 +17,7 @@
 
   // Peta arah pembiasan. Merah untuk mendatar, hijau untuk tegak, 128 berarti lurus. Makin dekat ke tepi makin melengkung.
   function lens(w, h, r, rim) {
-    var c = document.createElement('canvas'), x = c.getContext('2d');
+    var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     c.width = w; c.height = h;
     var img = x.createImageData(w, h), d = img.data;
     for (var py = 0; py < h; py++) for (var px = 0; px < w; px++) {
@@ -36,15 +36,21 @@
     var w = Math.round(g.el.offsetWidth), h = Math.round(g.el.offsetHeight);
     if (!w || !h || w === g.w && h === g.h && !light === g.on) return;
     g.w = w; g.h = h; g.on = !light;
-    if (g.f) { defs.removeChild(g.f); g.f = null; }
     if (light || !able) { g.el.style.backdropFilter = ''; return; }
-    var r = Math.min(parseFloat(getComputedStyle(g.el).borderTopLeftRadius) || 0, w / 2, h / 2), id = 'kaca' + (++count);
-    var f = g.f = node(defs, 'filter', { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
+    g.el.style.backdropFilter = 'url(#' + lensOf(w, h, Math.min(parseFloat(getComputedStyle(g.el).borderTopLeftRadius) || 0, w / 2, h / 2)) + ')';
+  }
+
+  // Kaca yang ukurannya sama memakai lensa yang sama. Petanya dibuat setengah ukuran, halusnya tetap sama di mata.
+  function lensOf(w, h, r) {
+    var key = [w, h, r].join();
+    if (made[key]) return made[key];
+    var id = made[key] = 'kaca' + (++count);
+    var f = node(defs, 'filter', { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
     node(f, 'feGaussianBlur', { 'in': 'SourceGraphic', stdDeviation: 2.6, result: 'halus' });
-    node(f, 'feImage', { href: lens(w, h, r, Math.min(20, h * .42)), x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'arah' });
+    node(f, 'feImage', { href: lens(Math.ceil(w / 2), Math.ceil(h / 2), r / 2, Math.min(20, h * .42) / 2), x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'arah' });
     node(f, 'feDisplacementMap', { 'in': 'halus', in2: 'arah', scale: Math.min(76, h * 1.5), xChannelSelector: 'R', yChannelSelector: 'G', result: 'bias' });
     node(f, 'feColorMatrix', { 'in': 'bias', type: 'saturate', values: 1.3 });
-    g.el.style.backdropFilter = 'url(#' + id + ')';
+    return id;
   }
 
   var sizes = new ResizeObserver(function (list) {
@@ -53,7 +59,7 @@
       clearTimeout(g.timer);
       // Selama ukurannya masih bergerak dipakai buram biasa.
       if (g.w && (g.w !== Math.round(g.el.offsetWidth) || g.h !== Math.round(g.el.offsetHeight))) g.el.style.backdropFilter = '';
-      g.timer = setTimeout(function () { fit(g); }, g.w ? 90 : 0);
+      g.timer = setTimeout(function later() { if (window.Gerak.busy()) g.timer = setTimeout(later, 120); else fit(g); }, g.w ? 90 : 20);
     });
   });
 

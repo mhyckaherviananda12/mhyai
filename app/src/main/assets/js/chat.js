@@ -4,6 +4,7 @@
   var A = window.Android;
   var $ = function (id) { return document.getElementById(id); };
   var ICONS = {
+    chats: 'M9.7 4.2c4.1 0 7.2 2.5 7.2 5.9s-3.1 5.9-7.2 5.9c-.9 0-1.7-.1-2.5-.3L3.3 17.2l1.1-3.2A5.4 5.4 0 012.5 10.1c0-3.4 3.1-5.9 7.2-5.9z', chats2: 'M19 9.3c1.6.9 2.6 2.4 2.6 4.2 0 1.3-.5 2.4-1.4 3.3l.9 2.9-3.4-1.2c-.7.2-1.3.3-2.1.3-1.9 0-3.6-.7-4.7-1.8', archive: 'M4 4.5h16v4H4zM5.5 8.5h13v11h-13zM9.5 12.5h5', camf: 'M8.6 4.5h6.8l1.4 2.2H19a2.5 2.5 0 012.5 2.5v8.3A2.5 2.5 0 0119 20H5a2.5 2.5 0 01-2.5-2.5V9.2A2.5 2.5 0 015 6.7h2.2zM12 8.6a4.6 4.6 0 100 9.2 4.6 4.6 0 000-9.2zM12 10.4a2.8 2.8 0 110 5.6 2.8 2.8 0 010-5.6z', mic: 'M12 3.5a2.8 2.8 0 00-2.8 2.8v5a2.8 2.8 0 005.6 0v-5A2.8 2.8 0 0012 3.5zM6 11.2a6 6 0 0012 0M12 17.2v3.3', sticker: 'M12.8 20H8.5A4.5 4.5 0 014 15.5v-7A4.5 4.5 0 018.5 4h7A4.5 4.5 0 0120 8.5v4.3zM12.8 20v-3.4a3.8 3.8 0 013.8-3.8H20', doc: 'M7 3.5h7l4.5 4.5v12.5H7zM14 3.5V8h4.5', callin: 'M5.5 5h2.6l1.3 3.4-1.7 1.3a9.5 9.5 0 004.8 4.8l1.3-1.7 3.4 1.3v2.6c0 .9-.7 1.5-1.6 1.4C9 17.5 4.5 13 3.9 6.6 3.8 5.7 4.6 5 5.5 5zM14 5.5V10h4.5M20 4l-6 6', callout: 'M5.5 5h2.6l1.3 3.4-1.7 1.3a9.5 9.5 0 004.8 4.8l1.3-1.7 3.4 1.3v2.6c0 .9-.7 1.5-1.6 1.4C9 17.5 4.5 13 3.9 6.6 3.8 5.7 4.6 5 5.5 5zM15 4h5v5M20 4l-6 6',
     chat: 'M20.5 11.5a8 7.5 0 01-8.5 7.5 9.5 9.5 0 01-2.9-.45L4.5 20l1.3-3.7A7.2 7.2 0 013.5 11.5 8 7.5 0 0112 4a8 7.5 0 018.5 7.5z', bot: 'M7 8.5h10a2.5 2.5 0 012.5 2.5v5.5A2.5 2.5 0 0117 19H7a2.5 2.5 0 01-2.5-2.5V11A2.5 2.5 0 017 8.5zM12 8.5V5M9.2 13v1.3M14.8 13v1.3', story: 'M12 8.3a3.7 3.7 0 100 7.4 3.7 3.7 0 000-7.4M8.5 4.2a8.6 8.6 0 000 15.6M15.5 4.2a8.6 8.6 0 010 15.6', sift: 'M4.5 7.5h15M7.5 12h9M10.5 16.5h3',
     back: 'M15.5 4L7.5 12l8 8', plus: 'M12 5v14M5 12h14', more: 'M5.5 12v.01M12 12v.01M18.5 12v.01', one: 'M5 12.5l4.5 4.5L19 7.5', two: 'M2.5 12.5L7 17l9-9.5M11.5 16.5l.5.5 9.5-9.5', team: 'M12 11a3.2 3.2 0 100-6.4 3.2 3.2 0 000 6.4zM5 12.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM19 12.5a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM6 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5zM1.5 18.5c0-2 1.3-3.5 3.5-3.5M22.5 18.5c0-2-1.3-3.5-3.5-3.5', close: 'M6 6l12 12M18 6L6 18', send: 'M3.6 11.2L19.4 4.3a.7.7 0 01.9.9l-6.9 15.8a.7.7 0 01-1.3 0L9.7 14.3 3.6 12.5a.7.7 0 010-1.3zM9.7 14.3L20 4.5',
     down: 'M12 4v12M6.5 11.5L12 17l5.5-5.5M5 20.5h14', low: 'M6 9l6 6 6-6',
@@ -21,7 +22,7 @@
 
   var shown = false, isOnline = false, isEnabled = false, ready = !!(A && A.chatCall);
   var version = -1, listBusy = false, chats = [], people = [], statuses = [];
-  var filter = 'all', unreadOnly = false, picking = false, finding = false;
+  var filter = 'all', chip = 'semua', sub = null, picking = false, finding = false, Gerak = window.Gerak;
   var room = null, roomVersion = 0, limit = 50, hasMore = false, msgs = [], thread = null, open = {}, pending = [], asking = 0, asked = {};
   var replying = null, attached = null, loading = {}, view = null, drafts = {};
 
@@ -37,6 +38,7 @@
     s.appendChild(p);
     return s;
   }
+  function shape(d) { var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); return p; }
   function put(id, name) { $(id).textContent = ''; $(id).appendChild(icon(name)); }
   function toast(t) { window.Native.toast(t); }
 
@@ -131,7 +133,8 @@
   }
 
   // Menyusun ulang isi kotak tanpa membuat ulang yang tidak berubah, supaya foto tidak berkedip dan suara tidak terputus.
-  function shelf() {
+  // keep menyimpan juga yang sedang tidak tampil, supaya pindah tab tidak menyusun ratusan baris dari awal.
+  function shelf(keep) {
     var nodes = {};
     return {
       nodes: nodes,
@@ -141,7 +144,8 @@
         return nodes[id].el;
       },
       fill: function (box, want) {
-        Object.keys(nodes).forEach(function (id) { if (nodes[id].used) nodes[id].used = false; else delete nodes[id]; });
+        var ids = Object.keys(nodes), full = !keep || ids.length > want.length + 900;
+        ids.forEach(function (id) { if (nodes[id].used) nodes[id].used = false; else if (full) delete nodes[id]; });
         var at = box.firstChild;
         want.forEach(function (n) { if (n === at) at = at.nextSibling; else box.insertBefore(n, at); });
         while (at) { var next = at.nextSibling; box.removeChild(at); at = next; }
@@ -194,29 +198,57 @@
   }
   function authorOf(m) { return m.byBot ? 'MhyAi' : m.mine ? 'Kamu' : m.who; }
 
+  // Lingkaran di sekeliling foto, satu potong untuk tiap status. Hijau berarti baru, abu berarti sudah dilihat.
+  function ringOn(f, items) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), part = 100 / items.length, gap = items.length > 1 ? Math.min(4, part * .3) : 0;
+    s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'segs'); s.setAttribute('aria-hidden', 'true');
+    items.forEach(function (m, i) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', 50); c.setAttribute('cy', 50); c.setAttribute('r', 47.8); c.setAttribute('pathLength', 100);
+      c.setAttribute('stroke-dasharray', (part - gap) + ' ' + (100 - part + gap));
+      c.setAttribute('stroke-dashoffset', -(i * part + gap / 2));
+      c.setAttribute('class', m.del ? 'gone' : m.seen || m.mine ? 'seen' : 'fresh');
+      s.appendChild(c);
+    });
+    f.appendChild(s);
+  }
+  function storySig(p) { return p ? p.items.map(function (m) { return m.del ? 'x' : m.seen || m.mine ? 's' : 'b'; }).join('') : ''; }
+  function storyOf(id) { return statuses.filter(function (p) { return p.chat === id && !p.mine; })[0]; }
+
   function chatRow(c) {
     var b = el('button', 'wa-row' + (c.unread ? ' new' : '') + (room && room.id === c.id ? ' on' : ''));
     b.dataset.id = c.id;
-    b.appendChild(face(c.id, c.name, c.group));
+    var f = face(c.id, c.name, c.group), story = !picking && storyOf(c.id);
+    if (story) { f.classList.add('ring', story.fresh ? 'fresh' : 'seen'); ringOn(f, story.items); }
+    b.appendChild(f);
     var t = el('div', 'wa-txt'), top = el('div'), low = el('div'), p = el('p');
     top.appendChild(el('strong', '', c.name));
-    if (c.muted) top.appendChild(icon('mute'));
-    if (c.pinned) top.appendChild(icon('pin'));
     if (c.at) top.appendChild(el('time', '', when(c.at)));
     if (c.kind) {
-      if (c.mine && !c.del && c.kind !== 'info') p.appendChild(tick(c.state));
-      if (c.byBot) p.appendChild(el('b', 'is-bot', 'MhyAi'));
-      else if (c.kind !== 'info' && c.group) p.appendChild(el('b', '', c.mine ? 'Kamu' : c.who.split(' ')[0]));
-      if (c.del) { if (p.firstChild) p.appendChild(document.createTextNode('  ')); p.appendChild(el('b', 'wa-gone', 'Dihapus')); }
-      if (p.querySelector('b')) p.appendChild(document.createTextNode('  '));
+      if (c.mine && !c.del && c.kind !== 'info' && c.kind !== 'panggilan') p.appendChild(tick(c.state));
+      if (c.byBot) p.appendChild(el('b', 'is-bot', 'MhyAi: '));
+      else if (c.kind !== 'info' && c.kind !== 'panggilan' && c.group) p.appendChild(el('b', '', (c.mine ? 'Kamu' : c.who) + ': '));
+      if (c.del) p.appendChild(el('b', 'wa-gone', 'Dihapus '));
+      if (SIGNS[c.kind]) p.appendChild(signOf(c.kind === 'panggilan' ? c.mine ? 'callout' : 'callin' : SIGNS[c.kind]));
       p.appendChild(document.createTextNode(c.last));
     } else if (!picking) p.textContent = 'Ketuk untuk memuat pesan lama';
     else if (c.group) p.textContent = 'Grup';
     low.appendChild(p);
+    if (c.muted) low.appendChild(icon('mute'));
+    if (c.pinned && !picking) { var stuck = icon('pin'); stuck.classList.add('pin'); low.appendChild(stuck); }
     if (c.unread) low.appendChild(el('span', 'wa-badge', c.unread > 99 ? '99+' : c.unread));
     t.appendChild(top); t.appendChild(low);
     b.appendChild(t);
-    b.onclick = function () { enter(c); };
+    b.onclick = function (e) { if (story && e.target.closest('.ring')) showStatus(c.id); else enter(c); };
+    return b;
+  }
+  var SIGNS = { foto: 'camf', video: 'film', gif: 'film', suara: 'mic', stiker: 'sticker', berkas: 'doc', panggilan: 'call' };
+  function signOf(name) { var i = icon(name); i.classList.add('sign'); if (name === 'camf') i.classList.add('full'); return i; }
+  function archiveRow(n) {
+    var b = el('button', 'wa-archive'), i = el('i');
+    i.appendChild(icon('archive'));
+    b.appendChild(i); b.appendChild(el('strong', '', 'Diarsipkan')); b.appendChild(el('span', '', n));
+    b.onclick = function () { openSub({ kind: 'arsip', title: 'Diarsipkan' }); };
     return b;
   }
 
@@ -233,24 +265,58 @@
   }
 
   // Tab di bawah. Yang terakhir membuka pengaturan, jadi tidak pernah terpilih.
-  var TABS = [['status', 'Status', 'story'], ['bot', 'Bot', 'bot'], ['group', 'Grup', 'team'], ['all', 'Chat', 'chat'], ['', 'MhyAi']];
+  var TABS = [['status', 'Pembaruan', 'story'], ['bot', 'Bot', 'bot'], ['group', 'Grup', 'team'], ['all', 'Chat', 'chats'], ['', 'MhyAi']];
   function makeTabs() {
     var box = $('chatFilter');
     box.appendChild(el('i'));
     TABS.forEach(function (t) {
       var b = el('button');
-      if (t[2]) { b.appendChild(icon(t[2])); if (/chat|team/.test(t[2])) b.firstChild.classList.add('isi'); }
+      if (t[2]) b.appendChild(icon(t[2]));
       else { var i = el('img'); i.alt = ''; i.src = 'logo.jpg'; b.appendChild(i); b.id = 'chatMenu'; }
+      if (/chats|team/.test(t[2])) b.firstChild.classList.add('isi');
+      if (t[2] === 'chats') b.firstChild.appendChild(shape(ICONS.chats2));
+      if (t[2] === 'story') { var dot = shape('M12 8.300a3.700 3.700 0 100 7.400 3.700 3.700 0 000-7.400z'); dot.setAttribute('class', 'isi'); b.firstChild.appendChild(dot); }
       b.appendChild(el('span', '', t[1]));
       b.setAttribute('aria-label', t[0] ? t[1] : 'Pengaturan Chat');
       b.onclick = !t[0] ? settings : function () {
-        if (filter === t[0]) return $('chatScroll').scrollTo({ top: 0, behavior: 'smooth' });
-        filter = t[0];
-        $('chatScroll').scrollTop = 0;
-        drawTabs(); drawList();
+        if (filter === t[0] && !sub) $('chatScroll').scrollTo({ top: 0, behavior: 'smooth' }); else go(t[0]);
       };
       box.appendChild(b);
     });
+  }
+  function go(name) {
+    var same = filter === name, from = same && sub ? subTop : 0, way = same ? sub ? -1 : 0 : spot(name) - spot(filter);
+    filter = name;
+    sub = null;
+    drawTabs(); drawList();
+    $('chatScroll').scrollTop = from;
+    if (way) swap(way > 0 ? 1 : -1, same ? 54 : 30);
+  }
+  // Halaman di dalam daftar, dipakai untuk arsip.
+  function openSub(o) {
+    subTop = $('chatScroll').scrollTop;
+    sub = o;
+    drawTabs(); drawList();
+    $('chatScroll').scrollTop = 0;
+    swap(1, 54);
+  }
+  function spot(name) { return TABS.map(function (t) { return t[0]; }).indexOf(name); }
+
+  // Isi yang baru masuk dari arah tujuannya. Bilah dan tabnya diam di tempat.
+  var swapping = null, subTop = 0, pillAt = -1;
+  function swap(way, far) {
+    if (!shown) return;
+    if (swapping) swapping.stop();
+    swapping = Gerak.play($('chatScroll'), [{ opacity: 0, transform: 'translateX(' + way * far + 'px)' }, { opacity: 1, offset: .55 }, { opacity: 1, transform: 'none' }], 320, { done: function () { swapping = null; } });
+  }
+  // Kaca penanda tab meluncur ke tab yang dipilih, sedikit membesar di tengah jalan seperti tetesan.
+  function slidePill(i) {
+    if (i === pillAt) return;
+    var p = $('chatFilter').firstChild, from = pillAt;
+    pillAt = i;
+    p.style.transform = 'translateX(' + i * 100 + '%)';
+    if (from < 0 || !shown) return;
+    Gerak.play(p, [{ transform: 'translateX(' + from * 100 + '%) scale(1, 1)' }, { offset: .42, transform: 'translateX(' + (from + (i - from) * .78) * 100 + '%) scale(1.22, 1.13)' }, { offset: .74, transform: 'translateX(' + (i * 100 + (i > from ? 3 : -3)) + '%) scale(.97, .98)' }, { transform: 'translateX(' + i * 100 + '%) scale(1, 1)' }], 460, { ease: 'linear' });
   }
   function drawTabs() {
     var unread = chats.filter(function (c) { return c.unread && !c.muted && !c.archived; }).length, fresh = statuses.some(function (p) { return p.fresh; });
@@ -262,73 +328,111 @@
       if (!t[0]) return;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
-      if (on) $('chatFilter').firstChild.style.transform = 'translateX(' + i * 100 + '%)';
-      if (on && !picking) $('chatTitle').textContent = $('chatSmall').textContent = finding ? 'Cari' : t[1];
+      if (on) slidePill(i);
+      if (on && !picking) $('chatTitle').textContent = $('chatSmall').textContent = finding ? 'Cari' : sub ? sub.title : t[1];
     });
-    $('chatUnread').setAttribute('aria-pressed', String(unreadOnly));
-    $('chatUnread').hidden = filter === 'status';
-    $('chatSeek').hidden = filter === 'status' && !picking;
+    $('chatSeek').hidden = (filter === 'status' || !!sub) && !picking;
+    $('chips').hidden = filter !== 'all' || !!sub || picking || finding;
+    [['semua', 'Semua', 0], ['baru', 'Belum dibaca', unread], ['orang', 'Pribadi', 0], ['grup', 'Grup', 0]].forEach(function (c, i) {
+      var b = $('chips').children[i] || $('chips').appendChild(el('button'));
+      b.textContent = c[1] + (c[2] ? ' ' + (c[2] > 99 ? '99+' : c[2]) : '');
+      b.className = c[0] === chip ? 'on' : '';
+      b.setAttribute('aria-pressed', String(c[0] === chip));
+      b.onclick = function () {
+        if (chip === c[0]) return;
+        chip = c[0]; $('chatScroll').scrollTop = 0; drawTabs(); drawList();
+        Gerak.play($('chatList'), [{ opacity: .15 }, { opacity: 1 }], 220);
+      };
+    });
+    $('chatNew').hidden = filter === 'status' && !picking || !!sub;
   }
 
-  var rows = shelf();
+  var rows = shelf(true);
   function drawList() {
-    var q = $('chatFind').value.trim().toLowerCase(), want = [];
-    function row(c) { return rows.make(c.id, JSON.stringify(c) + picking + (room && room.id === c.id) + (c.at ? when(c.at) : ''), function () { return chatRow(c); }); }
+    var q = $('chatFind').value.trim().toLowerCase(), want = [], plain = !picking && !finding;
+    function row(c) { return rows.make((picking ? 'pilih ' : '') + c.id, JSON.stringify(c) + storySig(storyOf(c.id)) + !!(room && room.id === c.id) + (c.at ? when(c.at) : ''), function () { return chatRow(c); }); }
     function note(id, make) { want.push(rows.make('catatan ' + id, '', make)); }
-    var status = filter === 'status' && !picking && !finding;
-    if (status) {
-      if (!statuses.length) note('status', function () { return empty('Belum ada status', 'Status kontakmu dari 24 jam terakhir akan tampil di sini.'); });
+    var status = filter === 'status' && plain;
+    if (sub && plain) {
+      want = chats.filter(function (c) { return c.archived; }).map(row);
+      if (!want.length) note('arsip', function () { return empty('Arsipnya kosong', 'Chat yang kamu arsipkan di WhatsApp HP akan tampil di sini.'); });
+    } else if (status) {
+      if (!statuses.length) note('status', function () { return empty('Belum ada pembaruan', 'Status kontakmu dari 24 jam terakhir akan tampil di sini.'); });
     } else if (picking) {
       var found = people.filter(function (c) { return matches(c, q); }).slice(0, 300);
       want = found.map(row);
       if (!found.length) note('kontak', function () { return empty('Tidak ditemukan', 'Kontak diambil dari WhatsApp yang tertaut.'); });
     } else {
-      var list = chats.filter(function (c) {
-        return matches(c, q) && (!unreadOnly || c.unread) && (finding || filter === 'all' || filter === 'bot' && c.bot || filter === 'group' && c.group);
-      });
-      var main = list.filter(function (c) { return !c.archived; }), old = list.filter(function (c) { return c.archived; }), quiet = false;
-      main.forEach(function (c) {
+      var all = chats.filter(function (c) { return matches(c, q); }), list = all, quiet = false;
+      if (!finding) {
+        list = all.filter(function (c) {
+          if (filter === 'bot') return c.bot;
+          if (c.archived) return false;
+          return filter === 'group' ? c.group : chip === 'semua' || chip === 'baru' && c.unread || chip === 'orang' && !c.group || chip === 'grup' && c.group;
+        });
+        var kept = chats.filter(function (c) { return c.archived; }).length;
+        if (filter === 'all' && chip === 'semua' && kept) want.push(rows.make('diarsipkan', String(kept), function () { return archiveRow(kept); }));
+      }
+      list.forEach(function (c) {
         if (!c.at && !c.pinned && !quiet) { quiet = true; note('sepi', function () { return el('h4', '', 'Belum ada pesan baru'); }); }
         want.push(row(c));
       });
-      if (old.length) note('arsip', function () { return el('h4', '', 'Diarsipkan'); });
-      old.forEach(function (c) { want.push(row(c)); });
       if (!list.length) {
-        if (unreadOnly && !q) note('dibaca', function () { return empty('Semua sudah dibaca', 'Ketuk lagi tombol saring di atas untuk melihat semua chat.'); });
-        else if (filter === 'bot' && !q) note('bot', function () { return empty('Bot belum dipakai', 'Chat yang memakai perintah bot akan terkumpul di sini.'); });
-        else if (chats.length) note('kosong', function () { return empty('Tidak ada yang cocok', 'Coba kata lain.'); });
-        else note('baru', function () { return empty('Belum ada chat', 'Pesan yang masuk sejak sekarang akan tampil di sini. Untuk mulai duluan, ketuk tombol tambah di kanan atas.'); });
+        if (finding && q) note('kosong', function () { return empty('Tidak ada yang cocok', 'Coba kata lain.'); });
+        else if (filter === 'bot') note('bot', function () { return empty('Bot belum dipakai', 'Chat yang memakai perintah bot akan terkumpul di sini.'); });
+        else if (filter === 'group' || chip === 'grup') note('grup', function () { return empty('Belum ada grup', 'Grup yang kamu ikuti akan terkumpul di sini.'); });
+        else if (chip === 'baru') note('dibaca', function () { return empty('Semua sudah dibaca', 'Pesan baru akan muncul di sini.'); });
+        else if (!want.length) note('baru', function () { return empty('Belum ada chat', 'Pesan yang masuk sejak sekarang akan tampil di sini. Untuk mulai duluan, ketuk tombol tambah di kanan atas.'); });
       }
     }
     rows.fill($('chatList'), want);
     $('stories').hidden = !status || !statuses.length;
   }
 
-  // Status berupa kartu. Isinya cuplikan status pertama yang belum dilihat.
+  function ago(at) {
+    var s = Math.max(0, Date.now() / 1000 - at);
+    return s < 60 ? 'Baru saja' : s < 3600 ? Math.floor(s / 60) + 'm lalu' : s < 86400 ? Math.floor(s / 3600) + 'j lalu' : dayName(at);
+  }
+  function glimpse(m, p) {
+    if (!m || m.kind !== 'teks' && !m.thumb && !(m.kind === 'foto' && m.file)) return face(p.chat, p.who, false);
+    var f = el('span', 'wa-face');
+    if (m.kind === 'teks') {
+      f.style.background = paper(m);
+      f.appendChild(el('b', 'say', m.text.slice(0, 60)));
+    } else {
+      var i = el('img');
+      i.alt = '';
+      i.src = m.kind === 'foto' && m.file ? url(m) : 'data:image/jpeg;base64,' + m.thumb;
+      f.appendChild(i);
+      if (m.kind === 'video') { var v = el('i', 'vid'); v.appendChild(icon('play')); f.appendChild(v); }
+    }
+    return f;
+  }
+  function storyRow(p) {
+    var m = p.items[p.items.length - 1], b = el('button', 'wa-story' + (p.fresh ? ' fresh' : '')), f = glimpse(m, p), t = el('span', 'wa-name');
+    b.setAttribute('aria-label', 'Status ' + (p.mine ? 'kamu' : p.who));
+    f.classList.add('ring');
+    ringOn(f, p.items);
+    b.appendChild(f);
+    t.appendChild(el('strong', '', p.mine ? 'Status saya' : p.who));
+    t.appendChild(el('small', '', ago(m.at)));
+    b.appendChild(t);
+    b.onclick = function () { showStatus(p.chat); };
+    return b;
+  }
   var ring = shelf();
   function drawStories() {
-    ring.fill($('stories'), statuses.map(function (p) {
-      var m = p.items.filter(function (x) { return !x.seen && !x.mine; })[0] || p.items[p.items.length - 1];
-      return ring.make(p.chat, [p.who, p.fresh, p.items.length, m.id, m.file, when(m.at)].join(), function () {
-        var b = el('button', 'wa-story' + (p.fresh ? ' fresh' : '')), low = el('div');
-        b.setAttribute('aria-label', 'Status ' + (p.mine ? 'kamu' : p.who));
-        if (m.kind === 'teks') {
-          b.style.background = paper(m);
-          b.appendChild(el('span', 'say', m.text));
-        } else if (m.kind === 'foto' && m.file || m.thumb) {
-          var i = el('img');
-          i.alt = '';
-          i.src = m.kind === 'foto' && m.file ? url(m) : 'data:image/jpeg;base64,' + m.thumb;
-          b.appendChild(i);
-        }
-        b.appendChild(face(p.chat, p.who, false));
-        low.appendChild(el('strong', '', p.mine ? 'Kamu' : p.who));
-        low.appendChild(el('small', '', p.fresh ? p.fresh + ' baru' : when(m.at)));
-        b.appendChild(low);
-        b.onclick = function () { showStatus(p.chat); };
-        return b;
-      });
-    }));
+    var want = [];
+    function add(id, title, part) {
+      if (!part.length) return;
+      if (title) want.push(ring.make('judul ' + id, title, function () { return el('h4', '', title); }));
+      part.forEach(function (p) { var m = p.items[p.items.length - 1]; want.push(ring.make(p.chat, [p.who, storySig(p), m.id, m.file, ago(m.at)].join(), function () { return storyRow(p); })); });
+    }
+    want.push(ring.make('status', '', function () { return el('h3', '', 'Status'); }));
+    add('punyaku', '', statuses.filter(function (p) { return p.mine; }));
+    add('baru', 'Pembaruan terkini', statuses.filter(function (p) { return !p.mine && p.fresh; }));
+    add('lama', 'Sudah dilihat', statuses.filter(function (p) { return !p.mine && !p.fresh; }));
+    ring.fill($('stories'), want);
     drawTabs();
   }
   function paper(m) { return m.bg ? '#' + ('000000' + (m.bg % 16777216).toString(16)).slice(-6) : '#23303F'; }
@@ -375,10 +479,22 @@
   /* ---------- Isi obrolan ---------- */
 
   var headOf = '';
+  function phone(n) { return /^62\d{9,}$/.test(n) ? '+62 ' + n.slice(2, 5) + '-' + n.slice(5, 9) + '-' + n.slice(9) : '+' + n; }
+  // Orang yang belakangan menulis di grup ini, yang terbaru lebih dulu.
+  function voices() {
+    var seen = {}, names = [];
+    for (var i = msgs.length - 1; i >= 0 && names.length < 8; i--) {
+      var m = msgs[i];
+      if (m.mine || m.kind === 'info' || !m.who || seen[m.who]) continue;
+      seen[m.who] = 1;
+      names.push(m.who);
+    }
+    return names.join(', ');
+  }
   function drawHead() {
     $('roomName').textContent = room.name;
     var number = /^(\d+)@s\.whatsapp\.net$/.exec(room.id);
-    $('roomSub').textContent = room.group ? 'Grup' : number && room.name.indexOf(number[1]) < 0 ? '+' + number[1] : 'Chat pribadi';
+    $('roomSub').textContent = room.group ? voices() || 'Grup' : number && room.name.indexOf(number[1]) < 0 ? phone(number[1]) : 'Chat pribadi';
     if (headOf === room.id + room.name + faces[room.id]) return;
     headOf = room.id + room.name + faces[room.id];
     $('roomFace').textContent = '';
@@ -386,6 +502,7 @@
   }
 
   function enter(c) {
+    if (sliding) sliding.stop();
     if (room) drafts[room.id] = $('chatText').value;
     stopSound();
     room = c; roomVersion = 0; limit = 50; msgs = []; thread = shelf(); open = {}; pending = []; asking = 0;
@@ -394,7 +511,7 @@
     $('toEnd').hidden = true;
     $('roomBlank').hidden = true;
     $('roomBox').hidden = false;
-    $('tabChat').classList.add('in-room');
+    push();
     $('chatText').value = drafts[c.id] || '';
     quote(null); attach(null); fit($('chatText')); settle();
     drawHead();
@@ -407,10 +524,61 @@
     if (room) drafts[room.id] = $('chatText').value;
     stopSound();
     room = null;
-    $('tabChat').classList.remove('in-room');
-    $('roomBox').hidden = true;
-    $('roomBlank').hidden = false;
     drawList();
+    pop();
+  }
+
+  // Di HP, chat didorong masuk dari kanan di atas daftarnya. Isinya disusun dulu di luar layar, baru bergerak.
+  var sliding = null;
+  function phoneSize() { return !window.matchMedia('(min-width: 760px)').matches; }
+  function push() {
+    var wa = $('tabChat'), main = $('chatRoom'), back = null, timer = 0, run = null;
+    var was = wa.classList.contains('in-room');
+    wa.classList.add('in-room');
+    if (!phoneSize()) {
+      var me = sliding = { ready: function () { if (sliding !== me) return; sliding = null; Gerak.play($('msgs'), [{ opacity: 0 }, { opacity: 1 }], 220); }, stop: function () { sliding = null; } };
+      setTimeout(me.ready, 180);
+      return;
+    }
+    if (was) return;
+    wa.classList.add('sliding');
+    main.style.transform = 'translateX(100%)';
+    function end() {
+      clearTimeout(timer);
+      if (back) back.stop();
+      main.style.transform = '';
+      wa.classList.remove('sliding');
+      sliding = null;
+    }
+    function begin() {
+      clearTimeout(timer);
+      if (run || !sliding) return;
+      run = { stop: end };
+      Gerak.soon(function () {
+        if (!sliding) return;
+        back = Gerak.play($('chatSide'), [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-26%)', opacity: .4 }], 400);
+        run = Gerak.play(main, [{ transform: 'translateX(100%)' }, { transform: 'none' }], 400, { heavy: true, done: end });
+      });
+    }
+    sliding = { ready: begin, stop: function () { if (run) run.stop(); else end(); } };
+    timer = setTimeout(begin, 180);
+  }
+  function pop() {
+    var wa = $('tabChat'), back = null, run = null;
+    if (sliding) sliding.stop();
+    wa.classList.remove('in-room');
+    function end() {
+      if (back) back.stop();
+      wa.classList.remove('sliding');
+      $('roomBox').hidden = true;
+      $('roomBlank').hidden = false;
+      sliding = null;
+    }
+    if (!phoneSize()) return end();
+    wa.classList.add('sliding');
+    sliding = { ready: function () {}, stop: function () { if (run) run.stop(); } };
+    back = Gerak.play($('chatSide'), [{ transform: 'translateX(-26%)', opacity: .4 }, { transform: 'none', opacity: 1 }], 360);
+    run = Gerak.play($('chatRoom'), [{ transform: 'none' }, { transform: 'translateX(100%)' }], 360, { heavy: true, done: end });
   }
 
   function atEnd() { var m = $('msgs'); return m.scrollHeight - m.scrollTop - m.clientHeight < 90; }
@@ -424,12 +592,15 @@
       if (asking && r.msgs.length && (!msgs.length || r.msgs[0].at < msgs[0].at)) asking = 0;
       roomVersion = r.version; msgs = r.msgs; hasMore = r.more;
       drawRoom(!keep && last !== '');
+      if (room.group) drawHead();
+      settle();
       if (end) toEnd();
       else if (keep) box.scrollTop = top + box.scrollHeight - tall;
       else if (msgs.length && msgs[msgs.length - 1].id !== last) $('toEnd').hidden = false;
       // Chat yang isinya masih sedikit langsung dimintakan pesan lamanya, sekali saja.
       if (msgs.length < 20 && !hasMore && isOnline && !asked[id]) older(true);
-    }, fail);
+      if (sliding) sliding.ready();
+    }, function (e) { if (sliding) sliding.ready(); fail(e); });
   }
 
   // Pesan lama datang belakangan dari HP utama. auto berarti diminta sendiri saat chatnya dibuka.
@@ -727,12 +898,24 @@
 
   function sheet(build, cls) {
     var box = $('sheetBox');
+    clearTimeout(sheetTimer);
+    $('sheet').classList.remove('bye');
     box.className = 'wa-sheet ' + (cls || 'plain');
     box.textContent = '';
     build(box);
     $('sheet').hidden = false;
+    sheetOn = true;
+    cover();
   }
-  function closeSheet() { $('sheet').hidden = true; }
+  var sheetOn = false, sheetTimer = 0;
+  function closeSheet() {
+    if (!sheetOn) return;
+    sheetOn = false;
+    $('sheet').classList.add('bye');
+    sheetTimer = setTimeout(function () { $('sheet').hidden = true; $('sheet').classList.remove('bye'); cover(); }, 230);
+  }
+  // Kaca yang sedang tertutup lembar pilihan atau foto tidak perlu ikut dihitung.
+  function cover() { $('tabChat').classList.toggle('covered', sheetOn || !!view); }
   function item(box, name, text, run, cls) {
     var b = el('button', cls || '');
     b.appendChild(icon(name)); b.appendChild(el('span', '', text));
@@ -886,16 +1069,28 @@
   function closeView() {
     var v = $('viewStage').querySelector('video,audio');
     if (v) v.pause();
-    $('viewStage').textContent = '';
-    $('viewer').hidden = true;
-    var status = view && view.person;
+    var status = view && view.person, was = view;
     view = null;
+    if (!was) return;
+    leaving = Gerak.play($('viewer'), [{ opacity: 1, transform: 'none' }, { opacity: 1, offset: .3 }, { opacity: 0, transform: 'scale(.72)' }], 260, { heavy: true, done: function () {
+      leaving = null;
+      $('viewStage').textContent = '';
+      $('viewer').hidden = true;
+      cover();
+    } });
     if (status) loadStatus();
   }
+  var leaving = null;
 
   function drawView() {
     var m = view.items[view.at], stage = $('viewStage'), status = !!view.person;
-    $('viewer').hidden = false;
+    if (leaving) leaving.stop();
+    if ($('viewer').hidden) {
+      $('viewer').hidden = false;
+      $('viewer').style.transformOrigin = Gerak.touch(); // membesar dari titik yang diketuk
+      cover();
+      Gerak.play($('viewer'), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, offset: .45 }, { opacity: 1, transform: 'none' }], 380, { heavy: true });
+    }
     $('viewName').textContent = view.who;
     $('viewTime').textContent = view.note || dayName(m.at) + ' ' + clock(m.at);
     $('viewFace').textContent = '';
@@ -973,6 +1168,7 @@
     if (on) call('contacts').then(function (r) { people = r.people; drawList(); }, fail);
     drawList();
     $('chatScroll').scrollTop = 0;
+    if (!sliding) swap(on ? 1 : -1, 54);
   }
 
   function find(on) {
@@ -1025,6 +1221,7 @@
     show: function (on) {
       if (on === shown) return;
       shown = on;
+      window.Ukuran(on);
       if (!on) { stopSound(); if (view) closeView(); return; }
       version = -1;
       drawNote(); drawList(); poll();
@@ -1038,11 +1235,12 @@
     },
     // Tombol kembali menutup yang paling atas dulu.
     back: function () {
-      if (!$('sheet').hidden) { closeSheet(); return true; }
+      if (sheetOn) { closeSheet(); return true; }
       if (view) { closeView(); return true; }
       if (room) { leave(); return true; }
       if (picking) { pick(false); return true; }
       if (finding) { find(false); return true; }
+      if (sub) { go(filter); return true; }
       return false;
     }
   };
@@ -1059,18 +1257,17 @@
     loadStatus();
   }
 
-  put('chatHome', 'back'); $('chatSeek').insertBefore(icon('find'), $('chatFind')); put('chatNew', 'plus'); put('roomMenu', 'more'); put('chatUnread', 'sift'); put('roomBack', 'back'); put('replyOff', 'close'); put('attachOff', 'close');
+  put('chatHome', 'back'); $('chatSeek').insertBefore(icon('find'), $('chatFind')); put('chatNew', 'plus'); put('roomMenu', 'more'); put('roomBack', 'back'); put('replyOff', 'close'); put('attachOff', 'close');
   put('attach', 'plus'); put('chatSend', 'send'); put('toEnd', 'low'); put('viewBack', 'back'); put('viewSave', 'save'); put('viewSend', 'send');
   // Huruf dimuat sejak awal, supaya tulisan tidak kosong sekejap saat Chat pertama dibuka.
   if (document.fonts) document.fonts.load('16px Inter').catch(function () {});
   makeTabs(); drawTabs();
-  ['chatHome', 'chatUnread', 'chatFilter', 'roomBack', 'roomHead', 'roomMenu', 'attach', 'roomInput', 'toEnd', 'viewBack', 'viewSave', 'viewInput'].forEach(function (id) { window.Glass.add($(id)); });
+  ['chatHome', 'chatFilter', 'roomBack', 'roomHead', 'roomMenu', 'attach', 'roomInput', 'toEnd', 'viewBack', 'viewSave', 'viewInput'].forEach(function (id) { window.Glass.add($(id)); });
   try { if (localStorage.getItem('chatKaca') === '0') glass(false); } catch (e) { /* memakai bawaan */ }
 
   $('chatHome').onclick = function () { if (!window.ChatView.back()) window.goHome(); };
   $('chatNew').onclick = function () { pick(true); };
   $('roomMenu').onclick = roomOptions;
-  $('chatUnread').onclick = function () { unreadOnly = !unreadOnly; drawTabs(); drawList(); };
   $('chatScroll').onscroll = function () { $('chatSide').classList.toggle('rolled', this.scrollTop > 30); };
   $('chatFind').oninput = drawList;
   $('chatFind').onfocus = function () { if (!finding && !picking) find(true); };

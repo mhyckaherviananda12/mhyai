@@ -74,7 +74,14 @@ final class SelfTestRunner {
             }
             String text = String.format(java.util.Locale.US, "orang sama %.2f, orang beda paling mirip %.2f, tiruan ke pemilik %.2f, ke orang lain %.2f, %.1f detik suara dalam %.1f detik, panjang%s",
                     same, differ, own, other, length, took, each);
-            return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 ? "ok " : "salah ") + text;
+            // Delapan detik pertama orang lain, sisanya pemilik suara. Yang dipelajari harus pemiliknya.
+            int second = VoiceLab.RATE;
+            float[] mix = new float[22 * second];
+            for (int i = 0; i < mix.length; i++) { float[] a = who[i < 8 * second ? 1 : 2]; mix[i] = a[i % Math.min(a.length, 14 * second)]; }
+            byte[] mixed = lab.learn(mix);
+            double mine = lab.owner(mixed, who[2]), guest = lab.owner(mixed, who[1]);
+            text += String.format(java.util.Locale.US, ", rekaman campur mirip pemilik %.2f dan tamu %.2f", mine, guest);
+            return (differ < VoiceLab.SAME && own > other + 0.15 && length > 20 && mine > guest + 0.4 ? "ok " : "salah ") + text;
         } catch (Throwable e) {
             return "galat " + android.util.Log.getStackTraceString(e);
         }

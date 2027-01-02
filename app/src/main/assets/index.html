@@ -186,15 +186,15 @@
     <div class="wa-side" id="chatSide">
       <div class="wa-scroll" id="chatScroll">
         <h2 id="chatTitle">Chat</h2>
-        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari nama atau nomor" aria-label="Cari nama atau nomor"></label>
+        <label class="wa-seek" id="chatSeek"><input id="chatFind" type="text" autocomplete="off" placeholder="Cari" aria-label="Cari nama atau nomor"></label>
+        <div class="wa-chips" id="chips" role="group" aria-label="Saringan"></div>
         <p class="wa-note" id="chatNote" hidden></p>
-        <div class="wa-cards" id="stories" role="group" aria-label="Status" hidden></div>
+        <div class="wa-stories" id="stories" role="group" aria-label="Status" hidden></div>
         <div id="chatList"></div>
       </div>
       <header class="wa-bar">
         <button class="wa-ic" id="chatHome" aria-label="Kembali"></button>
         <span class="mid" id="chatSmall" aria-hidden="true">Chat</span>
-        <button class="wa-ic" id="chatUnread" aria-label="Hanya yang belum dibaca" aria-pressed="false"></button>
         <button class="wa-ic go" id="chatNew" aria-label="Chat baru"></button>
       </header>
       <div class="wa-dock"><div class="wa-tabs" id="chatFilter" role="group" aria-label="Bagian"></div></div>
@@ -220,6 +220,7 @@
         </div>
       </div>
     </div>
+    <div class="wa-hold"></div>
     <div class="wa-view" id="viewer" hidden>
       <div class="wa-bits" id="viewBits"></div>
       <header class="wa-bar"><button class="wa-ic" id="viewBack" aria-label="Tutup"></button><span id="viewFace"></span><span class="wa-name"><strong id="viewName"></strong><small id="viewTime"></small></span><button class="wa-ic" id="viewSave" aria-label="Simpan ke HP"></button></header>
@@ -233,6 +234,8 @@
 </main>
 <script src="js/diag.js"></script>
 <script src="js/bridge.js"></script>
+<script src="js/ukuran.js"></script>
+<script src="js/gerak.js"></script>
 <script src="js/glass.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/app.js"></script>

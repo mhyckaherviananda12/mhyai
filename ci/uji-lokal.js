@@ -37,7 +37,7 @@ const chatMock = window => {
     photo: a => { if (!SENYUM[a.chat]) throw new Error('Tidak ada foto profil, atau disembunyikan pemiliknya.'); return { file: 'logo.jpg' }; },
     list: () => ({ version, status: people[0].fresh, faces: Object.assign({}, muka), chats: Object.keys(rooms).map(id => {
       const l = rooms[id][rooms[id].length - 1];
-      return { id, name: names[id], group: id.endsWith('g.us'), at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
+      return { id, name: names[id], group: id.endsWith('g.us'), at: l.at, unread: unread[id] || 0, bot: rooms[id].some(x => x.cmd) ? now : 0, pinned: id === E1, archived: (window.__arsip || []).includes(id), last: l.text || label[l.kind] || '', kind: l.kind, who: l.who, mine: l.mine, byBot: l.byBot, state: l.state };
     }).sort((a, b) => b.at - a.at).concat(rooms[LAMA] ? [] : [{ id: LAMA, name: names[LAMA], group: true, at: 0, last: '' }]) }),
     messages: a => a.version === version ? { same: true, version } : { version, msgs: rooms[a.chat] || [], more: false },
     statuses: () => ({ people }), contacts: () => ({ people: Object.keys(names).map(id => ({ id, name: names[id], group: id === E1, last: '' })) }),
@@ -57,6 +57,7 @@ const chatMock = window => {
     pickAttach: () => setTimeout(() => window.onAttach('', { file: 'logo.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 240000 }), 80),
     openMedia: (f, name) => window.__calls.push('buka ' + name), saveMedia: (f, name) => window.__calls.push('simpan ' + name), openUrl: u => window.__calls.push('tautan ' + u)
   });
+  window.__simpan = id => { window.__arsip = id ? [id] : []; version++; };
   window.__masuk = (chat, text) => { rooms[chat].push(m(0, { text })); if (chat !== E1) unread[chat] = (unread[chat] || 0) + 1; version++; };
 };
 const mock = () => {

@@ -179,6 +179,12 @@ final class VoiceLab {
         try (Models m = new Models(2)) { return VoiceDsp.cosine(person(m, a), person(m, b)); }
     }
 
+    /** Kemiripan rekaman dengan orang yang dipelajari di berkas suara itu. */
+    double owner(byte[] voice, float[] a) throws Exception {
+        Map<String, byte[]> box = VoiceBox.open(voice);
+        try (Models m = new Models(2)) { return VoiceDsp.cosine(new Person(box.get("")).who, person(m, a)); }
+    }
+
     /** Ciri suara contoh dari satu rekaman WAV dari AudioClip. */
     byte[] print(byte[] sampleWav) throws Exception {
         return learn(VoiceDsp.fromPcm(sampleWav, 44));
@@ -189,6 +195,8 @@ final class VoiceLab {
         float[] clean = VoiceDsp.tidy(sample, RATE);
         if (clean.length < RATE) throw new IOException("Suaranya terlalu pelan atau sunyi");
         try (Models m = new Models(0, 2)) {
+            int from = start(m, clean);
+            if (from > 0) sample = clean = Arrays.copyOfRange(clean, from, from + PROMPT);
             float[] who = person(m, sample), code = encode(m, head(clean, PROMPT)), style = VoicePace.style(sample, RATE), rests = VoicePace.rests(clean, RATE);
             byte[] base = bytes(who, code, style);
             if (rests == null) return base;
@@ -197,6 +205,28 @@ final class VoiceLab {
             box.put("jeda", bytes(rests));
             return VoiceBox.pack(box);
         }
+    }
+
+    /**
+     * Awal 12 detik yang dipakai sebagai contoh. Biasanya dari nol. Bila awal rekaman ternyata banyak suara orang lain,
+     * misalnya pembuka video, yang dipakai bagian milik orang yang paling lama bicara.
+     */
+    private static int start(Models m, float[] clean) throws Exception {
+        int part = 3 * RATE, most = clean.length - PROMPT;
+        if (most < 2 * RATE) return 0;
+        int hop = Math.max(RATE, clean.length / 40), n = (clean.length - part) / hop + 1, wide = (PROMPT - part) / hop + 1;
+        float[][] who = new float[n][];
+        for (int i = 0; i < n; i++) who[i] = person(m, Arrays.copyOfRange(clean, i * hop, i * hop + part));
+        double[] near = VoiceDsp.near(who);
+        double first = 0, best = 0;
+        int from = 0;
+        for (int i = 0; i * hop <= most && i + wide <= n; i++) {
+            double sum = 0;
+            for (int k = i; k < i + wide; k++) sum += near[k] / wide;
+            if (i == 0) first = sum;
+            if (sum > best) { best = sum; from = i * hop; }
+        }
+        return best - first > 0.3 ? from : 0;
     }
 
     private static float[] encode(Models m, float[] audio) throws Exception {
