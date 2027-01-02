@@ -620,6 +620,9 @@ func (b *bot) speakRequest(ctx context.Context, r *request, v voiceRequest, usag
 	}
 	text = clip(text, 900)
 	pcm, rate, err := say(ctx, text)
+	// Membuat suaranya bisa lama di HP. Mengirimnya tidak boleh ikut kehabisan waktu.
+	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer done()
 	if err != nil {
 		logs.add("VN gagal, " + err.Error())
 		return b.reply(ctx, r, explain(err)+"\n\nIni versi teksnya.\n"+untag(text))

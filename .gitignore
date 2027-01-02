@@ -6,3 +6,5 @@ node_modules/
 test-out/
 *.jks
 *.keystore
+app/src/main/jniLibs/
+app/src/main/assets/lisensi/

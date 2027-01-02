@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Hanya dipakai saat pemilik suara membaca kalimat izin di halaman Suara. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
@@ -46,6 +50,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Menjalankan bot WhatsApp pribadi yang harus selalu tersambung" />
         </service>
+
+        <!-- Mesin suara yang mirip memakai banyak memori, jadi prosesnya dipisah dari bot. -->
+        <service
+            android:name=".TwinService"
+            android:exported="false"
+            android:process=":suara" />
 
         <!-- Membuka media yang sudah diunduh dengan aplikasi lain. Izinnya hanya untuk satu berkas yang diketuk. -->
         <provider

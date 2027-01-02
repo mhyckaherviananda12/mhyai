@@ -80,6 +80,12 @@ final class VoicePhrase {
         return out;
     }
 
+    /** Lama jeda di koma pada kalimat yang diucapkan utuh. */
+    double comma(VoiceMood feel, float[] habit, double pace) {
+        double brief = 0.22 * Math.max(0.85, Math.min(1.2, 5.4 / pace));
+        return (habit == null ? brief : (brief + habit[0]) / 2) * feel.rest;
+    }
+
     /**
      * Lama jeda sesudah frasa ini, dalam detik. habit adalah jeda pendek dan panjang yang biasa dipakai orangnya, atau null.
      * pace adalah laju bicaranya, dipakai bila kebiasaan jedanya belum tercatat.

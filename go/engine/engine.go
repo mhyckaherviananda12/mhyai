@@ -37,6 +37,8 @@ type Host interface {
 	MenuImage() ([]byte, error)
 	// VoicePrint mengembalikan ciri suara dari satu rekaman contoh.
 	VoicePrint(sample []byte) ([]byte, error)
+	// VoiceConsent mencocokkan pembaca kalimat izin dengan suaranya, lalu mengembalikan suara itu dengan tanda izin.
+	VoiceConsent(tone []byte, live []byte) ([]byte, error)
 	// SpeakAs membacakan teks dengan ciri suara dari VoicePrint, hasilnya PCM 24 kHz.
 	SpeakAs(text string, tone []byte) ([]byte, error)
 }

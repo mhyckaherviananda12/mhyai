@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private static final int REQ_EXTRA = 3007;
     private static final int REQ_ATTACH = 3008;
     private static final int REQ_SAVE_MEDIA = 3009;
+    private static final int REQ_MIC = 3010;
     private static final long MAX_ATTACH = 64L * 1024 * 1024;
     private static final long MAX_FILE = 200L * 1024 * 1024;
 
@@ -82,6 +83,8 @@ public class MainActivity extends Activity {
     private volatile String selfResult = "";
     private volatile int extraVoice;       // suara yang sedang ditambah contoh nadanya
     private volatile String extraKind = "";
+    private final Microphone mic = new Microphone();
+    private static final java.util.concurrent.atomic.AtomicBoolean fetching = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile byte[] voiceSample; // WAV yang dipilih, belum dikirim
 
     private WebView web;
@@ -183,6 +186,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_MIC) {
+            boolean given = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            String err = given ? mic.start() : "Izinkan mikrofon dulu, supaya pemilik suaranya bisa membaca kalimatnya";
+            callJs("window.onRecord && window.onRecord(" + JSONObject.quote(err) + ")");
+            return;
+        }
         if (code != REQ_PERM || pendingPerm == null) return;
         boolean ok = true;
         for (int r : results) ok &= r == PackageManager.PERMISSION_GRANTED;
@@ -786,6 +795,59 @@ public class MainActivity extends Activity {
                 final String js = "window.onVoiceAdded && window.onVoiceAdded(" + JSONObject.quote(err) + "," + n + "," + JSONObject.quote(note) + ")";
                 ui.post(() -> callJs(js));
             });
+        }
+
+        /* Mesin suara yang sangat mirip, dibuka sesudah pemilik suaranya membaca kalimat acak langsung di HP ini. */
+
+        @JavascriptInterface public String voiceSentence() { return Engine.voiceSentence(); }
+
+        @JavascriptInterface public void recordStart() {
+            ui.post(() -> {
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                    callJs("window.onRecord && window.onRecord('izin')");
+                    return;
+                }
+                String err = mic.start();
+                callJs("window.onRecord && window.onRecord(" + JSONObject.quote(err) + ")");
+            });
+        }
+
+        @JavascriptInterface public void recordCancel() { try { mic.stop(); } catch (IOException ignored) { } }
+
+        @JavascriptInterface public void recordStop(int n, String sentence) {
+            work.execute(() -> {
+                String err = "";
+                try {
+                    byte[] wav = mic.stop();
+                    if (wav == null) throw new IOException("Rekamannya kosong, coba lagi");
+                    Engine.configure(Prefs.config(MainActivity.this));
+                    Engine.proveVoice(engineDir(), n, sentence, wav, new MediaTools(MainActivity.this, null));
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                }
+                final String js = "window.onProof && window.onProof(" + JSONObject.quote(err) + "," + n + ")";
+                ui.post(() -> callJs(js));
+            });
+        }
+
+        @JavascriptInterface public String twinState() { return TwinService.state(MainActivity.this); }
+
+        @JavascriptInterface public void twinDownload() {
+            if (!fetching.compareAndSet(false, true)) return;
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                String err = "";
+                try {
+                    TwinService.download(app);
+                } catch (Exception e) {
+                    err = String.valueOf(e.getMessage());
+                } finally {
+                    fetching.set(false);
+                }
+                final String js = "window.onTwin && window.onTwin(" + JSONObject.quote(err) + ")";
+                ui.post(() -> callJs(js));
+            }, "unduh-mirip").start();
         }
 
         @JavascriptInterface public String renameVoice(int n, String name) {

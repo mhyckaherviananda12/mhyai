@@ -86,7 +86,13 @@ const mock = () => {
     voices: () => localStorage.getItem('suara') || '[]',
     pickVoice: () => setTimeout(() => window.onVoiceFile(true, true, 'contoh.m4a', 14), 100),
     voiceReady: () => false,
-    addVoice: (name, learn) => { window.__calls.push('suara ' + name + (learn ? ' pelajari' : '')); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1', call: (name || 'vn1').toLowerCase() }])); window.onVoiceAdded('', 1); }, 200); },
+    twinState: () => JSON.stringify(window.__twin || { bisa: true, siap: false, sisa: 1115, persen: -1 }),
+    voiceSentence: () => 'Aku setuju suaraku ditiru. Kakakku membawa lima payung biru di pasar hari Rabu.' + (window.__kal = (window.__kal || 0) + 1),
+    recordStart: () => { window.__calls.push('rekam'); window.onRecord('izin'); setTimeout(() => window.onRecord(''), 50); },
+    recordCancel: () => window.__calls.push('rekam batal'),
+    recordStop: (n, kal) => { window.__calls.push('cek ' + n + ' ' + kal); setTimeout(() => { if (window.__orang) { const l = JSON.parse(localStorage.getItem('suara')); l[0].twin = 'izin'; localStorage.setItem('suara', JSON.stringify(l)); window.onProof('', n); } else window.onProof('Suara yang membaca tidak cocok dengan rekamannya', n); }, 50); },
+    twinDownload: () => { window.__calls.push('unduh mirip'); window.__twin = { bisa: true, siap: false, sisa: 600, persen: 46 }; },
+    addVoice: (name, learn) => { window.__calls.push('suara ' + name + (learn ? ' pelajari' : '')); setTimeout(() => { localStorage.setItem('suara', JSON.stringify([{ n: 1, name: name || 'suara 1', call: (name || 'vn1').toLowerCase(), twin: 'kunci' }])); window.onVoiceAdded('', 1); }, 200); },
     renameVoice: (n, name) => { localStorage.setItem('suara', JSON.stringify([{ n, name, nick: name.replace(/^vn/, ''), call: name.replace(/^vn/, '') }])); return ''; },
     setVoiceStyle: (n, note) => { const l = JSON.parse(localStorage.getItem('suara')); l[0].style = note; localStorage.setItem('suara', JSON.stringify(l)); return ''; },
     suggestStyle: (n, note) => setTimeout(() => window.onVoiceStyle('', n, note + ', ceria dan penuh sapaan'), 150),
@@ -154,12 +160,29 @@ module.exports = async (page, catat, out) => {
   cek('nama suara ikut terkirim', await page.evaluate(() => window.__calls.includes('suara Aku')));
   cek('suara masuk daftar', (await text('#voiceList')).startsWith('!aku') && !(await sembunyi('#voiceGroup')));
   cek('pilihan kembali kosong', await mati() && await text('#pickSample') === 'Pilih file suara');
+  await tekan('.twin button'); await wait(100);
+  cek('kalimat izin tampil', (await text('.twin .sentence')).startsWith('Aku setuju suaraku ditiru.'));
+  await page.screenshot({ path: `${out}/hp-suara-izin.png`, fullPage: true });
+  const kal = await text('.twin .sentence');
+  await tekan('.twin .row button:last-child'); await wait(150);
+  cek('merekam', await text('.twin .row button:last-child') === 'Selesai membaca');
+  await tekan('.twin .row button:last-child'); await wait(200);
+  cek('orang lain ditolak dan kalimatnya diganti', (await text('.twin')).includes('tidak cocok') && await text('.twin .sentence') !== kal);
+  await page.evaluate(() => { window.__orang = true; });
+  await tekan('.twin .row button:last-child'); await wait(150);
+  await tekan('.twin .row button:last-child'); await wait(200);
+  cek('sesudah cocok ditawari mengunduh', (await text('.twin button')).includes('1,1 GB'));
+  await tekan('.twin button'); await wait(150);
+  cek('kemajuan unduhan tampil', (await text('.twin button')).includes('46%'));
+  await page.screenshot({ path: `${out}/hp-suara-unduh.png`, fullPage: true });
+  await page.evaluate(() => { window.__twin = { bisa: true, siap: true, sisa: 0, persen: -1 }; window.onTwin(''); }); await wait(100);
+  cek('suara sangat mirip aktif', (await text('.twin')) === 'Sangat mirip aktif');
   await tekan('#voiceList .note-link'); await wait(100);
   await page.type('#style1', 'kayak penyiar radio');
   await tekan('[data-ask="1"]'); await wait(350);
   cek('AI mengisi catatan gaya bicara', (await page.$eval('#style1', e => e.value)).includes('penuh sapaan'));
   await page.screenshot({ path: `${out}/hp-suara-gaya.png`, fullPage: true });
-  await page.$eval('.style .row button:last-child', e => e.click()); await wait(150);
+  await page.$eval('.style:not(.twin) .row button:last-child', e => e.click()); await wait(150);
   cek('catatan gaya bicara tersimpan', (await text('#voiceList')).includes('Gaya bicara. kayak penyiar radio, ceria'));
   await tekan('#voiceList .chip'); await wait(300);
   cek('contoh nada ditambahkan', (await page.evaluate(() => window.__calls.includes('ekspresi marah'))) && await text('#voiceList .chip.on') === 'Marah');
