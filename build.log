@@ -1,0 +1,505 @@
+go: downloading go.mau.fi/whatsmeow v0.0.0-20261222190848-64f7de68a738
+go: downloading github.com/beeper/argo-go v1.1.2
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/rs/zerolog v1.35.1
+go: downloading go.mau.fi/libsignal v0.2.3
+go: downloading go.mau.fi/util v0.12.0
+go: downloading golang.org/x/crypto v0.62.0
+go: downloading golang.org/x/sync v0.25.0
+go: downloading golang.org/x/net v0.65.0
+go: downloading google.golang.org/protobuf v1.36.12
+go: downloading github.com/mattn/go-colorable v0.1.14
+go: downloading github.com/elliotchance/orderedmap/v3 v3.1.0
+go: downloading github.com/vektah/gqlparser/v2 v2.5.27
+go: downloading filippo.io/edwards25519 v1.2.0
+go: downloading golang.org/x/sys v0.51.0
+go: downloading github.com/coder/websocket v1.8.16
+go: downloading github.com/mattn/go-isatty v0.0.20
+go: downloading golang.org/x/text v0.45.0
+go: downloading github.com/go-pdf/fpdf v0.9.0
+go: downloading github.com/mattn/go-sqlite3 v1.14.55
+go: downloading github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+go: downloading github.com/google/go-cmp v0.7.0
+go: downloading github.com/stretchr/testify v1.12.0
+go: downloading github.com/petermattis/goid v0.0.0-20261216001037-62aa10022a66
+go: downloading golang.org/x/exp v0.0.0-20261214193729-c46b427933ef
+go: downloading github.com/DATA-DOG/go-sqlmock v1.5.2
+go: downloading github.com/andreyvit/diff v0.0.0-20170406064948-c7f18ee00883
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading github.com/sergi/go-diff v1.3.1
+go: downloading github.com/agnivade/levenshtein v1.2.1
+=== RUN   TestObrolanSekitar
+--- PASS: TestObrolanSekitar (0.06s)
+=== RUN   TestObrolanModePrivat
+--- PASS: TestObrolanModePrivat (0.01s)
+=== RUN   TestReaksi
+--- PASS: TestReaksi (0.64s)
+=== RUN   TestDropCommand
+--- PASS: TestDropCommand (0.00s)
+=== RUN   TestSuaraModelBaru
+--- PASS: TestSuaraModelBaru (0.01s)
+=== RUN   TestServerRamaiSaatBuatBerkas
+--- PASS: TestServerRamaiSaatBuatBerkas (0.05s)
+=== RUN   TestModelLambatDiganti
+--- PASS: TestModelLambatDiganti (0.21s)
+=== RUN   TestWaktuHabisTetapDikabari
+--- PASS: TestWaktuHabisTetapDikabari (0.01s)
+=== RUN   TestRuangJawabanGroq
+--- PASS: TestRuangJawabanGroq (0.01s)
+=== RUN   TestParseCall
+--- PASS: TestParseCall (0.00s)
+=== RUN   TestParseReminder
+--- PASS: TestParseReminder (0.00s)
+=== RUN   TestParseVoice
+--- PASS: TestParseVoice (0.00s)
+=== RUN   TestOnlyWhenCalled
+--- PASS: TestOnlyWhenCalled (0.00s)
+=== RUN   TestIgnoresOldViewOnceAndOwnEcho
+--- PASS: TestIgnoresOldViewOnceAndOwnEcho (0.00s)
+=== RUN   TestMenuAndMention
+--- PASS: TestMenuAndMention (0.00s)
+=== RUN   TestAI
+--- PASS: TestAI (0.01s)
+=== RUN   TestVoice
+--- PASS: TestVoice (0.01s)
+=== RUN   TestImageAndStickers
+--- PASS: TestImageAndStickers (0.01s)
+=== RUN   TestAnimatedSticker
+    engine_test.go:496: tanpa bingkai uji
+--- SKIP: TestAnimatedSticker (0.00s)
+=== RUN   TestPDF
+--- PASS: TestPDF (0.01s)
+=== RUN   TestWeatherAndReminder
+--- PASS: TestWeatherAndReminder (0.01s)
+=== RUN   TestStickerMetadata
+--- PASS: TestStickerMetadata (0.00s)
+=== RUN   TestPhone
+--- PASS: TestPhone (0.00s)
+=== RUN   TestStartStop
+--- PASS: TestStartStop (0.05s)
+=== RUN   TestFotoProfil
+--- PASS: TestFotoProfil (0.03s)
+=== RUN   TestPesanTanpaIsiTetapTampil
+--- PASS: TestPesanTanpaIsiTetapTampil (0.02s)
+=== RUN   TestSuntinganTerkunci
+--- PASS: TestSuntinganTerkunci (0.01s)
+=== RUN   TestKontakPakaiNama
+--- PASS: TestKontakPakaiNama (0.02s)
+=== RUN   TestSeringDihubungi
+--- PASS: TestSeringDihubungi (0.01s)
+=== RUN   TestCekNomor
+--- PASS: TestCekNomor (0.01s)
+=== RUN   TestBuatGrup
+--- PASS: TestBuatGrup (0.01s)
+=== RUN   TestKontakSebelumTertaut
+--- PASS: TestKontakSebelumTertaut (0.01s)
+=== RUN   TestSesiNgobrol
+--- PASS: TestSesiNgobrol (0.01s)
+=== RUN   TestSesiGrupHanyaPemanggil
+--- PASS: TestSesiGrupHanyaPemanggil (0.01s)
+=== RUN   TestVnDibalasVn
+--- PASS: TestVnDibalasVn (0.01s)
+=== RUN   TestIngatanDanLupa
+--- PASS: TestIngatanDanLupa (0.02s)
+=== RUN   TestCari
+--- PASS: TestCari (0.01s)
+=== RUN   TestBerkasOffice
+--- PASS: TestBerkasOffice (0.01s)
+=== RUN   TestBuatBerkas
+--- PASS: TestBuatBerkas (0.24s)
+=== RUN   TestCariNyata
+    full_test.go:251: NYATA berita 4 hasil
+    full_test.go:253: NYATA Nataru jadi Momen Kenalkan Teknologi Robot Humanoid | https://www.metrotvnews.com/read/K5nC17qy-nataru-jadi-momen-kenalkan-teknologi-r | Metro TV News, 31 Desember 2026
+    full_test.go:253: NYATA Cina Ciptakan Robot Humanoid Pertama yang Bisa Ganti Baterai | https://www.tempo.co/digital/cina-ciptakan-robot-humanoid-pertama-yang-bisa-gant | Tempo.co, 23 Juli 2025
+    full_test.go:253: NYATA Deretan Inovasi Teknologi Paling Menarik di 2026: Ponsel Lip | https://www.metrotvnews.com/play/NnjCR4aY-deretan-inovasi-teknologi-paling-menar | Metro TV News, 28 Desember 2026
+    full_test.go:253: NYATA Bikin Takjub! Chery Pamer Robot Berteknologi Embodied AI di  | https://koran-jakarta.com/2026-12-31/bikin-takjub-chery-pamer-robot-berteknologi | Koran Jakarta, 30 Desember 2026
+    full_test.go:251: NYATA wikipedia 2 hasil
+    full_test.go:253: NYATA Robot | https://id.wikipedia.org/wiki/Robot | Wikipedia
+    full_test.go:253: NYATA Machine Robo Mugenbine | https://id.wikipedia.org/wiki/Machine_Robo_Mugenbine | Wikipedia
+    full_test.go:257: NYATA 02/01 23.37  Bot menyala, belum tertaut ke WhatsApp
+    full_test.go:257: NYATA 02/01 23.37  Bot dimatikan
+    full_test.go:257: NYATA 02/01 23.37  Bot menyala, belum tertaut ke WhatsApp
+    full_test.go:257: NYATA 02/01 23.37  Bot dimatikan
+    full_test.go:257: NYATA 02/01 23.37  Nomor gagal dicek, putus
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab openai/gpt-oss-20b
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab openai/gpt-oss-20b
+    full_test.go:257: NYATA 02/01 23.37  Perintah stop
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab openai/gpt-oss-20b
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab openai/gpt-oss-20b
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Susunan suara dibiarkan apa adanya, halaman Ogg rusak
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Balasan suara gagal, Gemini menjawab 429, {"error":{"message":"quota"}}
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah lupa
+    full_test.go:257: NYATA 02/01 23.37  Perintah cari
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah cari
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah ai
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah rangkum
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.5-flash-lite
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah surat
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Perintah berkas
+    full_test.go:257: NYATA 02/01 23.37  Dijawab gemini-3.8-flash
+--- PASS: TestCariNyata (0.46s)
+=== RUN   TestMenuSatuBaris
+--- PASS: TestMenuSatuBaris (0.00s)
+=== RUN   TestUbahBerkas
+--- PASS: TestUbahBerkas (0.14s)
+=== RUN   TestBantuanSingkat
+--- PASS: TestBantuanSingkat (0.01s)
+=== RUN   TestTampilanChatMembedakanBot
+--- PASS: TestTampilanChatMembedakanBot (0.01s)
+=== RUN   TestBalasDariTampilanChat
+--- PASS: TestBalasDariTampilanChat (0.02s)
+=== RUN   TestMediaHanyaDiunduhSaatDiminta
+--- PASS: TestMediaHanyaDiunduhSaatDiminta (0.01s)
+=== RUN   TestKirimBerkasDariTampilanChat
+--- PASS: TestKirimBerkasDariTampilanChat (0.01s)
+=== RUN   TestPesanDitarikDiubahDireaksi
+--- PASS: TestPesanDitarikDiubahDireaksi (0.01s)
+=== RUN   TestStatusDanSekaliLihat
+--- PASS: TestStatusDanSekaliLihat (0.01s)
+=== RUN   TestCentangLIDDanPesanSementara
+--- PASS: TestCentangLIDDanPesanSementara (0.01s)
+=== RUN   TestVersiChatTidakMembuatFolder
+--- PASS: TestVersiChatTidakMembuatFolder (0.00s)
+=== RUN   TestGrupLID
+--- PASS: TestGrupLID (0.01s)
+=== RUN   TestRiwayatDanBatasSimpanan
+--- PASS: TestRiwayatDanBatasSimpanan (0.28s)
+=== RUN   TestGelombangSuara
+--- PASS: TestGelombangSuara (0.01s)
+=== RUN   TestJenisPesan
+--- PASS: TestJenisPesan (0.00s)
+=== RUN   TestChatLamaIkutTampil
+--- PASS: TestChatLamaIkutTampil (0.02s)
+=== RUN   TestHPUtamaTidakMenjawab
+--- PASS: TestHPUtamaTidakMenjawab (0.02s)
+=== RUN   TestIntent
+--- PASS: TestIntent (0.00s)
+=== RUN   TestPlainRequests
+--- PASS: TestPlainRequests (0.01s)
+=== RUN   TestPilihSuara
+--- PASS: TestPilihSuara (0.00s)
+=== RUN   TestGantiSuara
+--- PASS: TestGantiSuara (0.00s)
+=== RUN   TestNamaLogo
+--- PASS: TestNamaLogo (0.00s)
+=== RUN   TestLogoSampul
+--- PASS: TestLogoSampul (0.27s)
+=== RUN   TestLogoNyata
+    logos_test.go:134: NYATA Logo Universitas Negeri Yogyakarta | 960x981 | halaman https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Emblem_of_Yogyakarta_State_University.svg/960px-Emble <nil> | data https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Emblem_of_Yogyakarta_State_University.svg/960px-Emble <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo UNY | 960x981 | halaman https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Emblem_of_Yogyakarta_State_University.svg/960px-Emble <nil> | data https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Emblem_of_Yogyakarta_State_University.svg/960px-Emble <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Universitas Gadjah Mada | 960x1002 | halaman https://thumb.wikimedia.org/wikipedia/id/thumb/9/9f/Emblem_of_Universitas_Gadjah_Mada.svg/960px-Emblem_of_Univ <nil> | data https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Logo_FEB_UGM.png/960px-Logo_FEB_UGM.png?utm_source=co <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Institut Teknologi Bandung | 512x512 | halaman https://upload.wikimedia.org/wikipedia/id/9/95/Logo_Institut_Teknologi_Bandung.png?utm_source=id.wikipedia.org <nil> | data  <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Universitas Mulawarman | 960x960 | halaman https://thumb.wikimedia.org/wikipedia/id/thumb/8/83/Unmul_logo_low.svg/960px-Unmul_logo_low.svg.png?utm_source <nil> | data  <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Politeknik Negeri Bandung | 960x1380 | halaman https://thumb.wikimedia.org/wikipedia/id/thumb/3/3e/Logo_Politeknik_Negeri_Bandung.svg/960px-Logo_Politeknik_N <nil> | data  <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Universitas Ahmad Dahlan | 320x320 | halaman https://upload.wikimedia.org/wikipedia/id/0/08/Logo_UAD.png?utm_source=id.wikipedia.org&utm_campaign=api&utm_c <nil> | data  <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Siemens | 0x0 | halaman  <nil> | data  <nil> | <nil> Gambarnya tidak bisa dibaca, coba kirim ulang.
+    logos_test.go:134: NYATA Logo Arduino | 960x646 | halaman https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Arduino_Logo_Registered.svg/960px-Arduino_Logo_Regist <nil> | data https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Arduino_Logo_Registered.svg/960px-Arduino_Logo_Regist <nil> | <nil> <nil>
+    logos_test.go:134: NYATA Logo Kementerian Pendidikan dan Kebudayaan | 960x960 | halaman  <nil> | data https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Logo_of_Ministry_of_Education_and_Culture_of_Republic <nil> | <nil> <nil>
+--- PASS: TestLogoNyata (4.96s)
+=== RUN   TestMintaBerkas
+--- PASS: TestMintaBerkas (0.00s)
+=== RUN   TestJawabanPanjangJadiBerkas
+--- PASS: TestJawabanPanjangJadiBerkas (0.10s)
+=== RUN   TestTugasPanjang
+--- PASS: TestTugasPanjang (0.03s)
+=== RUN   TestTulisIniDalamPDF
+--- PASS: TestTulisIniDalamPDF (0.10s)
+=== RUN   TestKodeDitolakModel
+--- PASS: TestKodeDitolakModel (0.03s)
+=== RUN   TestNontonVideo
+--- PASS: TestNontonVideo (0.05s)
+=== RUN   TestRumus
+--- PASS: TestRumus (0.00s)
+=== RUN   TestRumusRusak
+--- PASS: TestRumusRusak (0.77s)
+=== RUN   TestMintaFoto
+--- PASS: TestMintaFoto (0.00s)
+=== RUN   TestFotoKembar
+--- PASS: TestFotoKembar (0.00s)
+=== RUN   TestKirimFoto
+--- PASS: TestKirimFoto (0.06s)
+=== RUN   TestFotoNyata
+    lookup_test.go:133: NYATA Foto candi borobudur, 9 calon, 4 terunduh, <nil> | Borobudur, Pradaksina.jpg (Wikipedia) | Borobudur-Nothwest-view.jpg (Wikimedia Commons, Gunawan Kar) | Borobudur-Temple-Park Indonesia Stupas-of-Borobudur-01.jpg (Wikimedia Commons, CEphoto, Uw) | Borobudur-Temple-Park Indonesia Stupas-of-Borobudur-11.jpg (Wikimedia Commons, CEphoto, Uw)
+    lookup_test.go:133: NYATA Foto kucing oren, 4 calon, 4 terunduh, <nil> | Tabby cat (Wikipedia) | Tortoiseshell cat (Wikipedia) | Calico cat (Wikipedia) | Cat coat genetics (Wikipedia)
+    lookup_test.go:133: NYATA Foto gunung merapi, 9 calon, 4 terunduh, <nil> | Gunung Merapi, Pendidikan_Karakter_Dan_Nasionalisme.jpg (Wikipedia) | Mount Merapi in 2014.jpg (Wikimedia Commons, Crisco 1492) | Mount Merapi Not Just a Legend and Mythology.jpg (Wikimedia Commons, Rosalia.sil) | Build Mount Merapi Museum.jpg (Wikimedia Commons, Devanocturn)
+    lookup_test.go:133: NYATA Foto PLC siemens, 3 calon, 3 terunduh, <nil> | Plessey (Wikipedia) | Siemens (Wikipedia) | Carl Wilhelm Siemens (Wikipedia)
+    lookup_test.go:133: NYATA Foto sensor ultrasonik, 5 calon, 4 terunduh, <nil> | SparkFun HC-SR04 Ultrasonic-Sensor 13959-01a.jpg (Wikimedia Commons, SparkFun, C) | HC-SR04 ultrasonic distance sensor module pcb.jpg (Wikimedia Commons, Suyash Dwiv) | HC SR04 Ultrasonic sensor 1480322 3 4 HDR Enhancer.jpg (Wikimedia Commons, Nevit Dilme) | HC SR04 Ultrasonic sensor 1480319 20 21 HDR Enhancer.jpg (Wikimedia Commons, Nevit Dilme)
+    lookup_test.go:133: NYATA Foto Joko Widodo, 4 calon, 4 terunduh, <nil> | Joko Widodo, Joko_Widodo_2019_official_portrait.jpg (Wikipedia) | Prabowo Subianto (Wikipedia) | Nusantara (Wikipedia) | Inauguration of Prabowo Subianto (Wikipedia)
+    lookup_test.go:133: NYATA Foto nasi goreng, 10 calon, 4 terunduh, <nil> | Nasi goreng, Koh_Mak,_Thailand,_Fried_rice_with_seafood,_Tha (Wikipedia) | Nasi goreng, Nasi_Goreng_Kampung_(11967588375).jpg (Wikipedia) | Nasi goreng pattaya 20231028 120535.jpg (Wikimedia Commons, Wiki Farazi) | Nasi goreng indonesia.jpg (Wikimedia Commons, Helito, CC )
+    lookup_test.go:133: NYATA Foto ESP32, 9 calon, 4 terunduh, <nil> | ESP32, Espressif_ESP-WROOM-32_Wi-Fi_&_Bluetooth_Module.jpg (Wikipedia) | ESP32 on Lolin32 Lite clone board cropped.jpg (Wikimedia Commons, Ubahnverlei) | ESP32-C3 RISC-V NodeMCU board.jpg (Wikimedia Commons, Popolon, CC) | ESP32 on Lolin32 Lite clone board.jpg (Wikimedia Commons, Ubahnverlei)
+    lookup_test.go:133: NYATA Foto motor stepper, 5 calon, 4 terunduh, <nil> | Stepper motor, StepperMotor.gif (Wikipedia) | Linear stage (Wikipedia) | Electric motor (Wikipedia) | Servomotor (Wikipedia)
+    lookup_test.go:133: NYATA Foto tugu jogja, 5 calon, 4 terunduh, <nil> | Tugu Yogyakarta, Yogyakarta_Indonesia_Tugu-Yogyakarta-01.jpg (Wikipedia) | Tugu Yogyakarta, Jogja_-_Tugu_Monument_(2025)_-_img_06.jpg (Wikipedia) | Yogyakarta railway station (Wikipedia) | Kraton Ngayogyakarta Hadiningrat (Wikipedia)
+--- PASS: TestFotoNyata (90.58s)
+=== RUN   TestPilihModel
+--- PASS: TestPilihModel (0.01s)
+=== RUN   TestSuaraDisusunGemini
+--- PASS: TestSuaraDisusunGemini (0.01s)
+=== RUN   TestBatasHarian
+--- PASS: TestBatasHarian (0.03s)
+=== RUN   TestPenandaEmosi
+--- PASS: TestPenandaEmosi (0.00s)
+=== RUN   TestEkspresiSampaiKeSuara
+--- PASS: TestEkspresiSampaiKeSuara (0.01s)
+=== RUN   TestContohEkspresi
+--- PASS: TestContohEkspresi (0.01s)
+=== RUN   TestRebuildOpus
+--- PASS: TestRebuildOpus (0.00s)
+=== RUN   TestRebuildOpusRejectsOtherData
+--- PASS: TestRebuildOpusRejectsOtherData (0.00s)
+=== RUN   TestTo48k
+--- PASS: TestTo48k (0.00s)
+=== RUN   TestImbuhanSeperlunya
+--- PASS: TestImbuhanSeperlunya (0.00s)
+=== RUN   TestSuaraTidakKebanyakanImbuhan
+--- PASS: TestSuaraTidakKebanyakanImbuhan (0.01s)
+=== RUN   TestTataLetakDiminta
+--- PASS: TestTataLetakDiminta (0.00s)
+=== RUN   TestTulisanDalamKalimat
+--- PASS: TestTulisanDalamKalimat (0.00s)
+=== RUN   TestPDFBerantakan
+--- PASS: TestPDFBerantakan (1.46s)
+=== RUN   TestBerkasDariLampiran
+--- PASS: TestBerkasDariLampiran (0.09s)
+=== RUN   TestBacaGambar
+--- PASS: TestBacaGambar (0.00s)
+=== RUN   TestKecilkanGambar
+--- PASS: TestKecilkanGambar (0.07s)
+=== RUN   TestFotoMasukDokumen
+--- PASS: TestFotoMasukDokumen (0.13s)
+=== RUN   TestGambarInternetDanIlustrasi
+--- PASS: TestGambarInternetDanIlustrasi (0.08s)
+=== RUN   TestGambarNyata
+    pictures_test.go:245: NYATA gambar pembanding, wikipedia 2 hasil
+    pictures_test.go:248: NYATA gambar solar panel roof, 0 hasil, Wikimedia Commons menolak, Search is currently too busy. Please try again later.
+    pictures_test.go:248: NYATA gambar Siemens S7-300 PLC module rack, 0 hasil, <nil>
+    pictures_test.go:248: NYATA gambar Universitas Negeri Yogyakarta logo, 0 hasil, Wikimedia Commons menolak, Search is currently too busy. Please try again later.
+--- PASS: TestGambarNyata (19.07s)
+=== RUN   TestPrivateMode
+--- PASS: TestPrivateMode (0.01s)
+=== RUN   TestRotateQR
+--- PASS: TestRotateQR (2.01s)
+=== RUN   TestRotateQRStopsWhenReplaced
+--- PASS: TestRotateQRStopsWhenReplaced (0.09s)
+=== RUN   TestShowQRNeedsRunningBot
+--- PASS: TestShowQRNeedsRunningBot (0.00s)
+=== RUN   TestWordKePDF
+--- PASS: TestWordKePDF (0.07s)
+=== RUN   TestWordAneh
+--- PASS: TestWordAneh (0.13s)
+=== RUN   TestPDFKeWord
+--- PASS: TestPDFKeWord (0.05s)
+=== RUN   TestPDFTerkunci
+--- PASS: TestPDFTerkunci (0.00s)
+=== RUN   TestBerkasRusak
+--- PASS: TestBerkasRusak (0.72s)
+=== RUN   TestPerintahUbah
+--- PASS: TestPerintahUbah (0.30s)
+=== RUN   TestAngkaExcel
+--- PASS: TestAngkaExcel (0.00s)
+=== RUN   TestStikerBersuara
+--- PASS: TestStikerBersuara (0.01s)
+=== RUN   TestPotongSuara
+--- PASS: TestPotongSuara (0.00s)
+=== RUN   TestPenandaSuara
+--- PASS: TestPenandaSuara (0.00s)
+=== RUN   TestSebutAngka
+--- PASS: TestSebutAngka (0.00s)
+=== RUN   TestRapikanTeksSuara
+--- PASS: TestRapikanTeksSuara (0.01s)
+=== RUN   TestKataPanjang
+--- PASS: TestKataPanjang (0.00s)
+=== RUN   TestGayaBicara
+--- PASS: TestGayaBicara (0.02s)
+=== RUN   TestGantiKeSuaraBernama
+--- PASS: TestGantiKeSuaraBernama (0.11s)
+=== RUN   TestSuaraSebelumBotMenyala
+--- PASS: TestSuaraSebelumBotMenyala (0.01s)
+=== RUN   TestSuaraTiruan
+--- PASS: TestSuaraTiruan (0.03s)
+=== RUN   TestPanggilanSuara
+--- PASS: TestPanggilanSuara (0.00s)
+=== RUN   TestJenisBerkas
+--- PASS: TestJenisBerkas (0.00s)
+=== RUN   TestWordLengkap
+--- PASS: TestWordLengkap (0.02s)
+=== RUN   TestWordBerantakan
+--- PASS: TestWordBerantakan (1.65s)
+=== RUN   TestKirimWord
+--- PASS: TestKirimWord (0.34s)
+PASS
+ok  	mhyai/engine	126.099s
+go: downloading golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+go: downloading golang.org/x/tools v0.54.0
+go: downloading golang.org/x/mod v0.44.0
+go: added golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebug
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:processDebugManifestForPackage
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugJavaResource
+> Task :app:processDebugResources
+> Task :app:mergeDebugNativeLibs
+> Task :app:desugarDebugFileDependencies
+> Task :app:validateSigningDebug
+
+> Task :app:compileDebugJavaWithJavac
+Note: /home/runner/work/mhyai/mhyai/app/src/main/java/app/mhyai/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeProjectDexDebug
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:javaPreCompileRelease
+> Task :app:checkReleaseAarMetadata
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libgojni.so, libonnxruntime.so, libonnxruntime4j_jni.so.
+
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:mergeReleaseNativeLibs
+> Task :app:generateReleaseResources
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libgojni.so, libonnxruntime.so, libonnxruntime4j_jni.so.
+
+> Task :app:packageReleaseResources
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseResources
+> Task :app:mergeReleaseAssets
+> Task :app:desugarReleaseFileDependencies
+> Task :app:processReleaseResources
+> Task :app:compressReleaseAssets
+
+> Task :app:compileReleaseJavaWithJavac
+Note: /home/runner/work/mhyai/mhyai/app/src/main/java/app/mhyai/MainActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:mergeExtDexDebug
+> Task :app:mergeExtDexRelease
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processReleaseJavaRes NO-SOURCE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:mergeReleaseJavaResource
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:optimizeReleaseResources
+> Task :app:mergeDexRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798908127606.json
+
+BUILD SUCCESSFUL in 25s
+74 actionable tasks: 74 executed
