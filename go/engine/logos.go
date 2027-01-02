@@ -86,12 +86,17 @@ func titled(s string) string {
 	return strings.Join(f, " ")
 }
 
-// pageLogo mengambil gambar utama halaman Wikipedia lembaga itu, asalkan nama berkasnya memang logo dan bukan foto gedung.
-func pageLogo(ctx context.Context, base string, names []string) (string, error) {
+type pageImage struct{ title, file, link string }
+
+// pageImages mengambil gambar utama halaman Wikipedia menurut judulnya, urut sesuai nama yang diberikan.
+func pageImages(ctx context.Context, base string, names []string) ([]pageImage, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
 	data, err := askWiki(ctx, "Wikipedia", base+"?action=query&format=json&redirects=1&prop=pageimages&piprop=name%7Cthumbnail&pithumbsize=960&pilicense=any&titles="+
 		url.QueryEscape(strings.Join(names, "|")), commonsHeaders)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	type move struct{ From, To string }
 	var out struct {
@@ -108,8 +113,10 @@ func pageLogo(ctx context.Context, base string, names []string) (string, error) 
 		} `json:"query"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil {
-		return "", err
+		return nil, err
 	}
+	var list []pageImage
+	seen := map[string]bool{}
 	for _, name := range names {
 		for _, m := range append(out.Query.Normalized, out.Query.Redirects...) {
 			if m.From == name {
@@ -117,12 +124,24 @@ func pageLogo(ctx context.Context, base string, names []string) (string, error) 
 			}
 		}
 		for _, p := range out.Query.Pages {
-			if p.Title == name && p.Thumb.Source != "" && reLogoFile.MatchString(p.Image) {
-				return p.Thumb.Source, nil
+			if p.Title == name && p.Thumb.Source != "" && !seen[p.Image] {
+				seen[p.Image] = true
+				list = append(list, pageImage{p.Title, p.Image, p.Thumb.Source})
 			}
 		}
 	}
-	return "", nil
+	return list, nil
+}
+
+// pageLogo mengambil logo dari halaman lembaga itu, asalkan nama berkasnya memang logo dan bukan foto gedung.
+func pageLogo(ctx context.Context, base string, names []string) (string, error) {
+	list, err := pageImages(ctx, base, names)
+	for _, p := range list {
+		if reLogoFile.MatchString(p.file) {
+			return p.link, nil
+		}
+	}
+	return "", err
 }
 
 // dataLogo mengambil logo yang tercatat di Wikidata, yang juga mengenal singkatan seperti UNY.

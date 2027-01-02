@@ -125,6 +125,9 @@ func intent(q string, m media, now time.Time) (cmd, args string, ok bool) {
 	if kind, ok := documentRequest(s); ok && fromMaterial(s, m) {
 		return "berkas", kind, true
 	}
+	if _, _, _, yes := lookAsk(q); yes && m.empty() {
+		return "cari", strings.TrimSpace(q), true
+	}
 	if _, yes := take(&s, reSearch); yes {
 		skip(&s, reFiller)
 		if s == "" {

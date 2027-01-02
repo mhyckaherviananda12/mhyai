@@ -7,6 +7,7 @@ Sesudah `!ai`, orang yang sama di obrolan yang sama bisa lanjut tanpa `!ai`, ter
 Kemampuan lain
 
 - `!cari` dan pertanyaan tentang hal terbaru dijawab memakai umpan berita Bing dan Wikipedia, lengkap dengan tautan sumber
+- `!cari foto` atau kalimat biasa seperti "cari 3 foto candi borobudur" dan "kirim logo UNY" mengirim foto asli dari Wikipedia dan Wikimedia Commons, paling banyak 5 sekaligus
 - Obrolan diingat per orang di tiap obrolan, tersimpan di HP, dan dihapus dengan `!lupa`
 - Membaca PDF, Word, Excel, PowerPoint, dan berkas teks
 - Menonton video yang dikirim atau dibalas dengan `!ai jelasin video ini`, gambar beserta suaranya, paling besar 50 MB. Tautan YouTube publik juga bisa. Hasilnya bisa langsung diminta sebagai dokumen

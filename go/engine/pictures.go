@@ -279,6 +279,9 @@ func wantsPicture(q string, attached bool) bool {
 	if reHowTo.MatchString(q) {
 		return false
 	}
+	if wantsFetched(q) {
+		return true
+	}
 	photo := rePhoto.MatchString(q)
 	return rePut.MatchString(q) && (attached || photo) || reMaybePut.MatchString(q) && (attached || photo) && rePlace.MatchString(q)
 }
@@ -569,7 +572,10 @@ func (b *bot) illustrate(ctx context.Context, r *request, text string) (string, 
 	return text, art, missing
 }
 
-type commonsFile struct{ link, credit string }
+type commonsFile struct {
+	link, credit, name string
+	loose              bool // dari artikel yang sekadar membahasnya, jadi cuma dipakai kalau AI menyatakan cocok
+}
 
 func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 	u := commonsBase + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url%7Cmime%7Cextmetadata&iiurlwidth=960" +
@@ -581,7 +587,8 @@ func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 	var out struct {
 		Query struct {
 			Pages map[string]struct {
-				Index int `json:"index"`
+				Index int    `json:"index"`
+				Title string `json:"title"`
 				Info  []struct {
 					Thumb string `json:"thumburl"`
 					URL   string `json:"url"`
@@ -620,7 +627,7 @@ func searchCommons(ctx context.Context, q string) ([]commonsFile, error) {
 			}
 		}
 		if link != "" {
-			list = append(list, found{p.Index, commonsFile{link, credit}})
+			list = append(list, found{p.Index, commonsFile{link: link, credit: credit, name: strings.TrimPrefix(p.Title, "File:")}})
 		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].i < list[j].i })
@@ -640,7 +647,8 @@ func searchArticles(ctx context.Context, q string) ([]commonsFile, error) {
 	var out struct {
 		Query struct {
 			Pages map[string]struct {
-				Index int `json:"index"`
+				Index int    `json:"index"`
+				Title string `json:"title"`
 				Thumb struct {
 					Source string `json:"source"`
 				} `json:"thumbnail"`
@@ -654,69 +662,129 @@ func searchArticles(ctx context.Context, q string) ([]commonsFile, error) {
 	for i := 1; i <= 6; i++ {
 		for _, p := range out.Query.Pages {
 			if p.Index == i && p.Thumb.Source != "" {
-				files = append(files, commonsFile{p.Thumb.Source, "Wikipedia"})
+				files = append(files, commonsFile{link: p.Thumb.Source, credit: "Wikipedia", name: p.Title})
 			}
 		}
 	}
 	return files, nil
 }
 
-// findPicture mencari foto asli lalu meminta AI memilih yang benar benar cocok, supaya dokumennya tidak berisi gambar yang salah.
-func findPicture(ctx context.Context, q, caption string) ([]byte, string, error) {
+// gather mengumpulkan calon foto. Gambar utama artikel yang judulnya persis paling dulu, lalu hasil pencarian Commons. Bila
+// keduanya kurang dari want, misalnya karena Commons sibuk, ditambah gambar dari artikel yang membahasnya.
+func gather(ctx context.Context, titles []string, q string, want int) ([]commonsFile, error) {
+	var names []string
+	for _, t := range titles {
+		if t = strings.Join(strings.Fields(strings.NewReplacer("|", " ", "#", " ", "[", " ", "]", " ", "{", " ", "}", " ").Replace(t)), " "); t != "" && len(t) < 100 {
+			names = append(names, t, titled(t))
+		}
+	}
 	var files []commonsFile
-	var err error
+	seen := map[string]bool{}
+	add := func(f commonsFile) {
+		if !seen[f.link] {
+			seen[f.link] = true
+			files = append(files, f)
+		}
+	}
+	for _, base := range []string{wikiBase, wikiEnBase} {
+		list, err := pageImages(ctx, base, names)
+		if err != nil {
+			logs.add("Halaman Wikipedia tidak terbuka, " + err.Error())
+		}
+		for _, p := range list {
+			if !reLogoFile.MatchString(p.file) {
+				add(commonsFile{link: p.link, credit: "Wikipedia", name: p.title + ", " + p.file})
+			}
+		}
+	}
 	// Pencariannya menuntut semua kata ada, jadi kata paling belakang dikurangi bila tidak ada hasil.
 	words := strings.Fields(q)
-	for n := min(len(words), 8); n > 0 && len(files) == 0; n = min(n-1, (n+1)/2) {
-		if files, err = searchCommons(ctx, strings.Join(words[:n], " ")); err != nil {
+	var list []commonsFile
+	var err error
+	for n := min(len(words), 8); n > 0 && len(list) == 0; n = min(n-1, (n+1)/2) {
+		if list, err = searchCommons(ctx, strings.Join(words[:n], " ")); err != nil {
 			break
 		}
 	}
-	best := 1
-	if len(files) == 0 {
-		// Pencarian Commons sedang sibuk atau kosong, jadi dipakai gambar utama artikel Wikipedia yang membahasnya.
-		if more, e := searchArticles(ctx, q); len(more) > 0 {
-			// Isi artikelnya bisa melenceng, jadi cuma dipakai kalau AI menyatakan cocok.
-			files, err, best = more, nil, 0
-		} else if err == nil {
+	for _, f := range list {
+		add(f)
+	}
+	if len(list) == 0 && len(files) < want {
+		more, e := searchArticles(ctx, q)
+		for _, f := range more {
+			f.loose = true
+			add(f)
+		}
+		if err == nil {
 			err = e
 		}
 	}
+	if len(files) > 0 {
+		err = nil
+	}
+	return files, err
+}
+
+// loadPictures mengunduh paling banyak most calon foto. Yang rusak dilewati.
+func loadPictures(ctx context.Context, files []commonsFile, most int) ([]picture, []commonsFile) {
 	var got []picture
 	var from []commonsFile
 	for _, f := range files {
-		if len(got) == 4 {
+		if len(got) == most {
 			break
 		}
-		data, e := doRequest(ctx, "Wikimedia Commons", "GET", f.link, commonsHeaders, nil)
-		if e != nil {
-			err = e
+		data, err := doRequest(ctx, "Wikimedia Commons", "GET", f.link, commonsHeaders, nil)
+		if err != nil {
+			logs.add("Calon foto tidak terunduh, " + err.Error())
 			continue
 		}
-		if p, e := shrink(data, pictureMax); e == nil {
+		if p, err := shrink(data, pictureMax); err == nil {
 			got, from = append(got, p), append(from, f)
 		}
 	}
-	if len(got) == 0 {
+	return got, from
+}
+
+// choose meminta AI memilih paling banyak n foto yang benar benar cocok, urut dari yang terbaik.
+func choose(ctx context.Context, pics []picture, files []commonsFile, system, ask string, n int) ([]int, error) {
+	parts := []part{}
+	for i, p := range pics {
+		if small, err := shrink(p.data, 420); err == nil {
+			parts = append(parts, part{text: "Gambar " + strconv.Itoa(i+1) + ", berkas " + clip(files[i].name, 120)}, part{mime: "image/jpeg", data: small.data})
+		}
+	}
+	a, err := runAI(ctx, jobSee, system, nil, append(parts, part{text: ask}))
+	if err != nil {
+		return nil, err
+	}
+	var out []int
+	seen := map[int]bool{}
+	for _, s := range reDigits.FindAllString(a, -1) {
+		if k, err := strconv.Atoi(s); err == nil && k >= 1 && k <= len(pics) && !seen[k] && len(out) < n {
+			seen[k] = true
+			out = append(out, k-1)
+		}
+	}
+	return out, nil
+}
+
+// findPicture mencari foto asli lalu meminta AI memilih yang benar benar cocok, supaya dokumennya tidak berisi gambar yang salah.
+func findPicture(ctx context.Context, q, caption string) ([]byte, string, error) {
+	files, err := gather(ctx, []string{reFigure.ReplaceAllString(caption, ""), q}, q, 1)
+	pics, files := loadPictures(ctx, files, 5)
+	if len(pics) == 0 {
 		if err == nil {
 			err = userError("Gambar \"" + q + "\" tidak ketemu.")
 		}
 		return nil, "", err
 	}
-	parts := []part{}
-	for i, p := range got {
-		if small, e := shrink(p.data, 420); e == nil {
-			parts = append(parts, part{text: "Gambar " + strconv.Itoa(i+1)}, part{mime: "image/jpeg", data: small.data})
-		}
+	chosen, err := choose(ctx, pics, files, "Kamu memilih gambar yang tepat untuk dokumen. Pertimbangkan isi gambar dan nama berkasnya. Jawab satu angka saja.",
+		"Mana yang paling tepat menampilkan \""+caption+"\" ("+q+") untuk dipasang di dokumen? Jawab satu angka saja, atau 0 bila tidak ada yang cocok.", 1)
+	if err != nil && !files[0].loose {
+		chosen = []int{0} // AI sedang tidak bisa memilih, jadi dipakai hasil teratas
 	}
-	parts = append(parts, part{text: "Mana yang paling tepat menampilkan \"" + caption + "\" (" + q + ") untuk dipasang di dokumen? Jawab satu angka saja, atau 0 bila tidak ada yang cocok."})
-	if a, e := runAI(ctx, jobSee, "Kamu memilih gambar yang tepat untuk dokumen. Jawab satu angka saja.", nil, parts); e == nil {
-		if n, e := strconv.Atoi(reDigits.FindString(a)); e == nil && n <= len(got) {
-			best = n
-		}
-	}
-	if best == 0 {
+	if len(chosen) == 0 {
 		return nil, "", userError("Gambar \"" + q + "\" tidak ada yang cocok.")
 	}
-	return got[best-1].data, from[best-1].credit, nil
+	return pics[chosen[0]].data, files[chosen[0]].credit, nil
 }

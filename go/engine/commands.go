@@ -33,6 +33,7 @@ const menuText = "*MhyAi*\n" +
 	"\n" +
 	"*Gambar dan stiker*\n" +
 	"> ```!gambar``` gambar AI\n" +
+	"> ```!cari foto``` foto asli\n" +
 	"> ```!sgambar``` stiker AI\n" +
 	"> ```!s``` foto ke stiker\n" +
 	"> ```!teks``` stiker tulisan\n" +
@@ -203,7 +204,12 @@ func (b *bot) searchFor(ctx context.Context, r *request) error {
 		q = r.quoteText
 	}
 	if q == "" {
-		return b.reply(ctx, r, "Tulis yang dicari, contoh  !cari berita robot terbaru")
+		return b.reply(ctx, r, "Tulis yang dicari, contoh\n!cari berita robot terbaru\n!cari foto candi borobudur\n!cari 3 foto kucing oren\n!cari logo UNY")
+	}
+	for _, s := range []string{q, "cari " + q} {
+		if what, n, logo, ok := lookAsk(s); ok {
+			return b.sendLookup(ctx, r, what, n, logo)
+		}
 	}
 	past, summary := b.past(r.key())
 	a, sources, err := b.think(ctx, r, b.persona(r, summary), past, clip(q, 2000), q)

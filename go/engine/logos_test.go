@@ -57,7 +57,7 @@ func fakeWikis(t *testing.T) *[]string {
 		switch {
 		case q.URL.Path == "/berkas.png":
 			_, _ = w.Write(jpg(960, 981))
-		case q.URL.Path == "/id" && strings.Contains(v.Get("titles"), "Negeri Yogyakarta"):
+		case q.URL.Path == "/id" && (strings.Contains(v.Get("titles"), "Negeri Yogyakarta") || strings.Contains(v.Get("titles"), "UNY")):
 			fmt.Fprint(w, page("Universitas Negeri Yogyakarta", "Emblem_of_Yogyakarta_State_University.svg"))
 		case q.URL.Path == "/id" && strings.Contains(v.Get("titles"), "Siemens"):
 			fmt.Fprint(w, page("Siemens", "Kantor_Siemens.jpg"))
